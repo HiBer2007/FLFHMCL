@@ -1,0 +1,221 @@
+package com.hibernet.flfhmcl.agent;
+
+import com.hibernet.flfhmcl.util.FLFLogger;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.lang.instrument.ClassFileTransformer;
+import java.lang.instrument.Instrumentation;
+import java.lang.reflect.Method;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.ProtectionDomain;
+import java.util.jar.JarFile;
+
+// ASM imports for bytecode manipulation
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.*;
+
+/// FLFHMCL Java Agent。
+/// 
+/// <p>
+/// 在 premain 阶段将 libraries/ 下的所有 jar 注册到 class loader，
+/// 然后拦截 HMCL 入口类的加载，将控制权交给 Fabric Loader 的 KnotClient。
+/// </p>
+public final class FLFAgent {
+
+    private static final FLFLogger LOG = FLFLogger.forClass(FLFAgent.class);
+
+    public static final String BOOTSTRAPPED_PROP = "flfhmcl.bootstrapped";
+    public static final String MAIN_CLASS_PROP = "flfhmcl.hmclMainClass";
+    public static final String GAME_DIR_PROP = "flfhmcl.gameDir";
+
+    static final String KNOT_CLIENT_CLASS = "net.fabricmc.loader.impl.launch.knot.KnotClient";
+
+    /// 需要拦截的 HMCL 入口类名（内部 '/' 格式）
+    /// Main 是 HMCLBoot/Main.java 的入口；EntryPoint 在 shadow jar 前被替换
+    static final String[] INTERCEPT_POINTS = {
+        "org/jackhuang/hmcl/Main",
+        "org/jackhuang/hmcl/EntryPoint"
+    };
+
+    static final String LIBRARIES_DIR = "libraries";
+    private static volatile boolean initialized;
+
+    private FLFAgent() {}
+
+    public static void premain(String agentArgs, Instrumentation inst) {
+        LOG.info("premain() invoked, args=%s", agentArgs);
+        if (initialized) { LOG.warning("Already initialized."); return; }
+        initialized = true;
+
+        try {
+            // ---- 1. 加载 libraries/ 下的所有 jar 到系统 class loader ----
+            Path libDir = findLibrariesDir();
+            LOG.info("libraries dir: %s", libDir);
+            if (Files.isDirectory(libDir)) {
+                int n = 0;
+                try (DirectoryStream<Path> ds = Files.newDirectoryStream(libDir, "*.jar")) {
+                    for (Path j : ds) {
+                        try {
+                            inst.appendToSystemClassLoaderSearch(new JarFile(j.toFile()));
+                            n++;
+                        } catch (IOException ex) { LOG.error("skip %s: %s", j.getFileName(), ex.getMessage()); }
+                    }
+                }
+                LOG.info("Registered %d jars from libraries/.", n);
+            } else {
+                LOG.error("libraries/ NOT FOUND at %s — Fabric Loader won't be available!", libDir);
+            }
+
+            // ---- 1b. 额外注册 HMCL 缓存的 JavaFX jar ----
+            // HMCL 将 JavaFX 缓存在 %APPDATA%\.hmcl\dependencies\<platform>\openjfx\
+            // 不同版本的 HMCL 可能使用不同版本的 JavaFX（17, 19, 21, 24 等），
+            // 因此不依赖版本号匹配，扫描所有 javafx-*.jar
+            String appData = System.getenv("APPDATA");
+            if (appData != null) {
+                Path hmclDepsDir = Paths.get(appData, ".hmcl", "dependencies");
+                if (Files.isDirectory(hmclDepsDir)) {
+                    int fxCount = 0;
+                    // 遍历所有平台目录，查找 openjfx 子目录
+                    try (DirectoryStream<Path> platformDirs = Files.newDirectoryStream(hmclDepsDir)) {
+                        for (Path platformDir : platformDirs) {
+                            if (!Files.isDirectory(platformDir)) continue;
+                            Path fxDir = platformDir.resolve("openjfx");
+                            if (!Files.isDirectory(fxDir)) continue;
+                            // 匹配任意版本的 JavaFX jar（不限制版本号）
+                            try (DirectoryStream<Path> stream = Files.newDirectoryStream(fxDir, "javafx-*.jar")) {
+                                for (Path jar : stream) {
+                                    try {
+                                        inst.appendToSystemClassLoaderSearch(new JarFile(jar.toFile()));
+                                        fxCount++;
+                                    } catch (IOException ex) {
+                                        LOG.error("skip javafx %s: %s", jar.getFileName(), ex.getMessage());
+                                    }
+                                }
+                            } catch (IOException ignored) {}
+                        }
+                    } catch (IOException ignored) {}
+                    if (fxCount > 0) LOG.info("Registered %d JavaFX jars from HMCL cache.", fxCount);
+                    else LOG.warning("No JavaFX jars found in HMCL cache under %s", hmclDepsDir);
+                }
+            }
+
+            // ---- 2. 设置系统属性 ----
+            String gd = System.getProperty(GAME_DIR_PROP);
+            if (gd == null) System.setProperty(GAME_DIR_PROP, Paths.get(".").toAbsolutePath().toString());
+            System.setProperty("fabric.side", "client");
+            System.setProperty(BOOTSTRAPPED_PROP, "true");
+
+            // ---- 3. 注册 ClassFileTransformer 拦截入口类 ----
+            inst.addTransformer(new Interceptor(), true);
+
+            LOG.info("premain() done. Awaiting class load...");
+
+        } catch (Exception e) {
+            LOG.error("premain failed: %s", e.getMessage());
+        }
+    }
+
+    public static void agentmain(String agentArgs, Instrumentation inst) { premain(agentArgs, inst); }
+
+    // ========== 目录定位 ==========
+
+    static Path findLibrariesDir() {
+        try {
+            URL u = FLFAgent.class.getProtectionDomain().getCodeSource().getLocation();
+            if (u != null) {
+                Path p = Paths.get(u.toURI()).getParent().resolve(LIBRARIES_DIR);
+                if (Files.isDirectory(p)) return p;
+            }
+        } catch (Exception ignored) {}
+        Path c = Paths.get(LIBRARIES_DIR).toAbsolutePath();
+        if (Files.isDirectory(c)) return c;
+        Path b = Paths.get("build", LIBRARIES_DIR).toAbsolutePath();
+        if (Files.isDirectory(b)) return b;
+        return c;
+    }
+
+    // ========== ClassFileTransformer ==========
+
+    /// ClassFileTransformer 同步启动 Fabric Loader 后，
+    /// 将入口类的 main() 替换为空方法，防止原始流程二次触发。
+    static final class Interceptor implements ClassFileTransformer {
+        private volatile boolean done;
+
+        @Override
+        public byte[] transform(ClassLoader loader, String clsName,
+                Class<?> being, ProtectionDomain pd, byte[] originalBytes) {
+            for (String target : INTERCEPT_POINTS) {
+                if (target.equals(clsName) && !done) {
+                    done = true;
+                    LOG.info("Intercepted %s — bootstrapping Fabric Loader...", clsName);
+                    try {
+                        Class<?> kc = Class.forName(KNOT_CLIENT_CLASS);
+                        Method m = kc.getMethod("main", String[].class);
+                        String gd = System.getProperty(GAME_DIR_PROP, ".");
+                        String mc = System.getProperty(MAIN_CLASS_PROP, "org.jackhuang.hmcl.Launcher");
+                        m.invoke(null, (Object) new String[]{"--gameDir", gd, "--hmclMainClass", mc});
+                        LOG.info("Fabric Loader returned.");
+                    } catch (Exception e) {
+                        LOG.error("Bootstrap failed: %s", messageWithCause(e));
+                    }
+
+                    // 构造替换后的字节码：将 main() 改为只 return
+                    byte[] patched = replaceMainWithEmpty(originalBytes, clsName);
+                    if (patched != null) {
+                        LOG.debug("Replaced %s main() with no-op stub.", clsName);
+                        return patched;
+                    }
+                }
+            }
+            return null; // 未拦截的类不修改
+        }
+
+        /// 使用 ASM 将目标类的 main(String[]) 方法替换为只 return。
+        private byte[] replaceMainWithEmpty(byte[] original, String clsName) {
+            try {
+                ClassReader cr = new ClassReader(original);
+                ClassNode cn = new ClassNode();
+                cr.accept(cn, 0);
+
+                for (int i = 0; i < cn.methods.size(); i++) {
+                    MethodNode mn = cn.methods.get(i);
+                    if ("main".equals(mn.name) && "([Ljava/lang/String;)V".equals(mn.desc)) {
+                        // 清空方法体，只保留 return
+                        mn.instructions.clear();
+                        mn.instructions.add(new InsnNode(Opcodes.RETURN));
+                        mn.tryCatchBlocks.clear();
+                        mn.localVariables.clear();
+                        mn.maxStack = 0;
+                        mn.maxLocals = 1;
+
+                        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES);
+                        cn.accept(cw);
+                        return cw.toByteArray();
+                    }
+                }
+
+                LOG.warning("No main([Ljava/lang/String;)V found in %s", clsName);
+                return null;
+            } catch (Exception e) {
+                LOG.error("ASM patch failed for %s: %s", clsName, e.getMessage());
+                return null;
+            }
+        }
+
+        static String messageWithCause(Throwable t) {
+            StringBuilder sb = new StringBuilder(t.toString());
+            for (Throwable c = t.getCause(); c != null; c = c.getCause())
+                sb.append("\n  caused by: ").append(c);
+            return sb.toString();
+        }
+    }
+}

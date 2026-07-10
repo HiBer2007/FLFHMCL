@@ -1,0 +1,43 @@
+plugins {
+    id("java")
+}
+
+group = "com.hibernet.flfmod"
+version = "1.1.0"
+
+repositories {
+    maven { url = uri("https://maven.fabricmc.net/") }
+    mavenCentral()
+}
+
+// JavaFX jars — 从 HMCL 缓存中取，与运行时完全一致
+def fxDir = "${System.getenv('APPDATA')}/.hmcl/dependencies/windows-x86_64/openjfx"
+
+dependencies {
+    compileOnly("net.fabricmc:sponge-mixin:0.17.3+mixin.0.8.7")
+    compileOnly("net.fabricmc:fabric-loader:0.19.3")
+    compileOnly(files(
+        "$fxDir/javafx-base-17.0.13-win.jar",
+        "$fxDir/javafx-graphics-17.0.13-win.jar",
+        "$fxDir/javafx-controls-17.0.13-win.jar"
+    ))
+    // HMCL 编译时引用（Mixin 目标类 Metadata 在此 jar 中）
+    compileOnly(files("../../test/HMCL-3.16.SNAPSHOT.jar"))
+}
+
+tasks.jar {
+    manifest {
+        attributes(
+            "Implementation-Title": "FLF-Title-Mod",
+            "Implementation-Version": project.version
+        )
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.processResources { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}

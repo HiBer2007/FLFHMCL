@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "flf-test",
+  "version": "1.0.0",
+  "name": "FLF Test Mod",
+  "description": "Tests all FLFHMCL features: UI API registration, title modification, dialog display.",
+  "authors": ["HiBer2007"],
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.hibernet.flfmod.test.FLFTestModInitializer"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "flf-ui-api": ">=1.0.0"
+  }
+}
