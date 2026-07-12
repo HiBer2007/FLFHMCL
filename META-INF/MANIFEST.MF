@@ -1,0 +1,8 @@
+Manifest-Version: 1.0
+Premain-Class: com.hibernet.flfhmcl.agent.FLFAgent
+Agent-Class: com.hibernet.flfhmcl.agent.FLFAgent
+Can-Redefine-Classes: true
+Can-Retransform-Classes: true
+Implementation-Title: FLFHMCL
+Implementation-Version: 1.0.0
+

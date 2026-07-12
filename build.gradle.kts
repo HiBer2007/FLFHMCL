@@ -1,7 +1,7 @@
 plugins { java }
 
 group = "com.hibernet"
-version = "0.1.1-alpha"
+version = "0.2.0-alpha"
 
 repositories {
     mavenCentral()
@@ -10,6 +10,7 @@ repositories {
 }
 
 val flVersion = "0.19.3"
+val log4jVersion = "2.24.3"
 
 dependencies {
     // 仅编译时需要
@@ -19,6 +20,10 @@ dependencies {
     compileOnly("net.fabricmc:mapping-io:0.7.1")
     compileOnly("org.ow2.asm:asm:9.10.1")
     compileOnly("org.ow2.asm:asm-tree:9.10.1")
+
+    // Log4j API — 编译时需要
+    compileOnly("org.apache.logging.log4j:log4j-api:${log4jVersion}")
+    compileOnly("org.apache.logging.log4j:log4j-core:${log4jVersion}")
 
     // runtimeOnly —— collectLibraries 会复制这些到 libraries/
     runtimeOnly("net.fabricmc:fabric-loader:${flVersion}")
@@ -35,6 +40,12 @@ dependencies {
     runtimeOnly("org.ow2.sat4j:org.ow2.sat4j.pb:2.3.6")
     runtimeOnly("com.google.guava:guava:33.0.0-jre")
     runtimeOnly("com.google.code.gson:gson:2.10.1")
+
+    // Log4j — 运行时提供
+    runtimeOnly("org.apache.logging.log4j:log4j-api:${log4jVersion}")
+    runtimeOnly("org.apache.logging.log4j:log4j-core:${log4jVersion}")
+    // SLF4J 2.x → Log4j 桥接（让 HiBerNETSSOModInitializer 的 SLF4J 调用路由到 Log4j）
+    runtimeOnly("org.apache.logging.log4j:log4j-slf4j2-impl:${log4jVersion}")
 }
 
 tasks.jar {

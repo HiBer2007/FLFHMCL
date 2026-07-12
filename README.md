@@ -48,6 +48,40 @@ gradlew build
 
 ## 使用方式
 
+### 注意事项
+
+- FLFHMCL会直接引入libraries下第一级的库而不会尝试扫描子文件夹，安装时应当注意，或者使用FLFHMCLauncher
+- FLFHMCL会在```%appdata%\.hmcl\dependencies\windows-x86_64\openjfx```下寻找openjfx库，如果此处没有查找到可用的库，后续引入相关库时会直接报错崩溃
+
+### 库文件依赖类似
+
+```bash
+2026/07/09  12:29           126,151 asm-9.10.1.jar
+2026/07/09  12:29            35,140 asm-analysis-9.10.1.jar
+2026/07/09  12:29            74,840 asm-commons-9.10.1.jar
+2026/07/09  12:29            51,958 asm-tree-9.10.1.jar
+2026/07/09  12:29            95,628 asm-util-9.10.1.jar
+2026/07/09  12:29           228,963 checker-qual-3.41.0.jar
+2026/07/09  12:29            61,748 class-tweaker-0.3.0-beta.2.jar
+2026/07/09  12:29            16,829 error_prone_annotations-2.23.0.jar
+2026/07/09  12:29         1,976,502 fabric-loader-0.19.3.jar
+2026/07/09  12:29             4,740 failureaccess-1.0.2.jar
+2026/07/09  12:29           283,367 gson-2.10.1.jar
+2026/07/09  12:29         3,047,503 guava-33.0.0-jre.jar
+2026/07/09  12:29            19,936 jsr305-3.0.2.jar
+2026/07/09  12:29             2,199 listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar
+2026/07/12  12:16           348,513 log4j-api-2.24.3.jar
+2026/07/12  12:16         1,914,666 log4j-core-2.24.3.jar
+2026/07/12  12:16            30,133 log4j-slf4j2-impl-2.24.3.jar
+2026/07/09  12:29           232,125 mapping-io-0.7.1.jar
+2026/07/09  12:29           439,860 org.ow2.sat4j.core-2.3.6.jar
+2026/07/09  12:29           443,025 org.ow2.sat4j.pb-2.3.6.jar
+2026/07/12  12:16            69,435 slf4j-api-2.0.16.jar
+2026/07/09  12:29         1,540,060 sponge-mixin-0.17.3+mixin.0.8.7.jar
+2026/07/09  12:29           242,319 tiny-remapper-0.14.0.jar
+```
+或者使用fabric installer安装并补充log4j依赖，并整理目录结构为需要的方式
+
 ### 方式一：Java Agent（推荐）
 
 ```bash

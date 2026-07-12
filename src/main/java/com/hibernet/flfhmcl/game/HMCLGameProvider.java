@@ -1,5 +1,7 @@
 package com.hibernet.flfhmcl.game;
 
+import com.hibernet.flfhmcl.log.Log4jLogHandler;
+
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.impl.game.GameProvider;
 import net.fabricmc.loader.impl.game.patch.GameTransformer;
@@ -152,7 +154,10 @@ public final class HMCLGameProvider implements GameProvider {
         this.arguments = new Arguments();
         arguments.parse(args);
 
-        Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: locating HMCL in classpath...");
+        // 初始化 Log4jLogHandler 桥接，将 Fabric Loader 的日志路由到 Log4j
+        Log.init(new Log4jLogHandler());
+        Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: Log4jLogHandler 已初始化");
+        Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: 开始定位 HMCL...");
 
         // 从命令行参数中提取 gameDir
         String gameDirArg = arguments.get("gameDir");
