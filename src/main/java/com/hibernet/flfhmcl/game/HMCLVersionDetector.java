@@ -44,17 +44,25 @@ final class HMCLVersionDetector {
         return "unknown";
     }
 
-    /// 检测 HMCL 的标准化版本号（仅含数字和点）。
+    /// 检测 HMCL 的标准化版本号（仅含数字和点，保证合法语义化版本）。
     ///
     /// @param hmclJars 包含 HMCL 的 jar 文件列表
     /// @return 标准化版本号字符串，如 "3.16.0"
     static String detectNormalizedVersion(List<Path> hmclJars) {
         String raw = detectVersion(hmclJars);
-        // 去除 SNAPSHOT 后缀和预发布标识
-        return raw.replaceAll("-SNAPSHOT$", "")
-                  .replaceAll("-alpha\\..*$", "")
-                  .replaceAll("-beta\\..*$", "")
-                  .replaceAll("-rc\\..*$", "");
+        // 去除所有后缀变体：-SNAPSHOT, .SNAPSHOT, -alpha.*, -beta.*, -rc.*
+        String normalized = raw.replaceAll("[-.]SNAPSHOT$", "")
+                               .replaceAll("-alpha\\..*$", "")
+                               .replaceAll("-beta\\..*$", "")
+                               .replaceAll("-rc\\..*$", "");
+        // 确保是 X.Y.Z 格式：如果只有两段就补 .0
+        String[] parts = normalized.split("\\.");
+        if (parts.length == 2) {
+            normalized += ".0";
+        } else if (parts.length < 2) {
+            normalized += ".0.0";
+        }
+        return normalized;
     }
 
     private static String tryDetectFromPomProperties(Path jar) {

@@ -166,6 +166,10 @@ public final class FLFAgent {
                         LOG.info("Fabric Loader returned.");
                     } catch (Exception e) {
                         LOG.error("Bootstrap failed: %s", messageWithCause(e));
+                        // 显示原生错误对话框（避免 JavaFX 未初始化时无反馈）
+                        showErrorDialog("FLFHMCL 启动失败",
+                                "Fabric Loader 引导时发生错误，HMCL 无法启动。",
+                                e);
                     }
 
                     // 构造替换后的字节码：将 main() 改为只 return
@@ -216,6 +220,39 @@ public final class FLFAgent {
             for (Throwable c = t.getCause(); c != null; c = c.getCause())
                 sb.append("\n  caused by: ").append(c);
             return sb.toString();
+        }
+    }
+
+    /// 使用 Swing 显示原生错误对话框（不依赖 JavaFX）。
+    private static void showErrorDialog(String title, String message, Throwable cause) {
+        try {
+            // 使用反射加载 javax.swing 以避免编译时依赖
+            Class<?> jopClass = Class.forName("javax.swing.JOptionPane");
+            Class<?> frameClass = Class.forName("javax.swing.JFrame");
+
+            Object frame = frameClass.getDeclaredConstructor().newInstance();
+            frameClass.getMethod("setTitle", String.class).invoke(frame, "FLFHMCL - " + title);
+            frameClass.getMethod("setSize", int.class, int.class).invoke(frame, 600, 400);
+            frameClass.getMethod("setLocationRelativeTo", Object.class).invoke(frame, java.awt.Component.class.cast(null));
+            frameClass.getMethod("setDefaultCloseOperation", int.class).invoke(frame, 3); // EXIT_ON_CLOSE
+
+            // 构建错误详情
+            StringBuilder fullMsg = new StringBuilder(message);
+            fullMsg.append("\n\n").append(Interceptor.messageWithCause(cause));
+
+            javax.swing.JTextArea textArea = new javax.swing.JTextArea(fullMsg.toString());
+            textArea.setEditable(false);
+            textArea.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 12));
+
+            javax.swing.JScrollPane scrollPane = new javax.swing.JScrollPane(textArea);
+            frameClass.getMethod("add", java.awt.Component.class).invoke(frame, scrollPane);
+
+            frameClass.getMethod("setVisible", boolean.class).invoke(frame, true);
+            frameClass.getMethod("toFront", Object.class).invoke(frame);
+
+            // 已在显示窗口，不必显示额外弹窗 — 但留一个以防窗口关闭过快
+        } catch (Exception ignored) {
+            // Swing 都不可用？那就 fallback 到控制台，已经由 LOG.error 打印过了
         }
     }
 }

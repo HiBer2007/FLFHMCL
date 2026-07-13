@@ -3,9 +3,12 @@ package com.hibernet.flfhmcl.game;
 import com.hibernet.flfhmcl.log.Log4jLogHandler;
 
 import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.metadata.ModEnvironment;
+import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.fabricmc.loader.impl.game.GameProvider;
 import net.fabricmc.loader.impl.game.patch.GameTransformer;
 import net.fabricmc.loader.impl.launch.FabricLauncher;
+import net.fabricmc.loader.impl.metadata.BuiltinModMetadata;
 import net.fabricmc.loader.impl.util.Arguments;
 import net.fabricmc.loader.impl.util.log.Log;
 import net.fabricmc.loader.impl.util.log.LogCategory;
@@ -21,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.jar.Manifest;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
@@ -103,7 +107,74 @@ public final class HMCLGameProvider implements GameProvider {
 
     @Override
     public Collection<BuiltinMod> getBuiltinMods() {
-        return Collections.emptyList();
+        List<BuiltinMod> mods = new ArrayList<>();
+
+        // 1) 将 HMCL 注册为 Fabric 内置模组
+        String hmclVersion = HMCLVersionDetector.detectVersion(hmclJars);
+        String hmclNormalized = HMCLVersionDetector.detectNormalizedVersion(hmclJars);
+        List<Path> hmclPaths = Collections.unmodifiableList(hmclJars);
+
+        ModMetadata hmclMeta = new BuiltinModMetadata.Builder("hmcl", hmclNormalized)
+                .setName("Hello Minecraft! Launcher")
+                .setDescription("HMCL — the game launcher")
+                .setEnvironment(ModEnvironment.CLIENT)
+                .addAuthor("huangyuhui", Collections.emptyMap())
+                .addLicense("GPL-3.0")
+                .build();
+        mods.add(new BuiltinMod(hmclPaths, hmclMeta));
+        Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: 注册内置模组 hmcl@%s", hmclNormalized);
+
+        // 2) 将 FLFHMCL 自身也注册为 Fabric 内置模组
+        String flfVersion = detectFLFVersion();
+        if (flfVersion != null) {
+            try {
+                Path flfJar = findOwnJar();
+                List<Path> flfPaths = flfJar != null
+                        ? Collections.singletonList(flfJar)
+                        : Collections.emptyList();
+
+                ModMetadata flfMeta = new BuiltinModMetadata.Builder("flfhmcl", flfVersion)
+                        .setName("FLFHMCL")
+                        .setDescription("Fabric Loader for Hello Minecraft! Launcher")
+                        .setEnvironment(ModEnvironment.CLIENT)
+                        .addAuthor("HiBerNET", Collections.emptyMap())
+                        .addLicense("LGPL-2.1-only")
+                        .build();
+                mods.add(new BuiltinMod(flfPaths, flfMeta));
+                Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: 注册内置模组 flfhmcl@%s", flfVersion);
+            } catch (Exception e) {
+                Log.warn(LogCategory.GAME_PROVIDER, "无法注册 FLFHMCL 内置模组: %s", e.getMessage());
+            }
+        }
+
+        return mods;
+    }
+
+    /// 从 manifest 读取 FLFHMCL 自身版本。
+    private static String detectFLFVersion() {
+        try {
+            Package pkg = HMCLGameProvider.class.getPackage();
+            String ver = pkg.getImplementationVersion();
+            if (ver != null && !ver.isEmpty()) return ver;
+        } catch (Exception ignored) {}
+        // 回退：从 MANIFEST.MF 读取
+        try {
+            java.util.jar.Manifest manifest = new java.util.jar.Manifest(
+                    HMCLGameProvider.class.getResourceAsStream("/META-INF/MANIFEST.MF"));
+            return manifest.getMainAttributes().getValue("Implementation-Version");
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    /// 定位 FLFHMCL 自身 jar 文件路径。
+    private static Path findOwnJar() {
+        try {
+            java.net.URL url = HMCLGameProvider.class.getProtectionDomain().getCodeSource().getLocation();
+            if (url != null) {
+                return Paths.get(url.toURI());
+            }
+        } catch (Exception ignored) {}
+        return null;
     }
 
     @Override
@@ -195,6 +266,11 @@ public final class HMCLGameProvider implements GameProvider {
         if (hmclMainClass == null) {
             hmclMainClass = detectMainClass(hmclJars);
         }
+
+        // 将 HMCL 版本写入系统属性，供 Fabric mod 运行时检测
+        String hmclVersion = HMCLVersionDetector.detectVersion(hmclJars);
+        System.setProperty("flfhmcl.hmclVersion", hmclVersion);
+        Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: 设置 flfhmcl.hmclVersion=%s", hmclVersion);
 
         Log.info(LogCategory.GAME_PROVIDER,
             "HMCLGameProvider: game located, main class = %s, jars = %d, gameDir = %s",
