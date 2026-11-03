@@ -40,7 +40,7 @@
 | 2 | 启动方式 | `LauncherHelper` 里硬编码 `new HMCLGameLauncher(...)` | ❌ | ★★★★★ | 低 |
 | 3 | 下载源 | `DownloadProviders` 固定 Mojang/BMCLAPI + `DownloadSource` 枚举 | ❌ | ★★★★☆ | 低 |
 | 4 | 游戏文件夹类型 | `GameDirectory` 只有 id/path；`GameDirectoryManager` 固定 local/user 两套存储 | ❌ | ★★★★☆ | 中 |
-| 5 | 账户类型 | `Accounts.FACTORIES` 静态列表 + 两张映射表 | ⚠️ 已用 Mixin 扩展过（HiBerNET SSO） | ★★★★☆ | 低 |
+| 5 | 账户类型 | `Accounts.FACTORIES` 静态列表 + 两张映射表 | ⚠️ 只能 Mixin（HiBerNET SSO 已这么做） | ★★★★★ | 低 |
 | 6 | 附加内容源 | `RemoteAddon.Source` 枚举（CurseForge / Modrinth） | ❌ | ★★★☆☆ | 中 |
 | 7 | 模组加载器/安装器 | `ModLoaderType` + `LibraryAnalyzer.LibraryType` 枚举，`MojangDownloadProvider.getVersionListById` switch | ❌ | ★★★★★ | 高 |
 | 8 | 版本图标 | `VersionIconType` 枚举 | ❌（但支持每实例自定义图标文件） | ★★☆☆☆ | 低 |
@@ -61,8 +61,9 @@
 ### 1.4 小结
 
 - **可直接桥接的事件**：10 个；
-- **值得做注册表的**：12 个候选，其中 P0 五个（整合包、启动方式、下载源、账户、设置区/侧栏），
+- **值得做注册表的**：12 个候选，其中 P0 四个（整合包、启动方式、下载源、账户），
   P1 四个（游戏文件夹类型、附加内容源、崩溃规则、事件补充），P2 三个（模组加载器、图标/主题/i18n 文档化）；
+- **UI 扩展不在本管线内**：侧栏 / 自定义页面 / 设置区仍由 `flf-ui-api` 提供，不迁移；
 - **需要新 Mixin 的事件点**：约 15 个（详见第六节）。
 
 ---
@@ -371,12 +372,10 @@ public final class Registry<T> {
 
 | 注册表 | 类型 | 阶段 | HMCL 注入点 |
 |--------|------|------|-------------|
-| `MODPACK_PROVIDERS` | `ModpackProvider` | P0 | `ModpackHelper.providers` 字段替换 + `getProviderByType` / `readModpackManifest` HEAD 注入 |
-| `LAUNCH_STRATEGIES` | `LaunchStrategy` | P0 | `LauncherHelper` 的 `new HMCLGameLauncher(...)` → `@Redirect` |
-| `DOWNLOAD_PROVIDERS` | `DownloadProviderFactory` | P0 | `DownloadProviders.getCandidates` RETURN 追加；`AutoDownloadProvider` 天然按顺序尝试 |
-| `SETTINGS_SECTIONS` | `SettingsSection`（UI 模块） | P0（迁移现有） | `SettingsPage` / `GameSettingsPage`（已有 Mixin） |
-| `SIDEBAR_CATEGORIES` | `SidebarCategory`（UI 模块） | P0（迁移现有） | `RootPage$Skin`（已有 Mixin） |
-| `ACCOUNT_FACTORIES` | `AccountFactory<?>` | P1 | `Accounts.FACTORIES`（已有外部 Mixin，收编进平台） |
+| `MODPACK_PROVIDERS` | `ModpackProvider`（`flf-api-modpack`） | P0 | `ModpackHelper.providers` 字段替换 + `getProviderByType` / `readModpackManifest` HEAD 注入 |
+| `LAUNCH_STRATEGIES` | `LaunchStrategy`（`flf-api-launch`） | P0 | `LauncherHelper` 的 `new HMCLGameLauncher(...)` → `@Redirect` |
+| `DOWNLOAD_PROVIDERS` | `DownloadProviderFactory`（`flf-api-download`） | P0 | `DownloadProviders.getCandidates` RETURN 追加；`AutoDownloadProvider` 天然按顺序尝试 |
+| `ACCOUNT_TYPES` | `AccountType<?>`（`flf-api-account`） | P0 | `Accounts.FACTORIES` / `type2factory` / `factory2type` 换成 live 视图 + `getAccountFactory(Account)` HEAD |
 | `GAME_DIRECTORY_TYPES` | `GameDirectoryType` | P1 | `GameDirectoryManager` + 新建目录对话框 |
 | `ADDON_SOURCES` | `AddonSource` | P1 | `RemoteAddon.Source` 枚举边界，需替换 repository 查找 |
 | `CRASH_ANALYZERS` | `CrashAnalyzer` | P1 | `CrashReportAnalyzer.analyze` HEAD |
@@ -384,7 +383,58 @@ public final class Registry<T> {
 | `VERSION_ICONS` | `VersionIconProvider` | P2 | `VersionIconType` 枚举边界（低价值） |
 | `THEME_PACKS` | 文件机制 | P2 | 不需要，补文档即可 |
 
-### 5.4 与 HMCL 静态表的桥接策略
+> UI 扩展（侧栏、自定义页面、设置区）继续由现有的 `flf-ui-api` 提供，
+> **不迁入本管线**，两套 API 互不依赖。
+
+### 5.4 账户类型标准接口
+
+`flf-api-account` 提供 `AccountType<T>`，mod 只需实现一个接口即可接入
+HMCL 的账户系统（保存、加载、UI 选择、登录分发都会自动生效）：
+
+```java
+public interface AccountType<T extends Account> {
+    /// accounts.json 里的 "type" 字段；建议 namespace:path
+    Identifier id();
+
+    /// 设置页 / 新建账户 tab 上显示的名字（可以是 i18n key）
+    String displayName();
+
+    /// HMCL 的账户工厂：负责 create(登录) 与 fromStorage(读取本地账户)
+    AccountFactory<T> factory();
+
+    /// 用于反查：给定 Account 实例判断是否属于本类型
+    Class<T> accountClass();
+
+    default int order() { return 1000; }
+}
+```
+
+注册：
+
+```java
+AccountTypes.register(new MyAccountType());
+```
+
+桥接方式：
+
+| HMCL 位置 | 处理 |
+|-----------|------|
+| `Accounts.FACTORIES`（不可变 List） | 替换为 live 视图：内建三项 + 注册表所有 factory |
+| `Accounts.type2factory` / `factory2type` | 替换为 live Map：`get` 时查内建 + 注册表，写入 `accounts.json` 的 `type` 就是 `id().toString()` |
+| `Accounts.getAccountFactory(Account)` | HEAD 注入：按 `accountClass().isInstance(account)` 反查 |
+| `Accounts.getLocalizedLoginTypeName(factory)` | HEAD 注入：返回 `displayName()` |
+| `Accounts.parseAccount` | 自动生效（走 live `type2factory`） |
+| `CreateAccountPane` | 自动出现新 tab；`AccountDetailsInputPane` 按 `AccountLoginType` 渲染用户名/密码 |
+| `AccountListPage` | 无需改动（枚举的是 `Accounts.FACTORIES`） |
+
+限制：
+
+- 设备码 / 扫码等**非用户名密码流程**需要 mod 自己弹窗完成登录，再调用 `Accounts` 的公开方法加入账户；
+- `CreateAccountPane` 的标题会拼 `account.create.<id>`，建议 mod 在语言文件里补这个 key，
+  否则显示原始 key（tab 上仍显示 `displayName()`）；
+- 自定义 `Account` 子类仍需实现 HMCL 的抽象方法（`getProfileName`、`getProfileID`、`logIn`、`playOffline`、`writeMetadata`、`writePrivateData` 等）。
+
+### 5.5 与 HMCL 静态表的桥接策略
 
 三种手段，按侵入程度递增：
 
@@ -421,7 +471,7 @@ Java 的 `switch` 无法扩展，只能：
 | 3 | `ModpackHelper.readModpackManifest` | `@Inject` HEAD（命中则返回） | 新类型自动识别 | 中（顺序） |
 | 4 | `LauncherHelper` 构造 `HMCLGameLauncher` | `@Redirect` | 自定义启动方式 | 低 |
 | 5 | `DownloadProviders.getCandidates` | `@ModifyReturnValue` | 追加下载源 | 低 |
-| 6 | `Accounts.FACTORIES` | 已有 Mixin（外部） | 账户类型 | 低 |
+| 6 | `Accounts.FACTORIES` / `type2factory` / `factory2type` | `@Shadow @Final @Mutable` + live 视图 | 账户类型 | 低 |
 | 7 | `GameDirectoryManager.setSelectedGameDirectory` | `@Inject` RETURN | 目录切换事件 | 低 |
 | 8 | `GameDirectoryManager.setSelectedInstance` | `@Inject` RETURN | 实例切换事件 | 低 |
 | 9 | `LauncherHelper` 的 `logIn(...)` | `@Inject` | 登录事件 | 中 |
@@ -437,71 +487,96 @@ Java 的 `switch` 无法扩展，只能：
 
 ---
 
-## 七、模块与包结构
+## 七、模块与包结构：每个部分一个 jar
 
-新增模块 `mods/flf-api`（平台 API，不依赖 JavaFX）：
+### 7.1 拆分原则
+
+- **一个领域一个 jar**：核心 jar 只放事件总线、注册表框架、生命周期和 HMCL 事件桥；
+  每个扩展领域（账户、整合包、启动、下载…）各自一个 jar，自带 Mixin 配置与桥接代码；
+- **按需依赖**：mod 只依赖它用到的 jar（例如只加账户类型就只依赖 `flf-api-account`）；
+- **互不强依赖**：各领域 jar 都只依赖 `flf-api`；`flf-ui-api` 保持独立，不参与本管线；
+- **缺 jar 不影响启动**：agent 通过反射调用核心钩子，核心或领域 jar 不存在时静默跳过；
+- **独立版本**：每个 jar 在 `libs.versions.toml` 里单独有版本号，可单独升级。
+
+### 7.2 jar 清单
+
+| jar / 模块 | mod id | 内容 | 依赖 | 阶段 |
+|-----------|--------|------|------|------|
+| `mods/flf-api` | `flf-api` | 事件总线（`FLFEvent`/`EventHandle`/`EventPhase`/`EventResult`）、注册表框架（`Registry`/`Identifier`/`Registries`）、生命周期事件、HMCL `EventBus` 桥 | fabric-loader, sponge-mixin, HMCL jar | P0 |
+| `mods/flf-api-account` | `flf-api-account` | `AccountType<T>` 标准接口、`AccountTypes` 注册表、`Accounts` 桥（FACTORIES / 两张映射 / 反查 / 显示名） | `flf-api`, HMCL jar | P0 |
+| `mods/flf-api-modpack` | `flf-api-modpack` | `ModpackProvider` 注册 + `ModpackHelper` 桥（providers / 类型反查 / 自动识别） | `flf-api`, HMCL jar | P0 |
+| `mods/flf-api-launch` | `flf-api-launch` | `LaunchStrategy` 注册 + `LauncherHelper` 桥（替换 `new HMCLGameLauncher`） | `flf-api`, HMCL jar | P0 |
+| `mods/flf-api-download` | `flf-api-download` | `DownloadProviderFactory` 注册 + `DownloadProviders.getCandidates` 桥 | `flf-api`, HMCL jar | P0 |
+| `mods/flf-ui-api` | `flf-ui-api` | 现有 UI 扩展（侧栏/页面/设置区/页面钩子） | fabric-loader, JavaFX, HMCL jar | 保持不变 |
+| `mods/flf-api-gamedir` | `flf-api-gamedir` | 游戏文件夹类型 | `flf-api`, HMCL jar | P1（规划） |
+| `mods/flf-api-addon` | `flf-api-addon` | 附加内容源（CurseForge/Modrinth 之外的源） | `flf-api`, HMCL jar | P1（规划） |
+
+### 7.3 包结构（以核心 + 账户为例）
 
 ```
 mods/flf-api/
-  build.gradle.kts
   src/main/java/com/hibernet/flfmod/api/
-    FLFApi.java                     // 版本常量、初始化入口
-    event/
-      FLFEvent.java
-      EventHandle.java
-      EventFactory.java              // FLFEvents
-      EventPhase.java
-      EventResult.java
-      LifecycleEvents.java
-      GameEvents.java
-      InstanceEvents.java
-      DownloadEvents.java
-      UiEvents.java
-      AccountEvents.java
-    registry/
-      Identifier.java
-      RegistryKey.java
-      Registry.java
-      Registries.java
-    bridge/
-      HmclEventBridge.java           // 订阅 HMCL EventBus 并转抛
-      RegistryBackedMap.java
-      LaunchStrategy.java
-      DownloadProviderFactory.java
-      GameDirectoryType.java
-      mixin/…
+    FLFApi.java                  // 版本常量、onModsInitialized() 冻结入口
+    event/                       // FLFEvent, EventHandle, EventPhase, EventResult, FLFEvents
+    registry/                    // Identifier, RegistryKey, Registry, Registries
+    bridge/                      // HmclEventBridge, RegistryBackedMap
+    mixin/                       // 生命周期相关（如 RootPage → UI_READY）
+
+mods/flf-api-account/
+  src/main/java/com/hibernet/flfmod/api/account/
+    AccountType.java             // 标准接口
+    AccountTypes.java            // 注册表 + 冻结
+    bridge/AccountFactoriesView.java   // FACTORIES 的 live 视图
+    bridge/AccountMapsView.java        // type2factory / factory2type 的 live 视图
+    mixin/MixinAccounts.java
 ```
 
-`flf-ui-api` 改为依赖 `flf-api`，把现有的侧栏/设置区实现成两个 UI 注册表
-（`SIDEBAR_CATEGORIES`、`SETTINGS_SECTIONS`），对外行为保持兼容。
-
-`fabric.mod.json` 依赖：
+`fabric.mod.json` 依赖示例：
 
 ```json
-"depends": { "flf-api": ">=1.0.0", "flf-ui-api": ">=3.0.0" }
+// flf-api-account
+"depends": { "flf-api": ">=0.1.0", "fabricloader": ">=0.16.0" }
 ```
 
 ---
 
 ## 八、实施计划
 
-### P0（事件骨架 + 三个高价值注册表）
+### P0-1：核心 `flf-api`
 
-1. 新建 `flf-api` 模块，版本目录、`settings.gradle.kts`、根 `build.gradle.kts` 接入；
-2. 实现 `FLFEvent` / `EventHandle` / `EventPhase` / `EventResult` / `FLFEvents`；
+1. 新建 `mods/flf-api`，接入版本目录、`settings.gradle.kts`、根 `build.gradle.kts` 的 `modBuilds`；
+2. 实现 `FLFEvent` / `EventHandle` / `EventPhase` / `EventResult` / `FLFEvents`（数组快照 + 预生成 invoker）；
 3. 实现 `Identifier` / `RegistryKey` / `Registry` / `Registries` + 冻结；
-4. 生命周期事件（`MOD_INIT`、`REGISTRIES_FROZEN`、`UI_READY`、`SHUTDOWN`）；
-5. `HmclEventBridge`：桥接现有 10 个事件；
-6. 注册表：`MODPACK_PROVIDERS`、`LAUNCH_STRATEGIES`、`DOWNLOAD_PROVIDERS` + 对应 Mixin；
-7. `flf-test` 增加示例：注册一个自定义整合包类型（读取自定义 manifest）、
-   一个启动策略（包装器启动）、监听实例刷新/启动失败事件；
-8. 验收：`buildAll` + 启动测试，日志可见注册与事件触发，零 WARN。
+4. 生命周期事件：`REGISTRIES_FROZEN`、`UI_READY`、`SHUTDOWN`；
+5. agent 钩子：mod 初始化返回后反射调用 `FLFApi.onModsInitialized()` 完成冻结；
+6. `HmclEventBridge`：桥接现有 10 个事件（实例/启动/进程/下载速度）；
+7. `flf-test` 增加事件监听示例；
+8. 验收：构建通过、启动可见冻结与至少 3 个桥接事件、零 WARN。
+
+### P0-2：`flf-api-account`
+
+1. 新建模块，依赖 `flf-api`；
+2. 定义 `AccountType<T>` 标准接口与 `AccountTypes` 注册表；
+3. 实现 live 视图：`AccountFactoriesView`、`AccountMapsView`；
+4. `MixinAccounts`：替换 `FACTORIES` / `type2factory` / `factory2type`，注入 `getAccountFactory(Account)` 与 `getLocalizedLoginTypeName`；
+5. `flf-test` 增加一个示例账户类型（`DemoAccount`），验证：
+   - 新建账户弹窗出现新 tab；
+   - `accounts.json` 写入/读回 `type`；
+   - `Accounts.getLoginType` 反查正确；
+6. 验收：上述三项 + 零 WARN。
+
+### P0-3：领域 jar
+
+| 模块 | 内容 | 验收 |
+|------|------|------|
+| `flf-api-modpack` | `ModpackProvider` 注册 + `ModpackHelper` 桥 | 自定义整合包 zip 能被识别并安装 |
+| `flf-api-launch` | `LaunchStrategy` 注册 + `LauncherHelper` `@Redirect` | 自定义启动策略被调用（日志/包装器） |
+| `flf-api-download` | `DownloadProviderFactory` 注册 + 候选列表追加 | 自定义源出现在候选顺序中 |
 
 ### P1（更多注册表 + 事件）
 
-- `GAME_DIRECTORY_TYPES`、`ADDON_SOURCES`、`CRASH_ANALYZERS`、`ACCOUNT_FACTORIES`；
-- 新增事件：目录/实例切换、登录、下载、整合包安装、主题/背景、页面导航；
-- UI 模块迁移到注册表，保持旧 API 兼容。
+- `flf-api-gamedir`（游戏文件夹类型）、`flf-api-addon`（附加内容源）、`CRASH_ANALYZERS`；
+- 新增事件：目录/实例切换、登录、下载开始/结束、整合包安装、主题/背景、页面导航。
 
 ### P2（高风险/低价值）
 
@@ -515,9 +590,9 @@ mods/flf-api/
 |----|------|
 | 构建 | `cleanAll buildAll installAll` 通过 |
 | 启动 | HMCL 进入主界面，无 WARN/ERROR |
-| 事件 | 日志可见 `MOD_INIT`、`REGISTRIES_FROZEN`、`UI_READY` 及至少 3 个桥接事件 |
-| 注册表 | 注册的整合包类型可被识别；启动策略被调用；下载源出现在候选列表 |
-| 冻结 | 冻结后注册抛异常（单元测试或示例断言） |
+| 事件 | 日志可见 `REGISTRIES_FROZEN`、`UI_READY` 及至少 3 个桥接事件 |
+| 账户 | 示例账户类型出现在新建账户弹窗；`accounts.json` 往返正确 |
+| 注册表 | 冻结后注册抛异常（示例断言） |
 
 ---
 
@@ -538,11 +613,13 @@ mods/flf-api/
 
 | 模块 | 变化 |
 |------|------|
-| `agent` | 在 `invokeEntrypoints("main")` 前后触发 `MOD_INIT`；初始化完成后调用 `Registries.freezeAll()` 并触发 `REGISTRIES_FROZEN` |
-| `flf-api`（新） | 事件 + 注册表 + HMCL 桥接 |
-| `flf-ui-api` | 依赖 `flf-api`；侧栏/设置区改为注册表实现，旧方法保留为薄封装 |
-| `flf-test` | 新增事件/注册表示例，作为 P0 验收载体 |
-| `extensions/*` | 不受影响；后续可自愿迁移到 `flf-api` 的事件/注册表 |
+| `agent` | mod 初始化返回后反射调用 `FLFApi.onModsInitialized()`（冻结注册表）；不直接依赖任何 API jar |
+| `flf-api`（新） | 核心：事件总线 + 注册表框架 + 生命周期 + HMCL EventBus 桥 |
+| `flf-api-account`（新） | 账户类型标准接口 + `Accounts` 桥 |
+| `flf-api-modpack` / `launch` / `download`（新） | 各自领域的注册表 + 桥接 |
+| `flf-ui-api` | **保持不变**，不迁移、不依赖 `flf-api`；侧栏/页面/设置区能力照旧 |
+| `flf-test` | 增加事件、账户类型、整合包/启动/下载注册示例，作为验收载体 |
+| `extensions/*` | 不受影响；可自愿改用 `flf-api-account` 等标准接口 |
 
 ---
 
@@ -556,3 +633,5 @@ mods/flf-api/
    暂不提供，函数式接口 + 静态字段已足够，且避免反射扫描。
 4. `LAUNCH_STRATEGIES` 的抽象边界：只允许替换 `Launcher` 实现，还是也允许改写命令行？
    建议 P0 只替换 `Launcher`，参数改写通过 `GAME.BEFORE_LAUNCH` 事件完成。
+5. jar 拆分粒度：已确认「每个部分一个 jar」（核心 + account + modpack + launch + download + 后续 gamedir/addon）；
+   是否需要再拆出 `flf-api-test` 之类的测试辅助 jar？暂不拆。
