@@ -16,7 +16,7 @@ FLFHMCL/
 ├─ agent/                  FLFHMCL Agent（-javaagent 入口，Fabric Loader 桥接）
 ├─ mods/                   示例 / 配套 Fabric mod（本仓库维护）
 │  ├─ flf-title/           标题栏后缀
-│  ├─ flf-ui-api/          侧栏 UI 注册 API（实验性）
+│  ├─ flf-ui-api/          UI 扩展 API（侧栏 / 页面 / 设置区）
 │  └─ flf-test/            功能自测 mod
 ├─ extensions/             独立业务模组（各自独立 git 仓库，不纳入本仓库）
 ├─ HMCL/                   上游 HMCL 仓库克隆（release/3.16，不纳入本仓库版本控制）
@@ -138,7 +138,8 @@ git merge --ff-only gitee/release/3.16
 ## 文档
 
 - [docs/GUIDE.md](docs/GUIDE.md) — 开发指南：从零写一个 HMCL Fabric mod
-- [docs/API.md](docs/API.md) — API 说明：启动契约、系统属性、内置模组、各模块接口
+- [docs/API.md](docs/API.md) — API 说明：启动契约、系统属性、内置模组、Mod 契约
+- [docs/UI-API.md](docs/UI-API.md) — UI API：侧栏、页面、设置区注入、页面钩子与组件复用
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 引导链路与内部实现
 - [docs/MIGRATION.md](docs/MIGRATION.md) — 从旧目录整理到本工作区的完整映射
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — 命名、版本、构建与提交约定

@@ -155,8 +155,10 @@ public final class HelloModInitializer implements ModInitializer {
 
 注意：
 
-- `onInitialize()` 执行时 HMCL 主窗口**尚未创建**，不能直接操作 Stage/Scene；
-  用 `Platform.runLater`，或像 `flf-title` 那样轮询等待窗口出现；
+- FLFHMCL 会在 **JavaFX 就绪后、FX 线程上**调用 `onInitialize()`，因此 `SVG`、`FLFComponents`、`FLFPage`
+  等界面类可以直接使用；但此时 HMCL 主窗口可能还没显示，不要假设 Stage 已存在；
+- 需要在界面里加入口时，优先用 [UI-API.md](UI-API.md)（侧栏 / 页面 / 设置区），不要自己写 Mixin；
+- 不依赖界面的早期逻辑放到 `preLaunch` 入口点（Fabric 在 JavaFX 启动前调用）；
 - 日志优先用 Fabric 的 `Log`/`LogCategory`，它会经 `Log4jLogHandler` 汇入 Log4j，
   与 HMCL 自身日志格式一致。
 
@@ -273,7 +275,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -DebugMode
 
 ## 八、延伸阅读
 
-- [API.md](API.md) — 系统属性、内置模组、各模块 API
+- [API.md](API.md) — 系统属性、内置模组、Mod 契约
+- [UI-API.md](UI-API.md) — 侧栏、页面、设置区注入、页面钩子、组件复用
 - [ARCHITECTURE.md](ARCHITECTURE.md) — 启动链路、类加载、组合构建
 - [MIGRATION.md](MIGRATION.md) — 目录迁移与 3.16 适配记录
 - [CONVENTIONS.md](CONVENTIONS.md) — 命名、版本、依赖策略、Git 约定

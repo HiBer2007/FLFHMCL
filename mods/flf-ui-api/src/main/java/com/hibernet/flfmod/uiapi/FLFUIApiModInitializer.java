@@ -1,77 +1,23 @@
 package com.hibernet.flfmod.uiapi;
 
-import javafx.application.Platform;
-import javafx.stage.Window;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.loader.impl.util.log.Log;
-import net.fabricmc.loader.impl.util.log.LogCategory;
-import org.jackhuang.hmcl.ui.Controllers;
-import org.jackhuang.hmcl.ui.main.RootPage;
-import org.jackhuang.hmcl.ui.construct.AdvancedListBox;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
+import org.jackhuang.hmcl.ui.SVG;
 
-/// FLFHMCL UI API Mod 入口点（v2.2 — Mixin + 轮询双保险）。
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+/// FLFHMCL UI API 的 mod 入口。
 ///
-/// <p>
-/// 首选 Mixin 注入（createDefaultSkin 返回后），
-/// 同时保留轮询作为备用（如果 Mixin 因初始化问题未生效）。
-/// </p>
-public class FLFUIApiModInitializer implements ModInitializer {
+/// <p>API 本体是 {@link FLFHMCLUIApi} 单例；这里只做初始化日志，
+/// 侧栏/页面的实际注入由 mixin 在 HMCL 界面构造时完成。</p>
+public final class FLFUIApiModInitializer implements ModInitializer {
 
-    private static final LogCategory LOG = LogCategory.create("FLF-UIApi");
-    private static final int MAX_ATTEMPTS = 30;
+    private static final Logger LOG = LogManager.getLogger(FLFUIApiModInitializer.class);
 
     @Override
     public void onInitialize() {
-        System.out.println("[FLF-UIApi] " + String.format("FLFHMCL UI API v2.3 (Mixin+polling)"));
-        // API 自举注册已在 FLFHMCLUIApi 构造函数中完成。
-        // 其他 mod 可在自己的 ModInitializer 中调用 api.registerCategory/registerButton。
-
-        // 备用轮询（如果 Mixin 因初始化问题未生效）
-        FLFHMCLUIApi api = FLFHMCLUIApi.instance();
-        new Thread(() -> backupPolling(api), "UIApi-Poll").start();
-    }
-
-    private void backupPolling(FLFHMCLUIApi api) {
-        for (int i = 1; i <= MAX_ATTEMPTS; i++) {
-            if (api.isApplied()) break; // Mixin 已生效，停止轮询
-            try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
-
-            final int attempt = i;
-            CompletableFuture<Boolean> f = new CompletableFuture<>();
-            Platform.runLater(() -> f.complete(tryInjectOnFx(api, attempt)));
-
-            try { if (f.get()) return; }
-            catch (InterruptedException | ExecutionException ignored) {}
-        }
-        if (!api.isApplied()) Log.warn(LOG, "Polling timeout — UI not injected.");
-    }
-
-    private static boolean tryInjectOnFx(FLFHMCLUIApi api, int attempt) {
-        if (api.isApplied()) return true;
-        try {
-            RootPage root = Controllers.getRootPage();
-            if (root == null || root.getLeft() == null) return false;
-            var children = root.getLeft().getChildrenUnmodifiable();
-            if (children.isEmpty() || !(children.get(0) instanceof AdvancedListBox sidebar)) return false;
-
-            for (FLFHMCLUIApi.CategoryEntry cat : api.getCategories()) {
-                sidebar.startCategory(api.resolveCategoryName(cat).toUpperCase(java.util.Locale.ROOT));
-                for (FLFHMCLUIApi.ButtonEntry btn : api.getButtonsForCategory(cat)) {
-                    var item = new org.jackhuang.hmcl.ui.construct.AdvancedListItem();
-                    item.setTitle(api.resolveCategoryName(btn));
-                    item.setOnAction(e -> {
-                        if (btn.action != null) Platform.runLater(btn.action);
-                    });
-                    sidebar.add(item);
-                }
-            }
-            api.markApplied();
-            System.out.println("[FLF-UIApi] " + String.format("UI injected via polling at attempt %d.", attempt));
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
+        LOG.info("[FLF-UIApi] FLFHMCL UI API 已就绪: {}", FLFHMCLUIApi.instance());
+        // 供使用方参考的图标示例，避免文档里写出不存在的 SVG 常量
+        LOG.debug("[FLF-UIApi] 可用图标示例: {}", SVG.INFO);
     }
 }

@@ -34,6 +34,7 @@ val compileLibraries = files(
     library("javafx-base-${libs.versions.javafx.get()}-win.jar"),
     library("javafx-graphics-${libs.versions.javafx.get()}-win.jar"),
     library("javafx-controls-${libs.versions.javafx.get()}-win.jar"),
+    library("log4j-api-${libs.versions.log4j.get()}.jar"),
 
     hmclJar,
 )

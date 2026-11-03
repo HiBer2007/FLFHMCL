@@ -10,7 +10,7 @@
 | 级别 | 内容 | 说明 |
 |------|------|------|
 | **稳定** | 启动契约、系统属性、内置模组、日志桥、类加载、Mod 包契约 | 改动会记入 `MIGRATION.md` |
-| **实验性** | `flf-ui-api` 示例模组提供的 UI API | 功能未完成，见 [7.2](#72-flf-ui-api实验性) |
+| **实验性** | `flf-ui-api` 提供的界面扩展 API | 已可用，详见 [UI-API.md](UI-API.md) |
 | **内部** | Agent 内部类（`FLFAgent`、`HMCLGameProvider` 等） | 随时可能调整，mod 不应直接依赖 |
 
 > 本文档以当前代码为准（agent 0.3.0-alpha / HMCL 3.16.4）。
@@ -171,7 +171,15 @@ LOG.error("...", throwable);
 - `injectors.defaultRequire` 建议 `1`（强制校验注入点，早期发现版本漂移）；
 - 目标类可能随 HMCL 版本消失，跨版本发布时把 `required` 设为 `false` 可降级为告警。
 
-### 5.4 打包要求
+### 5.4 初始化时机
+
+FLFHMCL 会在 **JavaFX 启动完成后**、在 FX 线程上调用各 mod 的 `ModInitializer#onInitialize`：
+
+- 此时 `SVG`、`FLFComponents`、`FLFPage` 等界面类已经可以安全使用；
+- 早期逻辑（不依赖界面）请放到 `preLaunch` 入口点，它由 Fabric 在 JavaFX 启动前执行；
+- 初始化中抛出的异常会记录为 `HMCLGameProvider: 执行 mod 主入口点失败`，但不会阻止 HMCL 启动。
+
+### 5.5 打包要求
 
 - **瘦包**：只含自己的 class 与资源，不打包 Fabric/JavaFX/HMCL/Log4j；
 - jar 需要排除签名文件（`META-INF/*.RSA` 等），构建模板已处理；
@@ -228,35 +236,21 @@ Java 17、UTF-8、`--release 17`，由统一模板保证。
 这些类**不建议**被 mod 直接引用：agent 与 mod 的类加载器边界在不同启动方式下可能变化，
 mod 应依赖 Fabric 的公开 API 与 `fabric.mod.json` 声明。
 
-### 7.2 `flf-ui-api`（实验性）
+### 7.2 `flf-ui-api`（实验性，已可用）
 
-> **状态：框架代码存在，功能未完成。** 页面注册没有接线，按钮注入只在侧栏首次创建时生效，
-> 没有移除/更新能力。**请暂时直接写 Mixin，不要依赖本 API。**
-> 保留本节是为了让后来者知道现状，而不是承诺接口。
-
-`com.hibernet.flfmod.uiapi.FLFHMCLUIApi` 现有方法：
-
-| 方法 | 说明 | 状态 |
-|------|------|------|
-| `static FLFHMCLUIApi instance()` | 单例 | 可用 |
-| `registerCategory(String id, String name)` | 注册侧栏分类 | 存数据，注入依赖 `applyToExistingSidebar` |
-| `registerButton(String categoryId, String buttonId, String title, Runnable action)` | 注册按钮 | 同上 |
-| `registerButton(..., String iconPath, Runnable action)` | 带图标按钮 | 图标未实际使用 |
-| `registerPage(String pageId, Supplier<DecoratorAnimatedPage>)` | 注册页面 | **未接线** |
-| `getCategories()` / `getButtonsForCategory(CategoryEntry)` | 读取注册数据 | 可用 |
-| `resolveCategoryName(...)` | i18n 解析（失败回退原文） | 可用 |
-| `applyToExistingSidebar(AdvancedListBox)` | 把数据注入侧栏 | Mixin + 轮询兜底，仅首次生效 |
-| `markApplied()` / `isApplied()` | 注入状态 | 可用 |
-
-数据类：
+提供侧栏、页面、设置区、页面钩子四类界面扩展能力，由 API 自带的 Mixin 完成注入。
+完整用法、注入点与限制见 **[UI-API.md](UI-API.md)**。
 
 ```java
-public static final class CategoryEntry { public final String id, name; }
-public static final class ButtonEntry {
-    public final String categoryId, buttonId, title, iconPath;
-    public final Runnable action;
-}
+FLFHMCLUIApi api = FLFHMCLUIApi.instance();
+api.registerCategory("my-mod", "我的功能");
+api.registerButton("my-mod", "hello", "打个招呼", SVG.INFO, () -> Controllers.dialog("Hello", "提示"));
+api.registerPage("my-mod:page", () -> new FLFPage("我的页面", FLFComponents.column(...)));
+api.registerSettingsSection(SettingsArea.GAME, "我的设置", FLFComponents.card(...));
+api.onPageCreated(DownloadPage.class, page -> { /* 往已有页面里加内容 */ });
 ```
+
+> 状态：核心能力已在 HMCL 3.16.4 上实测通过；没有移除/更新接口，侧栏只支持追加到末尾。
 
 ---
 
