@@ -11,6 +11,9 @@
 
 rootProject.name = "flfhmcl-workspace"
 
+// 根构建自动使用 gradle/libs.versions.toml 作为 libs 版本目录
+// （installMods 依据当前版本过滤 build/libs 中的产物）。
+
 includeBuild("agent")
 
 includeBuild("mods/flf-title")

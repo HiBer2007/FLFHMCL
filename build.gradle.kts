@@ -1,3 +1,5 @@
+import org.gradle.api.artifacts.VersionCatalogsExtension
+
 // =============================================================================
 // FLFHMCL 工作区根构建（Composite Build）
 //
@@ -30,6 +32,23 @@ val modBuilds = listOf(
 )
 
 fun includedTask(build: String, task: String) = gradle.includedBuild(build).task(":$task")
+
+/** 模块目录名 → 版本目录中的版本键 */
+val modVersionKeys = mapOf(
+    "flf-title" to "flfTitle",
+    "flf-ui-api" to "flfUiApi",
+    "flf-test" to "flfTest",
+    "flf-hibernet-sso" to "flfHibernetSso",
+    "flf-sso-bridge" to "flfSsoBridge",
+    "flf-modern-syn" to "flfModernSyn",
+)
+
+val versionCatalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
+
+fun modVersion(mod: String): String = versionCatalog
+    .findVersion(modVersionKeys.getValue(mod))
+    .orElseThrow { IllegalStateException("版本目录中缺少 $mod 的版本键") }
+    .requiredVersion
 
 tasks.register("buildAgent") {
     group = "build"
@@ -100,10 +119,21 @@ tasks.register<Copy>("installMods") {
         delete(fileTree(target) { include("*.jar") })
     }
 
+    // 只同步当前版本产物：build/libs 里可能残留旧版本 jar，混进 testbed/mods 会导致重复 mod id。
     modBuilds.forEach { mod ->
-        from(layout.projectDirectory.dir("mods/$mod/build/libs")) {
-            include("*.jar")
-            exclude("*-sources.jar", "*-javadoc.jar")
+        val archive = "$mod-${modVersion(mod)}.jar"
+        val libsDir = layout.projectDirectory.dir("mods/$mod/build/libs")
+
+        doFirst {
+            delete(fileTree(libsDir) {
+                include("$mod-*.jar")
+                exclude(archive)
+                exclude("*-sources.jar", "*-javadoc.jar")
+            })
+        }
+
+        from(libsDir) {
+            include(archive)
         }
     }
 }
