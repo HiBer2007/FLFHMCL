@@ -7,21 +7,19 @@
 - 随后 HMCL 以 Fabric `GameProvider` 的身份运行在 `KnotClassLoader` 下，`mods/` 目录里的 Fabric mod 正常加载；
 - 于是任何熟悉 Fabric 的开发者都能用 `@Mixin` 直接改 HMCL 的 UI、账号、启动流程。
 
-本仓库是 **工作区（workspace）**：包含 FLFHMCL Agent、6 个依赖它的 Fabric mod、上游 HMCL 的快照克隆以及可运行的测试环境。
+本仓库是 **FLFHMCL 工作区**：包含 Agent、3 个示例/配套 mod、上游 HMCL 的克隆以及可运行的测试环境。`extensions/` 下的独立业务模组不属于本仓库。
 
 ## 目录结构
 
 ```
 FLFHMCL/
 ├─ agent/                  FLFHMCL Agent（-javaagent 入口，Fabric Loader 桥接）
-├─ mods/                   依赖 FLFHMCL 的 Fabric mod
+├─ mods/                   示例 / 配套 Fabric mod（本仓库维护）
 │  ├─ flf-title/           标题栏后缀
-│  ├─ flf-ui-api/          侧栏 UI 注册 API
-│  ├─ flf-test/            功能自测 mod
-│  ├─ flf-hibernet-sso/    HiBerNET SSO（OIDC 登录）
-│  ├─ flf-sso-bridge/      SSO 信息传入 Minecraft
-│  └─ flf-modern-syn/      ModernSyn 实例自动同步
-├─ HMCL/                   上游 HMCL 仓库克隆（main 分支，不纳入本仓库版本控制）
+│  ├─ flf-ui-api/          侧栏 UI 注册 API（实验性）
+│  └─ flf-test/            功能自测 mod
+├─ extensions/             独立业务模组（各自独立 git 仓库，不纳入本仓库）
+├─ HMCL/                   上游 HMCL 仓库克隆（release/3.16，不纳入本仓库版本控制）
 ├─ testbed/                测试运行环境：HMCL 各版本 jar、libraries/、mods/、.minecraft/
 ├─ gradle/                 统一 Gradle wrapper + 版本目录 libs.versions.toml
 ├─ scripts/                构建 / 运行脚本
@@ -79,15 +77,19 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -DebugMode  #
 | FLF Title | `mods/flf-title/` | `flf-title-<ver>.jar` | `flf-title` | 1.2.0 | 3.16.4 |
 | FLF UI API | `mods/flf-ui-api/` | `flf-ui-api-<ver>.jar` | `flf-ui-api` | 2.2.0 | 3.16.4 |
 | FLF Test | `mods/flf-test/` | `flf-test-<ver>.jar` | `flf-test` | 1.0.0 | 3.16.4 |
-| HiBerNET SSO | `mods/flf-hibernet-sso/` | `flf-hibernet-sso-<ver>.jar` | `hibernet-sso` | 1.1.0 | 3.16.4 |
-| HiBerNET SSO Bridge | `mods/flf-sso-bridge/` | `flf-sso-bridge-<ver>.jar` | `hibernet-sso-bridge` | 1.1.0 | 3.16.4 |
-| ModernSyn | `mods/flf-modern-syn/` | `flf-modern-syn-<ver>.jar` | `modern-syn` | 1.1.0 | 3.16.4 |
+
 
 > 全部模块统一编译目标为 HMCL **3.16.4**（`release/3.16` 分支的最新发布版，jar 位于 `testbed/HMCL-3.16.4.jar`）。
-> `hibernet-sso` / `sso-bridge` / `modern-syn` 已在 3.16 账户 API（`AccountID` + metadata/privateData 分离序列化）、
-> `release/3.16` 的实例/设置模型（`HMCLGameRepository` + `instanceId`，`Profile` 已移除）与整合包 API 上完成适配，
-> 产物版本升到 1.1.0，`fabric.mod.json` 声明 `hmcl: >=3.16`。
 > HMCL 3.15.x 不再作为支持目标。
+
+## 独立业务模组（extensions/）
+
+`extensions/` 下是运行在 FLFHMCL 环境中的**独立业务模组**（如 SSO、实例同步等）：
+
+- 每个模组**自带 git 仓库**，独立构建、独立发版；
+- **不纳入本仓库**（已在 `.gitignore` 中排除），本仓库的 `buildAll` / `installMods` 也不会构建或清理它们；
+- 它们依赖 `testbed/libraries/` 作为编译依赖，部署时把产物 jar 放进 `testbed/mods/` 即可；
+- 各自的使用说明与接口文档在其仓库内维护。
 
 ## 版本管理
 

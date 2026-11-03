@@ -49,6 +49,9 @@ desktop.ini
 /testbed/*.zip
 !/testbed/mods/.gitkeep
 
+# ---------- 独立业务模组：各自独立 git 仓库，不属于本仓库 ----------
+/extensions/
+
 # ---------- 本地覆盖配置 ----------
 gradle.properties.local
 *.local.*

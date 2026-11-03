@@ -14,7 +14,7 @@ API 的逐项说明见 [API.md](API.md)，架构原理见 [ARCHITECTURE.md](ARCH
 1. **HMCL 被当成一个“游戏”**。FLFHMCL Agent 在 `premain` 阶段拦截 HMCL 入口类，把控制权交给 Fabric Loader 的 `KnotClient`；随后 `HMCLGameProvider` 把 HMCL 声明为 Fabric 的“游戏”，HMCL 就在 `KnotClassLoader` 下运行。
 2. **mod 就是普通 Fabric mod**。标准 `fabric.mod.json` + `ModInitializer` + `@Mixin`，没有私有 API。区别只有两点：
    - `@Mixin(..., remap = false)`：HMCL 没有混淆映射表，必须关闭 remap；
-   - 可以 `depends` 内置模组 `hmcl` / `flfhmcl` / `flf-ui-api` / `hibernet-sso`。
+   - 可以 `depends` 内置模组 `hmcl` / `flfhmcl`，以及仓库内示例模组 `flf-ui-api`。
 3. **编译不联网**。所有编译期依赖都取自 `testbed/libraries/`，与运行时同一套 jar。换机器时整份复制 `testbed/` 即可。
 
 ---
@@ -234,7 +234,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -DebugMode
 ### 打开全部调试输出
 
 - `-Dflfhmcl.debug=true`：`FLFLogger.debug(...)` 生效；
-- `log4j2.xml` 里 `com.hibernet`、`hibernet-sso`、`com.hibernet.flfmod` 已设为 `DEBUG`；
+- `log4j2.xml` 里 `com.hibernet` 已设为 `DEBUG`；
 - 想更详细可临时把 `<Root level="INFO">` 改成 `DEBUG`（注意日志量）。
 
 ---

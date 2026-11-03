@@ -1,14 +1,19 @@
-# API 说明
+# FLFHMCL API 说明
 
-本文档描述 FLFHMCL 对外**可依赖**的接口。写在最前面的是稳定性约定：
+本文档只描述 **FLFHMCL 本体**（Agent 及其提供的运行环境）对外可依赖的契约。
+
+> `extensions/` 下的 HiBerNET SSO、SSO Bridge、ModernSyn 等是**独立业务模组**，
+> 不随本仓库发布、不在此文档范围内；它们各自的接口见其仓库文档。
+
+稳定性约定：
 
 | 级别 | 内容 | 说明 |
 |------|------|------|
-| **稳定** | 启动契约、系统属性、内置模组、日志桥、SSO Bridge 配置与注入键、ModernSyn 清单、HiBerNET 账户存储格式 | 改动会记入 `MIGRATION.md` |
-| **实验性** | FLF UI API（`FLFHMCLUIApi`） | 框架在、功能未完成，**当前不要依赖** |
-| **内部** | `HiBerNETFactoryRegistry`、各 `Mixin*` 类、`HMCLGameTransformer` | 随时可能调整 |
+| **稳定** | 启动契约、系统属性、内置模组、日志桥、类加载、Mod 包契约 | 改动会记入 `MIGRATION.md` |
+| **实验性** | `flf-ui-api` 示例模组提供的 UI API | 功能未完成，见 [7.2](#72-flf-ui-api实验性) |
+| **内部** | Agent 内部类（`FLFAgent`、`HMCLGameProvider` 等） | 随时可能调整，mod 不应直接依赖 |
 
-> 本文档以当前代码为准（HMCL 3.16.4 / agent 0.3.0-alpha）。
+> 本文档以当前代码为准（agent 0.3.0-alpha / HMCL 3.16.4）。
 
 ---
 
@@ -54,8 +59,7 @@ java -Dflfhmcl.debug=true ^
 ### 1.4 主类探测
 
 优先级：`flfhmcl.hmclMainClass` → HMCL jar 的 `Main-Class`（仅当以 `org.jackhuang.hmcl` 开头）→
-`org.jackhuang.hmcl.Launcher`（兜底）。代码里还保留了 `EntryPoint`、`Main` 两个候选名，
-但当前实现只把 `Launcher` 用作兜底。
+`org.jackhuang.hmcl.Launcher`（兜底）。
 
 `locateGame()` 通过特征类判断 jar 是否为 HMCL：`Launcher.class`、`Metadata.class`、`Controllers.class` 任一存在即可。
 
@@ -84,8 +88,8 @@ HMCL 和 FLFHMCL 都会被注册成 Fabric 内置模组，其他 mod 可以在 `
 | `3.16.0-rc.1` | `3.16.0` |
 | `unknown` | `unknown.0.0` |
 
-`flfhmcl.hmclVersion` 系统属性里保存的是**原始**版本号。
-`hmcl` 模组的版本用 `getNormalizedGameVersion()`，两者用途不同：前者给运行时代码判断，后者给 Fabric 的依赖解析。
+`flfhmcl.hmclVersion` 系统属性里保存的是**原始**版本号，用于运行时代码判断；
+`hmcl` 模组版本用规范化值，用于 Fabric 的依赖解析。
 
 ---
 
@@ -121,9 +125,8 @@ LOG.error("...", throwable);
 |--------|------|
 | `FabricLoader/GameProvider` | `HMCLGameProvider` 定位/启动 HMCL |
 | `net.fabricmc` | Fabric Loader 自身 |
-| `com.hibernet` | agent 与各 mod 的 log4j 日志 |
-| `hibernet-sso-bridge` | SSO Bridge |
-| `FLF-Title` / `FLF-UIApi` / `FLF-Test` | 对应 mod 的 `LogCategory` |
+| `com.hibernet` | agent 与环境内 mod 的 log4j 日志 |
+| mod 自己的 `LogCategory` | 各 mod 自定义，如 `FLF-Title` |
 
 ---
 
@@ -159,8 +162,7 @@ LOG.error("...", throwable);
 | `fabricloader` | Fabric Loader | `>=0.16.0` |
 | `hmcl` | HMCL 本体 | `>=3.16` |
 | `flfhmcl` | FLFHMCL Agent | 需要用到 agent 特性时声明 |
-| `flf-ui-api` | FLF UI API mod | 仅在使用该（实验性）API 时 |
-| `hibernet-sso` | HiBerNET SSO | 依赖 SSO 账户时 |
+| `flf-ui-api` | 仓库内示例 UI API 模组 | 仅在使用该（实验性）API 时 |
 
 ### 5.3 Mixin 要求
 
@@ -209,9 +211,9 @@ Java 17、UTF-8、`--release 17`，由统一模板保证。
 
 ---
 
-## 7. 模块 API
+## 7. 仓库内模块
 
-### 7.1 FLFHMCL Agent
+### 7.1 Agent 内部类
 
 | 类 | 说明 |
 |----|------|
@@ -226,7 +228,7 @@ Java 17、UTF-8、`--release 17`，由统一模板保证。
 这些类**不建议**被 mod 直接引用：agent 与 mod 的类加载器边界在不同启动方式下可能变化，
 mod 应依赖 Fabric 的公开 API 与 `fabric.mod.json` 声明。
 
-### 7.2 FLF UI API（实验性，未完成）
+### 7.2 `flf-ui-api`（实验性）
 
 > **状态：框架代码存在，功能未完成。** 页面注册没有接线，按钮注入只在侧栏首次创建时生效，
 > 没有移除/更新能力。**请暂时直接写 Mixin，不要依赖本 API。**
@@ -256,144 +258,16 @@ public static final class ButtonEntry {
 }
 ```
 
-### 7.3 HiBerNET SSO
-
-#### 常量（`HiBerNETConstants`）
-
-| 常量 | 值 |
-|------|----|
-| `LOGIN_TYPE` | `hibernetSSO` |
-| `DISPLAY_NAME` | `HiBerNET SSO` |
-| `ISSUER` | `https://sso.hibernet.top/oidc` |
-| `AUTHORIZATION_URL` / `TOKEN_URL` / `USER_INFO_URL` | `.../auth`、`.../token`、`.../me` |
-| `LOGOUT_URL` / `JWKS_URL` | `.../session/end`、`.../jwks` |
-| `SCOPE` | `openid email profile groups offline_access` |
-| `CLIENT_ID` / `CLIENT_SECRET` | 内置常量（公共客户端场景，非机密） |
-
-#### 账户模型
-
-`HiBerNETAccount extends OAuthAccount`，按 HMCL 3.16 的账户模型序列化：
-
-| 存储 | 键 | 说明 |
-|------|----|------|
-| metadata（`accounts.json`） | `accountID` | 账户记录 ID，格式 `account:<uuid>` |
-| metadata | `profileID` | Minecraft profile UUID |
-| metadata | `profileName` | 显示名 |
-| privateData | `accessToken` | OAuth access token |
-| privateData | `refreshToken` | 刷新令牌（可能为空串） |
-| privateData | `idToken` | OIDC id token（可能为空串） |
-| privateData | `expiresAt` | 过期时间（epoch millis） |
-
-兼容读取：私有数据里若出现旧版的 `username` / `profileUUID`，也能反序列化。
-
-#### 独立账户文件
-
-登录成功后还会写一份 `./.hmcl/config/hibernet_account.json`（供 SSO Bridge 读取）：
-
-```json
-{
-  "username": "player",
-  "uuid": "069a79f4-44e9-4726-a5be-fca90e38aaf5",
-  "accessToken": "...",
-  "refreshToken": "...",
-  "idToken": "...",
-  "expiresAt": 1767225600000
-}
-```
-
-#### 工厂注册
-
-`MixinAccounts` 在 `Accounts.getLoginType` / `getAccountFactory` 首次被调用时，
-通过 `HiBerNETFactoryRegistry` 把 `HiBerNETAccountFactory` 注入 HMCL 的静态结构：
-`type2factory` / `factory2type` 直接 put，`FACTORIES` 用 `@Shadow @Final @Mutable` 整体替换。
-使用 JDK 25 时不要退回反射写 `static final`。
-
-### 7.4 HiBerNET SSO Bridge
-
-#### 模式
-
-```java
-public enum Mode { OFF, SYSTEM_PROPERTIES, ENVIRONMENT_VARIABLES }
-```
-
-#### 配置文件
-
-| 范围 | 路径 |
-|------|------|
-| 全局 | `<工作目录>/.hmcl/config/hibernet_sso_bridge.json` |
-| 实例 | `<实例根目录>/.hmcl/config/hibernet_sso_bridge.json` |
-
-```json
-{ "mode": "SYSTEM_PROPERTIES" }
-```
-
-优先级：实例配置存在则用实例，否则回退全局；两者都没有则为 `OFF`。
-
-#### 注入键
-
-`SYSTEM_PROPERTIES` 模式（作为 JVM 参数加入游戏启动命令）：
-
-| 键 | 值 |
-|----|----|
-| `-DHiBerNET.SSO.username` | 用户名 |
-| `-DHiBerNET.SSO.uuid` | profile UUID |
-| `-DHiBerNET.SSO.accesstoken` | access token |
-| `-DHiBerNET.SSO.idtoken` | id token |
-| `-DHiBerNET.SSO.expiresat` | 过期时间 |
-
-`ENVIRONMENT_VARIABLES` 模式：同样的值以**环境变量**注入进程，并额外加
-`-DHiBerNET.SSO.useenv=true` 作为“请读环境变量”的标记。
-
-游戏侧读取示例：
-
-```java
-String name = System.getProperty("HiBerNET.SSO.username");   // SYSTEM_PROPERTIES
-String name2 = System.getenv("HiBerNET.SSO.username");       // ENVIRONMENT_VARIABLES
-```
-
-#### 事件
-
-```java
-SSOBridgeEvent.onModeChanged(event -> {
-    // event.mode(), event.isGlobal(), event.isOverridden()
-});
-```
-
-### 7.5 ModernSyn
-
-整合包类型 `ModernSyn`，每个实例根目录放一份 `version.mds.json`：
-
-```json
-{
-  "name": "MyInstance",
-  "version": "1.0.0",
-  "addons": [
-    { "id": "game", "version": "1.21.1" },
-    { "id": "neoforge", "version": "21.1.233" }
-  ]
-}
-```
-
-| 字段 | 说明 |
-|------|------|
-| `name` | 展示名 |
-| `version` | 清单版本（随内容变更递增，便于比对） |
-| `addons[].id` | 组件标识（`game`、`fabric`、`neoforge`、`forge` 等） |
-| `addons[].version` | 期望版本 |
-
-行为：每次启动前读取该文件，与本实例已安装版本比对；不一致则用 HMCL 的 `GameBuilder`
-按清单重建版本。文件不存在则直接跳过，不做任何修改。
-
 ---
 
 ## 8. 兼容性
 
 | HMCL | 状态 | 说明 |
 |------|------|------|
-| 3.16.4 | ✅ 当前目标 | `testbed/HMCL-3.16.4.jar`，全部模块编译与启动验证通过 |
-| 3.16.SNAPSHOT（2026-06 快照） | ⚠️ 仅对照 | 账户 API 相同，但实例模型仍是 `Profile`，`sso-bridge` 不兼容 |
+| 3.16.4 | ✅ 当前目标 | `testbed/HMCL-3.16.4.jar`，构建与启动验证通过 |
+| 3.16.SNAPSHOT（2026-06 快照） | ⚠️ 仅对照 | 实例模型仍是 `Profile`，与 3.16.4 不同 |
 | 3.16.0 ~ 3.16.3 | ⚠️ 未逐一验证 | 同属 `release/3.16`，越早的版本越可能缺后续 API |
-| 3.15.x | ❌ 不支持 | 账户与设置页 API 不同，源码已按 3.16 编写 |
+| 3.15.x | ❌ 不支持 | 账户与设置页 API 不同 |
 
 ---
 

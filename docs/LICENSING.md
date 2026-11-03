@@ -8,9 +8,6 @@
 | `mods/flf-title/` | GPL-3.0 | 原项目未单独声明，随 `flf-ui-api` 体系 |
 | `mods/flf-ui-api/` | GPL-3.0 | 同上 |
 | `mods/flf-test/` | GPL-3.0 | 同上 |
-| `mods/flf-hibernet-sso/` | GPL-3.0 | `fabric.mod.json` 中 `"license": "GPL-3.0"` |
-| `mods/flf-sso-bridge/` | GPL-3.0 | `fabric.mod.json` 中 `"license": "GPL-3.0"` |
-| `mods/flf-modern-syn/` | GPL-3.0 | `fabric.mod.json` 中 `"license": "GPL-3.0"` |
 | `HMCL/` | GPL-3.0 | 上游 HMCL 仓库自带 `LICENSE`，保持不变 |
 
 许可证全文见：
@@ -21,3 +18,5 @@
 
 > 说明：Fabric mod 通过 `fabric.mod.json` 的 `license` 字段声明许可证，
 > 若后续要统一为其它许可证，需同时更新该字段与本文件。
+>
+> `extensions/` 下的独立业务模组不随本仓库分发，许可证由各自仓库的 `LICENSE` 声明。

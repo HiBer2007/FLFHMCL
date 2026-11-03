@@ -11,12 +11,8 @@
     <Loggers>
         <!-- Fabric Loader 内部日志 -->
         <Logger name="net.fabricmc" level="INFO"/>
-        <!-- FLFHMCL 日志 -->
+        <!-- FLFHMCL 及其环境内的 mod 日志 -->
         <Logger name="com.hibernet" level="DEBUG"/>
-        <!-- HiBerNET SSO Mod 日志 -->
-        <Logger name="hibernet-sso" level="DEBUG"/>
-        <!-- HiBerNET 日志 -->
-        <Logger name="com.hibernet.flfmod" level="DEBUG"/>
         <!-- 根日志 -->
         <Root level="INFO">
             <AppenderRef ref="Console"/>

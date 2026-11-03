@@ -9,13 +9,16 @@
 | Gradle 工程名 | 与目录名一致 | `rootProject.name = "flf-title"` |
 | 产物名 | 默认 `<工程名>-<版本>.jar`，agent 例外为 `FLFHMCL-<版本>.jar` | `flf-ui-api-2.2.0.jar` |
 
-Fabric `mod id` 沿用历史值（`flf-title`、`flf-ui-api`、`flf-test`、`hibernet-sso`、`hibernet-sso-bridge`、`modern-syn`），
+Fabric `mod id` 沿用历史值（`flf-title`、`flf-ui-api`、`flf-test`），
 不要因为目录改名而改 mod id —— 否则已有整合包/配置会失效。
+
+> `extensions/` 下的独立业务模组不属于本仓库：各自独立 git 仓库、独立构建与发版，
+> 已在 `.gitignore` 中排除，也不参与本仓库的 `buildAll` / `installMods`。
 
 ## 版本
 
 - 唯一来源：`gradle/libs.versions.toml`
-- 模块版本键：`flfTitle`、`flfUiApi`、`flfHibernetSso`、`flfSsoBridge`、`flfModernSyn`、`flfTest`、`flfhmcl`
+- 模块版本键：`flfTitle`、`flfUiApi`、`flfTest`、`flfhmcl`
 - 依赖版本键：`fabricLoader`、`spongeMixin`、`asm`、`log4j` 等
 - 语义化版本；预发布用 `-alpha`/`-beta` 后缀
 - `fabric.mod.json` 中写 `${version}`，由 `processResources` 展开
@@ -46,9 +49,7 @@ Fabric `mod id` 沿用历史值（`flf-title`、`flf-ui-api`、`flf-test`、`hib
 | 模块 | 依赖的 3.16 API |
 |------|-----------------|
 | flf-title / flf-ui-api / flf-test | UI 类（`RootPage`、`Metadata` 等） |
-| flf-hibernet-sso | 账户模型：`AccountID` + `writeMetadata`/`writePrivateData` |
-| flf-sso-bridge | 实例模型：`HMCLGameRepository` + `instanceId`（`Profile` 已移除）、启动器链路 |
-| flf-modern-syn | 整合包 API：`org.jackhuang.hmcl.modpack.*` |
+
 
 升级编译目标时：先改版本目录中的 `hmcl`，把对应 jar 放进 `testbed/`，再修编译错误，最后实际启动验证。
 `release/3.16` 分支内部仍有模型重构（例如 6 月的 3.16 快照还有 `Profile`，9 月的 3.16.4 已改为 `HMCLGameRepository`），

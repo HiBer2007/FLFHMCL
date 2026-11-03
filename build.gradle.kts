@@ -26,9 +26,6 @@ val modBuilds = listOf(
     "flf-title",
     "flf-ui-api",
     "flf-test",
-    "flf-hibernet-sso",
-    "flf-sso-bridge",
-    "flf-modern-syn",
 )
 
 fun includedTask(build: String, task: String) = gradle.includedBuild(build).task(":$task")
@@ -38,9 +35,6 @@ val modVersionKeys = mapOf(
     "flf-title" to "flfTitle",
     "flf-ui-api" to "flfUiApi",
     "flf-test" to "flfTest",
-    "flf-hibernet-sso" to "flfHibernetSso",
-    "flf-sso-bridge" to "flfSsoBridge",
-    "flf-modern-syn" to "flfModernSyn",
 )
 
 val versionCatalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
@@ -115,8 +109,11 @@ tasks.register<Copy>("installMods") {
     into(target)
 
     doFirst {
-        // Fabric 会同时加载 mods/ 下所有 jar；旧版本残留会造成重复 mod id。
-        delete(fileTree(target) { include("*.jar") })
+        // 只清理本仓库负责的模块产物；extensions/ 下的独立业务模组 jar 由各自的仓库自行部署，
+        // 这里不能一把梭删掉，否则每次 installMods 都会把别人部署的 mod 清空。
+        modBuilds.forEach { mod ->
+            delete(fileTree(target) { include("$mod-*.jar") })
+        }
     }
 
     // 只同步当前版本产物：build/libs 里可能残留旧版本 jar，混进 testbed/mods 会导致重复 mod id。

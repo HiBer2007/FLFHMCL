@@ -10,7 +10,10 @@
 - 根 `settings.gradle.kts` 用 `includeBuild` 把它们组合起来；
 - 依赖版本唯一来源：`gradle/libs.versions.toml`；
 - `testbed/` 既是运行环境，也是编译期依赖目录（`testbed/libraries/*.jar`）；
-- `HMCL/` 是上游克隆，固定在 `release/3.16` 分支（**不要切回 `main`**，main 已是 3.17 开发线），**不要修改、不要提交**（已在 `.gitignore` 中）。
+- `HMCL/` 是上游克隆，固定在 `release/3.16` 分支（**不要切回 `main`**，main 已是 3.17 开发线），**不要修改、不要提交**（已在 `.gitignore` 中）；
+- `extensions/` 存放**独立业务模组**（SSO、实例同步等），每个都是独立 git 仓库，**不属于本仓库**：
+  不要在这里做改动、不要提交、不要把它们加回 `settings.gradle.kts` 或版本目录；
+  本仓库的 `buildAll` / `installMods` 也不负责构建或清理它们。
 
 ## 常用命令
 
@@ -28,6 +31,7 @@
 4. 新增 mod：复制 `mods/flf-title/` 结构 → 在根 `settings.gradle.kts` 加 `includeBuild` → 根 `build.gradle.kts` 的 `modBuilds` 列表加名字 → 版本写进版本目录。
 5. 不要提交 `build/`、`.gradle/`、`testbed/*.jar`、`testbed/.minecraft/`。
 6. 提交信息使用 Conventional Commits：`feat(ui-api): ...`、`fix(agent): ...`、`chore(build): ...`。
+7. 业务模组的新增/修改请到 `extensions/<name>/` 各自的仓库里做，本仓库只保留平台与示例 mod。
 
 ## 验证方式
 

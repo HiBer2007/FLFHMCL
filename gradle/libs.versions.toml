@@ -14,9 +14,6 @@ flfhmcl          = "0.3.0-alpha"   # FLFHMCL Agent（-javaagent 入口）
 flfTitle         = "1.2.0"
 flfTest          = "1.0.0"
 flfUiApi         = "2.2.0"
-flfHibernetSso   = "1.1.0"
-flfSsoBridge     = "1.1.0"
-flfModernSyn     = "1.1.0"
 
 # ---- 编译目标：HMCL 启动器 ----
 hmcl             = "3.16.4"
