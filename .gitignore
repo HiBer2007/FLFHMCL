@@ -1,0 +1,54 @@
+# =============================================================================
+# FLFHMCL 工作区
+# =============================================================================
+
+# ---------- Gradle ----------
+.gradle/
+build/
+out/
+bin/
+*.lck
+# wrapper jar 必须入库
+!gradle/wrapper/gradle-wrapper.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+
+# ---------- IDE ----------
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+*.swp
+*~
+
+# ---------- 操作系统 ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- 上游 HMCL 仓库：独立 clone，不纳入本仓库版本控制 ----------
+/HMCL/
+
+# ---------- 测试运行环境：只保留脚本与说明，运行时数据全部忽略 ----------
+/testbed/.minecraft/
+/testbed/.hmcl/
+/testbed/.fabric/
+/testbed/java/
+/testbed/libraries/
+/testbed/org/
+/testbed/temp/
+/testbed/logs/
+/testbed/*.jar
+/testbed/_legacy/
+/testbed/mods/*.jar
+/testbed/*.log
+/testbed/*.xz
+/testbed/*.zip
+!/testbed/mods/.gitkeep
+
+# ---------- 本地覆盖配置 ----------
+gradle.properties.local
+*.local.*

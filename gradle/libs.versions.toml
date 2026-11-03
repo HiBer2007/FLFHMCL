@@ -1,0 +1,60 @@
+# =============================================================================
+# FLFHMCL 工作区统一版本目录（Single source of truth）
+#
+# 规则：
+#   1. 任何依赖/模块版本只在这里改，禁止散落在各 build.gradle.kts 中；
+#   2. 各模块通过 settings.gradle.kts 的 versionCatalogs.from(...) 导入本文件；
+#   3. testbed/libraries 下的 jar 文件名由这里的版本拼接而来。
+# =============================================================================
+
+[versions]
+
+# ---- 本工作区模块版本 ----
+flfhmcl          = "0.3.0-alpha"   # FLFHMCL Agent（-javaagent 入口）
+flfTitle         = "1.2.0"
+flfTest          = "1.0.0"
+flfUiApi         = "2.2.0"
+flfHibernetSso   = "1.0.0"
+flfSsoBridge     = "1.0.0"
+flfModernSyn     = "1.0.0"
+
+# ---- 编译目标：HMCL 启动器 ----
+hmcl             = "3.16.SNAPSHOT"
+
+# ---- Fabric / Mixin 运行时 ----
+fabricLoader     = "0.19.3"
+spongeMixin      = "0.17.3+mixin.0.8.7"
+tinyRemapper     = "0.14.0"
+mappingIo        = "0.7.1"
+fabricTweaker    = "0.3.0-beta.2"
+
+# ---- 第三方库 ----
+asm              = "9.10.1"
+log4j            = "2.24.3"
+gson             = "2.10.1"
+guava            = "33.0.0-jre"
+sat4j            = "2.3.6"
+javafx           = "17.0.13"
+
+[libraries]
+
+fabric-loader   = { module = "net.fabricmc:fabric-loader", version.ref = "fabricLoader" }
+sponge-mixin    = { module = "net.fabricmc:sponge-mixin", version.ref = "spongeMixin" }
+tiny-remapper   = { module = "net.fabricmc:tiny-remapper", version.ref = "tinyRemapper" }
+mapping-io      = { module = "net.fabricmc:mapping-io", version.ref = "mappingIo" }
+fabric-tweaker  = { module = "net.fabricmc:class-tweaker", version.ref = "fabricTweaker" }
+
+asm             = { module = "org.ow2.asm:asm", version.ref = "asm" }
+asm-tree        = { module = "org.ow2.asm:asm-tree", version.ref = "asm" }
+asm-commons     = { module = "org.ow2.asm:asm-commons", version.ref = "asm" }
+asm-util        = { module = "org.ow2.asm:asm-util", version.ref = "asm" }
+asm-analysis    = { module = "org.ow2.asm:asm-analysis", version.ref = "asm" }
+
+log4j-api         = { module = "org.apache.logging.log4j:log4j-api", version.ref = "log4j" }
+log4j-core        = { module = "org.apache.logging.log4j:log4j-core", version.ref = "log4j" }
+log4j-slf4j2-impl = { module = "org.apache.logging.log4j:log4j-slf4j2-impl", version.ref = "log4j" }
+
+gson            = { module = "com.google.code.gson:gson", version.ref = "gson" }
+guava           = { module = "com.google.guava:guava", version.ref = "guava" }
+sat4j-core      = { module = "org.ow2.sat4j:org.ow2.sat4j.core", version.ref = "sat4j" }
+sat4j-pb        = { module = "org.ow2.sat4j:org.ow2.sat4j.pb", version.ref = "sat4j" }

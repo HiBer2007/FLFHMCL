@@ -1,0 +1,40 @@
+# AGENTS.md
+
+给在本仓库工作的 AI 代理 / 协作者的约定。人类开发者同样适用。
+
+## 工作区是什么
+
+`K:\FLFHMCL` 是一个 **Gradle 组合构建工作区**：
+
+- `agent/`、`mods/*` 各自是独立 Gradle 工程（`settings.gradle.kts` + `build.gradle.kts`）；
+- 根 `settings.gradle.kts` 用 `includeBuild` 把它们组合起来；
+- 依赖版本唯一来源：`gradle/libs.versions.toml`；
+- `testbed/` 既是运行环境，也是编译期依赖目录（`testbed/libraries/*.jar`）；
+- `HMCL/` 是上游克隆，**不要修改、不要提交**（已在 `.gitignore` 中）。
+
+## 常用命令
+
+```powershell
+.\gradlew.bat buildAll      # agent + 全部 mods
+.\gradlew.bat installAll    # 构建并同步到 testbed/
+.\gradlew.bat -p mods/flf-title build   # 单模块
+```
+
+## 改代码时要遵守
+
+1. **版本只在** `gradle/libs.versions.toml` **改**，不要在 `build.gradle.kts` 里写死依赖版本。
+2. `fabric.mod.json` 的 `version` 必须是 `${version}`，由 Gradle 展开；不要写死。
+3. 模块编译目标 HMCL 版本见各自 `build.gradle.kts` 的 `hmclVersion`；跨版本升级 API 时先改这里再改代码。
+4. 新增 mod：复制 `mods/flf-title/` 结构 → 在根 `settings.gradle.kts` 加 `includeBuild` → 根 `build.gradle.kts` 的 `modBuilds` 列表加名字 → 版本写进版本目录。
+5. 不要提交 `build/`、`.gradle/`、`testbed/*.jar`、`testbed/.minecraft/`。
+6. 提交信息使用 Conventional Commits：`feat(ui-api): ...`、`fix(agent): ...`、`chore(build): ...`。
+
+## 验证方式
+
+改动后至少跑通：
+
+```powershell
+.\gradlew.bat cleanAll buildAll
+```
+
+如果动了 agent 或测试环境，还要用 `scripts/run-testbed.ps1` 实际启动一次并确认 HMCL 能进主界面。

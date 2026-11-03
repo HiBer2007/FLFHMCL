@@ -1,0 +1,126 @@
+# FLFHMCL
+
+把 **Fabric Loader** 挂载到 **HMCL（Hello Minecraft! Launcher）** 自身，让 Fabric mod 可以通过 Mixin 扩展启动器，
+而无需修改 HMCL 源码。
+
+- 核心是一个 `-javaagent` 引导器：JVM 启动时接手 HMCL 入口类，把控制权交给 Fabric Loader 的 `KnotClient`；
+- 随后 HMCL 以 Fabric `GameProvider` 的身份运行在 `KnotClassLoader` 下，`mods/` 目录里的 Fabric mod 正常加载；
+- 于是任何熟悉 Fabric 的开发者都能用 `@Mixin` 直接改 HMCL 的 UI、账号、启动流程。
+
+本仓库是 **工作区（workspace）**：包含 FLFHMCL Agent、6 个依赖它的 Fabric mod、上游 HMCL 的快照克隆以及可运行的测试环境。
+
+## 目录结构
+
+```
+FLFHMCL/
+├─ agent/                  FLFHMCL Agent（-javaagent 入口，Fabric Loader 桥接）
+├─ mods/                   依赖 FLFHMCL 的 Fabric mod
+│  ├─ flf-title/           标题栏后缀
+│  ├─ flf-ui-api/          侧栏 UI 注册 API
+│  ├─ flf-test/            功能自测 mod
+│  ├─ flf-hibernet-sso/    HiBerNET SSO（OIDC 登录）
+│  ├─ flf-sso-bridge/      SSO 信息传入 Minecraft
+│  └─ flf-modern-syn/      ModernSyn 实例自动同步
+├─ HMCL/                   上游 HMCL 仓库克隆（main 分支，不纳入本仓库版本控制）
+├─ testbed/                测试运行环境：HMCL 各版本 jar、libraries/、mods/、.minecraft/
+├─ gradle/                 统一 Gradle wrapper + 版本目录 libs.versions.toml
+├─ scripts/                构建 / 运行脚本
+├─ docs/                   架构、迁移记录、约定
+├─ build.gradle.kts        工作区根构建（组合构建，只做编排）
+└─ settings.gradle.kts     组合构建入口（includeBuild 各模块）
+```
+
+## 环境要求
+
+| 项 | 要求 |
+|----|------|
+| 操作系统 | Windows 10/11（测试环境脚本为 PowerShell） |
+| JDK | 17 及以上（当前 wrapper 使用系统 JAVA_HOME，实测 JDK 21/25 均可） |
+| Gradle | 无需安装，使用仓库自带 wrapper（8.8） |
+| 测试环境 | `testbed/`（含 `libraries/` 与各版本 HMCL jar），用于编译与运行 |
+
+> 编译期依赖**不联网**：所有依赖直接取自 `testbed/libraries/`，与运行时完全一致。
+> 换机器时整份复制 `testbed/` 即可，无需重新下载依赖。
+
+## 快速开始
+
+```powershell
+# 1. 全量构建（agent + 全部 mods）
+.\gradlew.bat buildAll
+
+# 2. 构建并同步进测试环境（agent 放 testbed/，mods 放 testbed/mods/）
+.\gradlew.bat installAll
+
+# 3. 启动测试环境
+powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1            # 默认 HMCL-3.16.SNAPSHOT
+powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -HmclJar HMCL-3.15.3.jar
+powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -Debug      # 打开 DEBUG 日志
+```
+
+也可以直接双击 `testbed/start.bat`（等价于 `run-testbed.ps1` 默认参数）。
+
+### 单独构建某个模块
+
+```powershell
+.\gradlew.bat -p agent build
+.\gradlew.bat -p mods/flf-ui-api build
+```
+
+每个模块都是独立 Gradle 工程，可以单独打开、单独构建；根构建只是把它们组合起来。
+
+## 模块清单
+
+| 模块 | 目录 | 产物 | Fabric mod id | 版本 | 编译目标 HMCL |
+|------|------|------|---------------|------|---------------|
+| FLFHMCL Agent | `agent/` | `FLFHMCL-<ver>.jar`（`-javaagent`） | — | 0.3.0-alpha | — |
+| FLF Title | `mods/flf-title/` | `flf-title-<ver>.jar` | `flf-title` | 1.2.0 | 3.16.SNAPSHOT |
+| FLF UI API | `mods/flf-ui-api/` | `flf-ui-api-<ver>.jar` | `flf-ui-api` | 2.2.0 | 3.16.SNAPSHOT |
+| FLF Test | `mods/flf-test/` | `flf-test-<ver>.jar` | `flf-test` | 1.0.0 | 3.16.SNAPSHOT |
+| HiBerNET SSO | `mods/flf-hibernet-sso/` | `flf-hibernet-sso-<ver>.jar` | `hibernet-sso` | 1.0.0 | 3.15.3 |
+| HiBerNET SSO Bridge | `mods/flf-sso-bridge/` | `flf-sso-bridge-<ver>.jar` | `hibernet-sso-bridge` | 1.0.0 | 3.15.3 |
+| ModernSyn | `mods/flf-modern-syn/` | `flf-modern-syn-<ver>.jar` | `modern-syn` | 1.0.0 | 3.15.2 |
+
+> 三个 `hibernet-*` / `modern-syn` 模块基于 HMCL 3.15.x 的账户与整合包 API 编写；
+> HMCL 3.16 重构了 `OAuthAccount`、`AccountFactory` 等类型，迁移到 3.16 需要单独适配。
+
+## 版本管理
+
+所有版本集中在 `gradle/libs.versions.toml`，各模块通过 `settings.gradle.kts` 中的
+`versionCatalogs.from(files("../../gradle/libs.versions.toml"))` 引用同一份目录。
+
+`fabric.mod.json` 的 `version` 字段写成 `${version}`，构建时由 Gradle 用工程版本自动填充，
+避免出现「jar 版本」与「fabric 元数据版本」不一致。
+
+## 上游 HMCL
+
+`HMCL/` 是 `git@github.com:HMCL-dev/HMCL.git` 的克隆（`main` 分支），不纳入本工作区版本控制。
+
+- `origin` → GitHub（上游权威仓）
+- `gitee` → `https://gitee.com/huanghongxun/HMCL.git`（官方镜像，国内拉取用）
+
+同步上游：
+
+```powershell
+cd HMCL
+git fetch gitee
+git merge --ff-only gitee/main
+```
+
+## 测试环境说明
+
+`testbed/` 是完整可运行的运行环境（含 `.minecraft/` 游戏资源），占用约 1 GB。
+其中的 `libraries/` 同时是**编译期依赖目录**：模块编译时直接从这里取 `fabric-loader`、`sponge-mixin`、`javafx-*` 等 jar。
+
+测试环境里的二进制（jar、`.minecraft/`、`.hmcl/`）不进版本控制，见 `.gitignore`。
+
+## 文档
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 引导链路与内部实现
+- [docs/MIGRATION.md](docs/MIGRATION.md) — 从旧目录整理到本工作区的完整映射
+- [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — 命名、版本、构建与提交约定
+- [docs/LICENSING.md](docs/LICENSING.md) — 各模块许可证
+
+## 许可证
+
+FLFHMCL Agent 使用 **LGPL-2.1-only**；各 Fabric mod 使用 **GPL-3.0**（详见 `docs/LICENSING.md`）。
+HMCL 本身为 GPL-3.0，`HMCL/` 目录保持上游许可证不变。
