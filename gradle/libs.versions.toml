@@ -19,7 +19,7 @@ flfSsoBridge     = "1.1.0"
 flfModernSyn     = "1.1.0"
 
 # ---- 编译目标：HMCL 启动器 ----
-hmcl             = "3.16.SNAPSHOT"
+hmcl             = "3.16.4"
 
 # ---- Fabric / Mixin 运行时 ----
 fabricLoader     = "0.19.3"

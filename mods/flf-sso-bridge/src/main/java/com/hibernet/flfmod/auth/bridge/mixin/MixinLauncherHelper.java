@@ -24,7 +24,7 @@ public abstract class MixinLauncherHelper {
     private static final Logger LOG = LogManager.getLogger("hibernet-sso-bridge");
 
     @Shadow(remap = false)
-    private org.jackhuang.hmcl.setting.Profile profile;
+    private org.jackhuang.hmcl.game.HMCLGameRepository repository;
 
     @Shadow(remap = false)
     private String selectedVersion;
@@ -44,10 +44,10 @@ public abstract class MixinLauncherHelper {
             LOG.debug("[SSO-Bridge] [进度] 获取 SSO 参数...");
             try {
                 Mode mode = Mode.OFF;
-                if (profile != null && selectedVersion != null) {
+                if (repository != null && selectedVersion != null) {
                     try {
                         mode = SSOBridgeConfig.getLaunchMode(
-                                profile.getRepository().getVersionRoot(selectedVersion));
+                                repository.getVersionRoot(selectedVersion));
                     } catch (Exception e) {
                         mode = SSOBridgeConfig.getMode();
                     }

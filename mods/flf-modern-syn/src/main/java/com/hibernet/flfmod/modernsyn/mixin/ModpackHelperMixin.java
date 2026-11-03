@@ -1,7 +1,7 @@
 package com.hibernet.flfmod.modernsyn.mixin;
 
 import com.hibernet.flfmod.modernsyn.ModernSynModpackProvider;
-import org.jackhuang.hmcl.mod.ModpackProvider;
+import org.jackhuang.hmcl.modpack.ModpackProvider;
 import org.jackhuang.hmcl.game.ModpackHelper;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

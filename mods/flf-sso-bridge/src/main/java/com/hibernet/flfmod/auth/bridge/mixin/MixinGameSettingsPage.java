@@ -16,7 +16,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jackhuang.hmcl.ui.FXUtils;
 import org.jackhuang.hmcl.ui.SVG;
-import org.jackhuang.hmcl.setting.Profile;
+import org.jackhuang.hmcl.game.HMCLGameRepository;
 import org.jackhuang.hmcl.ui.construct.ComponentList;
 import org.jackhuang.hmcl.ui.construct.ComponentSublist;
 import org.jackhuang.hmcl.ui.construct.LineSelectButton;
@@ -46,7 +46,7 @@ public abstract class MixinGameSettingsPage {
     private boolean isPresetSetting;
 
     @Shadow(remap = false)
-    private @org.jetbrains.annotations.Nullable Profile profile;
+    private @org.jetbrains.annotations.Nullable HMCLGameRepository repository;
 
     @Shadow(remap = false)
     private @org.jetbrains.annotations.Nullable String instanceId;
@@ -137,13 +137,13 @@ public abstract class MixinGameSettingsPage {
     }
 
     /// 监听页面载入，刷新配置和选择器内容。
-    @Inject(method = "loadVersion", at = @At("RETURN"), remap = false)
-    private void onLoadVersion(Profile profile, @org.jetbrains.annotations.Nullable String instanceId, CallbackInfo ci) {
+    @Inject(method = "loadInstance", at = @At("RETURN"), remap = false)
+    private void onLoadInstance(HMCLGameRepository repository, @org.jetbrains.annotations.Nullable String instanceId, CallbackInfo ci) {
         LOG.debug("[SSO-Bridge] loadVersion: instanceId={}, isPresetSetting={}", instanceId, isPresetSetting);
         if (modeSelector == null) return;
         // 加载该实例或全局的配置
-        if (instanceId != null && profile != null && !isPresetSetting) {
-            java.nio.file.Path versionRoot = profile.getRepository().getVersionRoot(instanceId);
+        if (instanceId != null && repository != null && !isPresetSetting) {
+            java.nio.file.Path versionRoot = repository.getVersionRoot(instanceId);
             SSOBridgeConfig.loadForInstance(versionRoot);
         } else {
             SSOBridgeConfig.load();
@@ -157,8 +157,8 @@ public abstract class MixinGameSettingsPage {
             modeSelector.setValue(cfgMode);
         }
         // 更新继承按钮状态：检测实例配置是否存在
-        if (instanceId != null && profile != null && !isPresetSetting) {
-            java.nio.file.Path instPath = profile.getRepository().getVersionRoot(instanceId)
+        if (instanceId != null && repository != null && !isPresetSetting) {
+            java.nio.file.Path instPath = repository.getVersionRoot(instanceId)
                     .resolve(".hmcl/config/hibernet_sso_bridge.json");
             boolean exists = java.nio.file.Files.exists(instPath);
             isOverridden = exists;
@@ -192,8 +192,8 @@ public abstract class MixinGameSettingsPage {
                 Mode currentMode = modeSelector.getValue();
                 // 获取实例根目录
                 java.nio.file.Path instanceCfg;
-                if (instanceId != null && profile != null) {
-                    instanceCfg = profile.getRepository().getVersionRoot(instanceId)
+                if (instanceId != null && repository != null) {
+                    instanceCfg = repository.getVersionRoot(instanceId)
                             .resolve(".hmcl/config/hibernet_sso_bridge.json");
                 } else {
                     instanceCfg = SSOBridgeConfig.getGlobalConfigPath();
