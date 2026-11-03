@@ -1,0 +1,94 @@
+plugins {
+    java
+}
+
+group = "com.hibernet.flfhmcl"
+version = libs.versions.flfhmcl.get()
+
+base {
+    archivesName = "FLFHMCL"
+}
+
+// ---------------------------------------------------------------------------
+// 编译依赖：统一取自 testbed/libraries（与运行时完全一致的固定依赖集）。
+//
+// 覆盖方式（命令行 -P 参数）：
+//   -PflfLibrariesDir=<目录>   指定依赖目录，默认 testbed/libraries
+// ---------------------------------------------------------------------------
+val workspaceRoot: File = projectDir.parentFile
+
+val librariesDir: File = providers.gradleProperty("flfLibrariesDir")
+    .map { file(it) }
+    .getOrElse(workspaceRoot.resolve("testbed/libraries"))
+
+fun library(name: String): File = librariesDir.resolve(name)
+
+val compileLibraries = files(
+    library("fabric-loader-${libs.versions.fabricLoader.get()}.jar"),
+    library("sponge-mixin-${libs.versions.spongeMixin.get()}.jar"),
+    library("tiny-remapper-${libs.versions.tinyRemapper.get()}.jar"),
+    library("mapping-io-${libs.versions.mappingIo.get()}.jar"),
+    library("class-tweaker-${libs.versions.fabricTweaker.get()}.jar"),
+    library("asm-${libs.versions.asm.get()}.jar"),
+    library("asm-tree-${libs.versions.asm.get()}.jar"),
+    library("asm-commons-${libs.versions.asm.get()}.jar"),
+    library("asm-util-${libs.versions.asm.get()}.jar"),
+    library("asm-analysis-${libs.versions.asm.get()}.jar"),
+    library("guava-${libs.versions.guava.get()}.jar"),
+    library("gson-${libs.versions.gson.get()}.jar"),
+    library("log4j-api-${libs.versions.log4j.get()}.jar"),
+    library("log4j-core-${libs.versions.log4j.get()}.jar"),
+    library("log4j-slf4j2-impl-${libs.versions.log4j.get()}.jar"),
+)
+
+dependencies {
+    compileOnly(compileLibraries)
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+    options.release = 17
+}
+
+tasks.jar {
+    manifest {
+        attributes(
+            "Premain-Class" to "com.hibernet.flfhmcl.agent.FLFAgent",
+            "Agent-Class" to "com.hibernet.flfhmcl.agent.FLFAgent",
+            "Can-Redefine-Classes" to "true",
+            "Can-Retransform-Classes" to "true",
+            "Implementation-Title" to "FLFHMCL",
+            "Implementation-Version" to project.version,
+        )
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    exclude("META-INF/*.RSA", "META-INF/*.SF", "META-INF/*.DSA")
+}
+
+tasks.processResources {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+/** 编译前检查依赖是否齐备，缺失时给出可操作提示。 */
+val checkCompileLibraries by tasks.registering {
+    val required = compileLibraries
+    doLast {
+        val missing = required.files.filterNot(File::exists)
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                buildString {
+                    appendLine("缺少编译依赖：")
+                    missing.forEach { appendLine("  - $it") }
+                    appendLine("请确认 testbed/ 运行环境完整，或用 -PflfLibrariesDir=<目录> 指定依赖目录。")
+                }
+            )
+        }
+    }
+}
+
+tasks.compileJava { dependsOn(checkCompileLibraries) }
