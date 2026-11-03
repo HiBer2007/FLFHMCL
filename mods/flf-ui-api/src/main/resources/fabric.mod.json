@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "flf-ui-api",
+  "version": "${version}",
+  "name": "FLFHMCL UI API",
+  "description": "API for Fabric mods to register sidebar entries. Uses Mixin on RootPage.createDefaultSkin().",
+  "authors": ["HiBer2007"],
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.hibernet.flfmod.uiapi.FLFUIApiModInitializer"]
+  },
+  "mixins": ["mixins.flfuiapi.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0"
+  }
+}

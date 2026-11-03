@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.hibernet.flfmod.modernsyn.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "ModpackHelperMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "hibernet-sso",
+  "version": "${version}",
+  "name": "HiBerNET SSO",
+  "description": "HiBerNET SSO OIDC authentication integration for HMCL",
+  "authors": ["HiBerNET"],
+  "license": "GPL-3.0",
+  "environment": "client",
+  "entrypoints": {
+    "main": [
+      "com.hibernet.flfmod.auth.HiBerNETSSOModInitializer"
+    ]
+  },
+  "mixins": [
+    "mixins.hibernet-sso.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.15.0"
+  }
+}

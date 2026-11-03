@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "flf-title",
+  "version": "${version}",
+  "name": "FLF Title Modifier",
+  "description": "Single Mixin to append ' - FLFHMCL已修改' to Metadata.FULL_TITLE. No UI class patching.",
+  "authors": ["HiBer2007"],
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.hibernet.flfmod.title.FLFModInitializer"]
+  },
+  "mixins": ["mixins.flftitle.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0"
+  }
+}

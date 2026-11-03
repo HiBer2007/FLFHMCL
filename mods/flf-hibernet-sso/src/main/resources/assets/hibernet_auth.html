@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="%lang%">
+<head>
+<meta charset="UTF-8"/>
+<style>
+body { font-family: system-ui, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: %style%; }
+.card { background: white; border-radius: 12px; padding: 40px; text-align: center; box-shadow: 0 4px 24px rgba(0,0,0,0.12); }
+.icon { font-size: 48px; margin-bottom: 16px; }
+h1 { font-size: 24px; margin: 0 0 8px; }
+p { color: #666; margin: 0 0 24px; }
+.btn { display: inline-block; padding: 10px 24px; border-radius: 8px; background: var(--monet-primary, #1976d2); color: white; text-decoration: none; font-size: 14px; border: none; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="card">
+<div class="icon">%%icon%%</div>
+<h1>%%title%%</h1>
+<p>%%message%%</p>
+<button class="btn" onclick="window.close()">%%ok%%</button>
+</div>
+<script>
+(function(){try{window.close()}catch(e){}})()
+</script>
+</body>
+</html>
