@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     启动 FLFHMCL 测试环境（HMCL + FLFHMCL agent + testbed/mods）。
 
@@ -13,7 +13,7 @@
 .PARAMETER AgentJar
     指定 agent jar 文件名，默认取最新的 FLFHMCL-*.jar。
 
-.PARAMETER Debug
+.PARAMETER DebugMode
     打开 FLFHMCL DEBUG 日志（-Dflfhmcl.debug=true）。
 
 .PARAMETER DryRun
@@ -21,13 +21,13 @@
 
 .EXAMPLE
     .\scripts\run-testbed.ps1
-    .\scripts\run-testbed.ps1 -HmclJar HMCL-3.15.3.jar -Debug
+    .\scripts\run-testbed.ps1 -HmclJar HMCL-3.15.3.jar -DebugMode
 #>
 [CmdletBinding()]
 param(
     [string]$HmclJar = 'HMCL-3.16.SNAPSHOT.jar',
     [string]$AgentJar = '',
-    [switch]$Debug,
+    [switch]$DebugMode,
     [switch]$DryRun
 )
 
@@ -56,7 +56,7 @@ if (-not (Test-Path (Join-Path $testbed $HmclJar))) {
 }
 
 $jvmArgs = @()
-if ($Debug) { $jvmArgs += '-Dflfhmcl.debug=true' }
+if ($DebugMode) { $jvmArgs += '-Dflfhmcl.debug=true' }
 $jvmArgs += "-javaagent:$AgentJar"
 
 Write-Host "工作目录 : $testbed"

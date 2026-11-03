@@ -45,6 +45,9 @@ FLFHMCL/
 ## 快速开始
 
 ```powershell
+# 0.（可选）首次使用：检查 testbed、克隆上游 HMCL、跑一次构建
+powershell -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1
+
 # 1. 全量构建（agent + 全部 mods）
 .\gradlew.bat buildAll
 
@@ -54,7 +57,7 @@ FLFHMCL/
 # 3. 启动测试环境
 powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1            # 默认 HMCL-3.16.SNAPSHOT
 powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -HmclJar HMCL-3.15.3.jar
-powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -Debug      # 打开 DEBUG 日志
+powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -DebugMode  # 打开 DEBUG 日志
 ```
 
 也可以直接双击 `testbed/start.bat`（等价于 `run-testbed.ps1` 默认参数）。
