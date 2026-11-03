@@ -17,13 +17,13 @@
  */
 package com.hibernet.flfmod.auth;
 
+import com.google.gson.JsonObject;
 import org.jackhuang.hmcl.auth.*;
 import org.jetbrains.annotations.NotNullByDefault;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import java.util.Map;
 import java.util.Objects;
 
 /// Account factory for HiBerNET SSO OIDC accounts.
@@ -77,16 +77,12 @@ public final class HiBerNETAccountFactory extends AccountFactory<HiBerNETAccount
     }
 
     @Override
-    @SuppressWarnings("unchecked")
-    public HiBerNETAccount fromStorage(Map<Object, Object> storage) {
+    public HiBerNETAccount fromStorage(JsonObject metadata, JsonObject privateData) {
         LOG.info("[HiBerNET-SSO-DEBUG] HiBerNETAccountFactory.fromStorage: 开始反序列化");
-        Objects.requireNonNull(storage);
-        HiBerNETAccount account = HiBerNETAccount.fromStorage(service, storage);
-        if (account == null) {
-            LOG.warn("[HiBerNET-SSO-DEBUG] fromStorage: 反序列化失败");
-            throw new IllegalArgumentException("Failed to deserialize HiBerNET SSO session");
-        }
-        LOG.info("[HiBerNET-SSO-DEBUG] fromStorage: 成功, 用户名=" + account.getUsername());
+        Objects.requireNonNull(metadata);
+        Objects.requireNonNull(privateData);
+        HiBerNETAccount account = HiBerNETAccount.fromStorage(service, metadata, privateData);
+        LOG.info("[HiBerNET-SSO-DEBUG] fromStorage: 成功, 用户名=" + account.getProfileName());
         return account;
     }
 

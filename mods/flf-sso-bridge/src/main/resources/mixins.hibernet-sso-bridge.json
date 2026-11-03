@@ -6,8 +6,7 @@
   "client": [
     "MixinHMCLGameLauncher",
     "MixinDefaultLauncher",
-    "MixinGameSettingsPage",
-    "MixinVersionSettingsPage"
+    "MixinGameSettingsPage"
   ],
   "injectors": {
     "defaultRequire": 1

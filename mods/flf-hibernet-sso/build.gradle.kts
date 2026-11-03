@@ -15,10 +15,9 @@ version = libs.versions.flfHibernetSso.get()
 // ---------------------------------------------------------------------------
 val workspaceRoot: File = projectDir.parentFile.parentFile
 
-// 编译目标固定在 HMCL 3.15.3：本模块基于 3.15 的账户 / 设置页 API 编写，
-// HMCL 3.16 重构了 OAuthAccount、AccountFactory 等类型，尚未适配。
+// 编译目标：HMCL 3.16（工作区统一版本）
 val hmclVersion: String = providers.gradleProperty("hmclVersion")
-    .getOrElse("3.15.3")
+    .getOrElse(libs.versions.hmcl.get())
 
 val librariesDir: File = providers.gradleProperty("flfLibrariesDir")
     .map { file(it) }

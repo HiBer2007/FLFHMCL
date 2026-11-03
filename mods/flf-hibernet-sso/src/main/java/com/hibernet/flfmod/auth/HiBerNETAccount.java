@@ -1,17 +1,28 @@
 package com.hibernet.flfmod.auth;
 
+import com.google.gson.JsonObject;
 import org.jackhuang.hmcl.auth.*;
 
-import java.util.*;
+import java.util.Objects;
+import java.util.UUID;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /// Self-contained OIDC account for HiBerNET SSO.
-/// Completely independent of HMCL's internal AccountID system.
+///
+/// 基于 HMCL 3.16 账户 API：账户元数据（metadata）与私有凭据（privateData）分开序列化，
+/// 账户记录由 `AccountID` 唯一标识。
 public final class HiBerNETAccount extends OAuthAccount {
 
     private static final Logger LOG = LogManager.getLogger(HiBerNETAccount.class);
+
+    private static final String KEY_PROFILE_ID = "profileID";
+    private static final String KEY_PROFILE_NAME = "profileName";
+    private static final String KEY_ACCESS_TOKEN = "accessToken";
+    private static final String KEY_REFRESH_TOKEN = "refreshToken";
+    private static final String KEY_ID_TOKEN = "idToken";
+    private static final String KEY_EXPIRES_AT = "expiresAt";
 
     private final HiBerNETService service;
 
@@ -20,7 +31,7 @@ public final class HiBerNETAccount extends OAuthAccount {
 
     /// Creates a new account from a fresh OIDC authentication.
     protected HiBerNETAccount(HiBerNETService service, String authorizationCode, String redirectUri, String codeVerifier) throws AuthenticationException {
-        super();
+        super(AccountID.generate());
         this.service = Objects.requireNonNull(service);
         LOG.info("[HiBerNET-SSO-DEBUG] HiBerNETAccount构造函数: super()完毕");
 
@@ -43,8 +54,8 @@ public final class HiBerNETAccount extends OAuthAccount {
     }
 
     /// Restores an account from serialized storage.
-    protected HiBerNETAccount(HiBerNETService service, HiBerNETSession session) {
-        super();
+    protected HiBerNETAccount(AccountID accountID, HiBerNETService service, HiBerNETSession session) {
+        super(Objects.requireNonNull(accountID));
         this.service = Objects.requireNonNull(service);
         this.session = Objects.requireNonNull(session);
         this.authenticated = session.isValid();
@@ -53,27 +64,17 @@ public final class HiBerNETAccount extends OAuthAccount {
     }
 
     @Override
-    public String getUsername() {
+    public String getProfileName() {
         return session.getUsername();
     }
 
     @Override
-    public String getCharacter() {
-        return session.getUsername();
-    }
-
-    @Override
-    public UUID getUUID() {
+    public UUID getProfileID() {
         return session.getProfileUUID();
     }
 
     public HiBerNETSession getSessionForSerialization() {
         return session;
-    }
-
-    @Override
-    public String getIdentifier() {
-        return "hibernet_" + session.getProfileUUID().toString();
     }
 
     @Override
@@ -115,33 +116,51 @@ public final class HiBerNETAccount extends OAuthAccount {
         return session.toAuthInfo();
     }
 
-    /// Serialize to storage Map (HMCL 3.15.2 compatible).
+    /// 公开元数据：写入 `accounts.json`，不得包含凭据。
     @Override
-    public Map<Object, Object> toStorage() {
-        Map<Object, Object> storage = new LinkedHashMap<>();
-        storage.put("username", session.getUsername());
-        storage.put("profileUUID", session.getProfileUUID().toString());
-        storage.put("accessToken", session.getAccessToken());
-        storage.put("refreshToken", session.getRefreshToken() != null ? session.getRefreshToken() : "");
-        storage.put("idToken", session.getIdToken() != null ? session.getIdToken() : "");
-        storage.put("expiresAt", session.getExpiresAt());
-        LOG.info("[HiBerNET-SSO-DEBUG] toStorage: 存储账户数据, username=" + session.getUsername());
-        return storage;
+    public void writeMetadata(JsonObject metadata) {
+        super.writeMetadata(metadata);
+        metadata.addProperty(KEY_PROFILE_ID, getProfileID().toString());
+        metadata.addProperty(KEY_PROFILE_NAME, getProfileName());
+        LOG.info("[HiBerNET-SSO-DEBUG] writeMetadata: profileName=" + getProfileName()
+                + ", profileID=" + getProfileID());
     }
 
-    /// Restore from storage Map.
-    public static HiBerNETAccount fromStorage(HiBerNETService service, Map<?, ?> storage) {
-        LOG.info("[HiBerNET-SSO-DEBUG] fromStorage: 从Map反序列化");
-        String username = (String) storage.get("username");
-        String profileUUIDStr = (String) storage.get("profileUUID");
-        String accessToken = (String) storage.get("accessToken");
-        String refreshToken = (String) storage.get("refreshToken");
-        String idToken = (String) storage.get("idToken");
-        long expiresAt = storage.containsKey("expiresAt") ? ((Number) storage.get("expiresAt")).longValue() : 0L;
+    /// 私有数据：令牌等凭据单独存放。
+    @Override
+    public void writePrivateData(JsonObject privateData) {
+        super.writePrivateData(privateData);
+        privateData.addProperty(KEY_ACCESS_TOKEN, session.getAccessToken());
+        privateData.addProperty(KEY_REFRESH_TOKEN, session.getRefreshToken() != null ? session.getRefreshToken() : "");
+        privateData.addProperty(KEY_ID_TOKEN, session.getIdToken() != null ? session.getIdToken() : "");
+        privateData.addProperty(KEY_EXPIRES_AT, session.getExpiresAt());
+        LOG.info("[HiBerNET-SSO-DEBUG] writePrivateData: 已写入令牌, username=" + session.getUsername());
+    }
+
+    /// Restores an account from HMCL 3.16 metadata / privateData.
+    static HiBerNETAccount fromStorage(HiBerNETService service, JsonObject metadata, JsonObject privateData) {
+        LOG.info("[HiBerNET-SSO-DEBUG] fromStorage: 从 metadata/privateData 反序列化");
+
+        AccountID accountID = Account.readAccountID(metadata);
+
+        String username = getString(metadata, KEY_PROFILE_NAME);
+        String profileUUIDStr = getString(metadata, KEY_PROFILE_ID);
+        String accessToken = getString(privateData, KEY_ACCESS_TOKEN);
+        String refreshToken = getString(privateData, KEY_REFRESH_TOKEN);
+        String idToken = getString(privateData, KEY_ID_TOKEN);
+
+        // 兼容旧版（3.15 时代）把用户名/UUID 存在私有数据里的记录
+        if (username == null) username = getString(privateData, "username");
+        if (profileUUIDStr == null) profileUUIDStr = getString(privateData, "profileUUID");
+
+        long expiresAt = 0L;
+        if (privateData.has(KEY_EXPIRES_AT) && !privateData.get(KEY_EXPIRES_AT).isJsonNull()) {
+            expiresAt = privateData.get(KEY_EXPIRES_AT).getAsLong();
+        }
 
         if (username == null || profileUUIDStr == null || accessToken == null) {
             LOG.warn("[HiBerNET-SSO-DEBUG] fromStorage: 关键字段缺失");
-            return null;
+            throw new IllegalArgumentException("Failed to deserialize HiBerNET SSO session");
         }
 
         UUID profileUUID = UUID.fromString(profileUUIDStr);
@@ -153,7 +172,14 @@ public final class HiBerNETAccount extends OAuthAccount {
                 profileUUID,
                 expiresAt
         );
-        return new HiBerNETAccount(service, session);
+        return new HiBerNETAccount(accountID, service, session);
+    }
+
+    private static String getString(JsonObject object, String key) {
+        if (object.has(key) && !object.get(key).isJsonNull()) {
+            return object.get(key).getAsString();
+        }
+        return null;
     }
 
     @Override
@@ -163,6 +189,8 @@ public final class HiBerNETAccount extends OAuthAccount {
 
     @Override
     public String toString() {
-        return "HiBerNETAccount[name=" + session.getUsername() + ", uuid=" + session.getProfileUUID() + "]";
+        return "HiBerNETAccount[accountID=" + getAccountID()
+                + ", name=" + session.getUsername()
+                + ", profileID=" + session.getProfileUUID() + "]";
     }
 }

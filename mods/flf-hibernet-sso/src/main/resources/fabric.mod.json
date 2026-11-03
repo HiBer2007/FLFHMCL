@@ -16,6 +16,7 @@
     "mixins.hibernet-sso.json"
   ],
   "depends": {
-    "fabricloader": ">=0.15.0"
+    "fabricloader": ">=0.15.0",
+    "hmcl": ">=3.16"
   }
 }

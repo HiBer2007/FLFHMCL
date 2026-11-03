@@ -304,7 +304,7 @@ public final class HiBerNETLoginPane extends JFXDialogLayout implements DialogAw
     private void onLoginCompleted(OidcAuthResult result, Exception exception) {
         LOG.info("[HiBerNET-SSO-DEBUG] onLoginCompleted: 登录完成回调, exception="
                 + (exception != null ? exception.getClass().getSimpleName() + ": " + exception.getMessage() : "null")
-                + ", account=" + (result != null && result.account != null ? result.account.getUsername() : "null"));
+                + ", account=" + (result != null && result.account != null ? result.account.getProfileName() : "null"));
 
         if (exception == null && result != null && result.account != null) {
             LOG.info("[HiBerNET-SSO-DEBUG] onLoginCompleted: 登录成功, 调用completeLogin");
@@ -335,14 +335,14 @@ public final class HiBerNETLoginPane extends JFXDialogLayout implements DialogAw
 
     /// 完成登录（独立保存，不依赖 HMCL Accounts）
     private void completeLogin(HiBerNETAccount account) {
-        LOG.info("[HiBerNET-SSO-DEBUG] completeLogin: 登录成功, 用户名=" + account.getUsername()
-                + ", uuid=" + account.getUUID());
+        LOG.info("[HiBerNET-SSO-DEBUG] completeLogin: 登录成功, 用户名=" + account.getProfileName()
+                + ", uuid=" + account.getProfileID());
 
         // 保存到独立存储
         saveAccountToStorage(account);
 
         // 触发登录事件，通知侧边栏刷新
-        HiBerNETLoginEvent.fireLoggedIn(account.getUsername());
+        HiBerNETLoginEvent.fireLoggedIn(account.getProfileName());
 
         LOG.info("[HiBerNET-SSO-DEBUG] completeLogin: 触发DialogCloseEvent");
         fireEvent(new DialogCloseEvent());
@@ -357,8 +357,8 @@ public final class HiBerNETLoginPane extends JFXDialogLayout implements DialogAw
             java.nio.file.Files.createDirectories(configDir);
             java.nio.file.Path storagePath = configDir.resolve("hibernet_account.json");
             java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
-            data.put("username", account.getUsername());
-            data.put("uuid", account.getUUID().toString());
+            data.put("username", account.getProfileName());
+            data.put("uuid", account.getProfileID().toString());
             data.put("accessToken", account.getSessionForSerialization().getAccessToken());
             data.put("refreshToken", account.getSessionForSerialization().getRefreshToken());
             data.put("idToken", account.getSessionForSerialization().getIdToken());

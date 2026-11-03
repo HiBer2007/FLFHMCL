@@ -15,9 +15,9 @@ version = libs.versions.flfModernSyn.get()
 // ---------------------------------------------------------------------------
 val workspaceRoot: File = projectDir.parentFile.parentFile
 
-// 编译目标固定在 HMCL 3.15.2：ModernSyn provider 基于该版本的整合包 API 编写。
+// 编译目标：HMCL 3.16（工作区统一版本）
 val hmclVersion: String = providers.gradleProperty("hmclVersion")
-    .getOrElse("3.15.2")
+    .getOrElse(libs.versions.hmcl.get())
 
 val librariesDir: File = providers.gradleProperty("flfLibrariesDir")
     .map { file(it) }
