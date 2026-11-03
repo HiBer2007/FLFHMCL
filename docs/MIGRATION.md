@@ -120,6 +120,28 @@ HMCL 3.16 重构了账户模型与设置页：
 - 在 `testbed/` 用 HMCL-3.16.SNAPSHOT 实际启动：11 个 mod 全部加载（`hibernet-sso 1.1.0`、`hibernet-sso-bridge 1.1.0`、`modern-syn 1.1.0`），无 mixin 缺失告警，SSO 侧栏正常注入；
 - 账户序列化自测：用合成的 metadata/privateData 走 `HiBerNETAccountFactory.fromStorage` → `writeMetadata/writePrivateData` → 再反序列化，`profileName`、`profileID`、`accountID` 全部一致。
 
+### 追加：对齐到 `release/3.16` / `v3.16.4`（2026-11）
+
+上面的 3.16 适配最初是冲着 `testbed/HMCL-3.16.SNAPSHOT.jar`（由上游提交 `e9a9efd0c`，2026-06-19 构建）做的。
+之后工作区改为对齐上游 **`release/3.16`** 分支（`main` 已进入 3.17 开发线），并换用 **`v3.16.4`** 官方发布 jar：
+
+| 项 | 旧 | 新 |
+|----|----|----|
+| 上游分支 | `main`（3.17 开发线） | `release/3.16`（本地分支跟踪 `origin/release/3.16`） |
+| 上游提交 | `70e6b6ade`（main HEAD） | `fbcc17472`（`v3.16.4`） |
+| 编译目标 jar | `testbed/HMCL-3.16.SNAPSHOT.jar`（6 月快照） | `testbed/HMCL-3.16.4.jar`（官方发布） |
+| 版本目录 `hmcl` | `3.16.SNAPSHOT` | `3.16.4` |
+
+`release/3.16` 内部在 6–9 月之间又做了几轮重构，因此需要额外适配：
+
+| 变化 | 影响 | 处理 |
+|------|------|------|
+| `org.jackhuang.hmcl.setting.Profile` 移除，`GameSettingsPage` / `LauncherHelper` 改用 `HMCLGameRepository` + `instanceId` | `sso-bridge` 的 `MixinGameSettingsPage`、`MixinLauncherHelper` 编译失败 | 影子字段改为 `HMCLGameRepository`；注入点由 `loadVersion(Profile, String, CallbackInfo)` 改为 `loadInstance(HMCLGameRepository, String, CallbackInfo)`；`profile.getRepository().getVersionRoot(id)` → `repository.getVersionRoot(id)` |
+| `Modpack` / `ModpackProvider` 从 `org.jackhuang.hmcl.mod` 迁到 `org.jackhuang.hmcl.modpack` | `modern-syn` 编译失败 | 更新 import；`ModpackProvider` 方法签名不变 |
+| JDK 25 禁止反射写 `static final` 字段 | `hibernet-sso` 启动报 `IllegalAccessException: Can not set static final List field Accounts.FACTORIES` | 改用 Mixin `@Shadow @Final @Mutable` 影子字段整体替换 `FACTORIES`；注册逻辑抽到 `HiBerNETFactoryRegistry` |
+
+验证：`cleanAll buildAll installAll` 通过；`testbed/` 用 `HMCL-3.16.4.jar` 实际启动，
+11 个 mod 全部加载，`hmcl 3.16.4` 被识别，SSO 侧栏注入正常，启动日志无 WARN/ERROR。
 ### 影响
 
 - HMCL 3.15.x 不再是支持目标：sso-bridge 在 3.15 下不再提供设置页入口（该 mixin 已移除）；

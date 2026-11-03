@@ -7,7 +7,7 @@
     agent jar 默认取 testbed/ 下最新的 FLFHMCL-*.jar。
 
 .PARAMETER HmclJar
-    指定 HMCL jar 文件名，默认 HMCL-3.16.SNAPSHOT.jar。
+    指定 HMCL jar 文件名，默认 HMCL-3.16.4.jar。
     例如：-HmclJar HMCL-3.15.3.jar
 
 .PARAMETER AgentJar
@@ -25,7 +25,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$HmclJar = 'HMCL-3.16.SNAPSHOT.jar',
+    [string]$HmclJar = 'HMCL-3.16.4.jar',
     [string]$AgentJar = '',
     [switch]$DebugMode,
     [switch]$DryRun

@@ -10,7 +10,7 @@
 - 根 `settings.gradle.kts` 用 `includeBuild` 把它们组合起来；
 - 依赖版本唯一来源：`gradle/libs.versions.toml`；
 - `testbed/` 既是运行环境，也是编译期依赖目录（`testbed/libraries/*.jar`）；
-- `HMCL/` 是上游克隆，**不要修改、不要提交**（已在 `.gitignore` 中）。
+- `HMCL/` 是上游克隆，固定在 `release/3.16` 分支（**不要切回 `main`**，main 已是 3.17 开发线），**不要修改、不要提交**（已在 `.gitignore` 中）。
 
 ## 常用命令
 

@@ -57,6 +57,9 @@ if (-not $SkipClone) {
         if ($LASTEXITCODE -ne 0) { throw 'HMCL 克隆失败' }
         git -C $hmclDir remote set-url origin git@github.com:HMCL-dev/HMCL.git
         git -C $hmclDir remote add gitee https://gitee.com/huanghongxun/HMCL.git
+        # 固定到 3.16 发布分支（main 已进入 3.17 开发线）
+        git -C $hmclDir fetch origin release/3.16
+        git -C $hmclDir checkout -B release/3.16 origin/release/3.16
         Write-Host "      HMCL @ $(git -C $hmclDir rev-parse --short HEAD)"
     }
 } else {

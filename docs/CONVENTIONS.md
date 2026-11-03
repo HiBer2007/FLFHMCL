@@ -41,16 +41,18 @@ Fabric `mod id` 沿用历史值（`flf-title`、`flf-ui-api`、`flf-test`、`hib
 
 ## 编译目标 HMCL
 
-全部模块统一编译目标为 **3.16.SNAPSHOT**（版本键 `hmcl`）。历史情况说明：
+全部模块统一编译目标为 **3.16.4**（版本键 `hmcl`，对应上游 `release/3.16` 分支的 `v3.16.4` 标签）。
 
-| 模块 | 目标 | 说明 |
-|------|------|------|
-| flf-title / flf-ui-api / flf-test | `3.16.SNAPSHOT` | 使用 3.16 的 UI 类 |
-| flf-hibernet-sso / flf-sso-bridge | `3.16.SNAPSHOT` | 已迁移到 3.16 账户 API（`AccountID` + metadata/privateData） |
-| flf-modern-syn | `3.16.SNAPSHOT` | 已迁移到 3.16 整合包 API |
+| 模块 | 依赖的 3.16 API |
+|------|-----------------|
+| flf-title / flf-ui-api / flf-test | UI 类（`RootPage`、`Metadata` 等） |
+| flf-hibernet-sso | 账户模型：`AccountID` + `writeMetadata`/`writePrivateData` |
+| flf-sso-bridge | 实例模型：`HMCLGameRepository` + `instanceId`（`Profile` 已移除）、启动器链路 |
+| flf-modern-syn | 整合包 API：`org.jackhuang.hmcl.modpack.*` |
 
-升级编译目标时：先改版本目录中的 `hmcl`，再修编译错误，最后在 `testbed/` 用对应 HMCL jar 实际启动验证。
-如需临时用旧版本编译，可加 `-PhmclVersion=3.15.3`。
+升级编译目标时：先改版本目录中的 `hmcl`，把对应 jar 放进 `testbed/`，再修编译错误，最后实际启动验证。
+`release/3.16` 分支内部仍有模型重构（例如 6 月的 3.16 快照还有 `Profile`，9 月的 3.16.4 已改为 `HMCLGameRepository`），
+所以“3.16”不等于同一个 API，务必以 `testbed/` 里实际使用的 jar 为准。
 
 ## 代码风格
 

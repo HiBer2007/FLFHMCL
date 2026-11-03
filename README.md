@@ -55,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1
 .\gradlew.bat installAll
 
 # 3. 启动测试环境
-powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1            # 默认 HMCL-3.16.SNAPSHOT
+powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1            # 默认 HMCL-3.16.4
 powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -HmclJar HMCL-3.15.3.jar
 powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -DebugMode  # 打开 DEBUG 日志
 ```
@@ -76,17 +76,18 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -DebugMode  #
 | 模块 | 目录 | 产物 | Fabric mod id | 版本 | 编译目标 HMCL |
 |------|------|------|---------------|------|---------------|
 | FLFHMCL Agent | `agent/` | `FLFHMCL-<ver>.jar`（`-javaagent`） | — | 0.3.0-alpha | — |
-| FLF Title | `mods/flf-title/` | `flf-title-<ver>.jar` | `flf-title` | 1.2.0 | 3.16.SNAPSHOT |
-| FLF UI API | `mods/flf-ui-api/` | `flf-ui-api-<ver>.jar` | `flf-ui-api` | 2.2.0 | 3.16.SNAPSHOT |
-| FLF Test | `mods/flf-test/` | `flf-test-<ver>.jar` | `flf-test` | 1.0.0 | 3.16.SNAPSHOT |
-| HiBerNET SSO | `mods/flf-hibernet-sso/` | `flf-hibernet-sso-<ver>.jar` | `hibernet-sso` | 1.1.0 | 3.16.SNAPSHOT |
-| HiBerNET SSO Bridge | `mods/flf-sso-bridge/` | `flf-sso-bridge-<ver>.jar` | `hibernet-sso-bridge` | 1.1.0 | 3.16.SNAPSHOT |
-| ModernSyn | `mods/flf-modern-syn/` | `flf-modern-syn-<ver>.jar` | `modern-syn` | 1.1.0 | 3.16.SNAPSHOT |
+| FLF Title | `mods/flf-title/` | `flf-title-<ver>.jar` | `flf-title` | 1.2.0 | 3.16.4 |
+| FLF UI API | `mods/flf-ui-api/` | `flf-ui-api-<ver>.jar` | `flf-ui-api` | 2.2.0 | 3.16.4 |
+| FLF Test | `mods/flf-test/` | `flf-test-<ver>.jar` | `flf-test` | 1.0.0 | 3.16.4 |
+| HiBerNET SSO | `mods/flf-hibernet-sso/` | `flf-hibernet-sso-<ver>.jar` | `hibernet-sso` | 1.1.0 | 3.16.4 |
+| HiBerNET SSO Bridge | `mods/flf-sso-bridge/` | `flf-sso-bridge-<ver>.jar` | `hibernet-sso-bridge` | 1.1.0 | 3.16.4 |
+| ModernSyn | `mods/flf-modern-syn/` | `flf-modern-syn-<ver>.jar` | `modern-syn` | 1.1.0 | 3.16.4 |
 
-> 全部模块统一编译目标为 HMCL **3.16.SNAPSHOT**。
-> `hibernet-sso` / `sso-bridge` / `modern-syn` 已在 3.16 账户 API（`AccountID` + metadata/privateData 分离序列化）
-> 与整合包 API 上完成适配，产物版本升到 1.1.0，`fabric.mod.json` 声明 `hmcl: >=3.16`。
-> HMCL 3.15.x 不再作为支持目标；如仍需 3.15，可用 `-PhmclVersion=3.15.3` 单独构建旧分支。
+> 全部模块统一编译目标为 HMCL **3.16.4**（`release/3.16` 分支的最新发布版，jar 位于 `testbed/HMCL-3.16.4.jar`）。
+> `hibernet-sso` / `sso-bridge` / `modern-syn` 已在 3.16 账户 API（`AccountID` + metadata/privateData 分离序列化）、
+> `release/3.16` 的实例/设置模型（`HMCLGameRepository` + `instanceId`，`Profile` 已移除）与整合包 API 上完成适配，
+> 产物版本升到 1.1.0，`fabric.mod.json` 声明 `hmcl: >=3.16`。
+> HMCL 3.15.x 不再作为支持目标。
 
 ## 版本管理
 
@@ -98,21 +99,32 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -DebugMode  #
 
 ## 上游 HMCL
 
-`HMCL/` 是 `git@github.com:HMCL-dev/HMCL.git` 的克隆（`main` 分支），不纳入本工作区版本控制。
+`HMCL/` 是 `git@github.com:HMCL-dev/HMCL.git` 的克隆，固定在 **`release/3.16`** 分支（不是 `main`；`main` 已进入 3.17 开发线），不纳入本工作区版本控制。
 
 - `origin` → GitHub（上游权威仓）
 - `gitee` → `https://gitee.com/huanghongxun/HMCL.git`（官方镜像，国内拉取用）
 
-同步上游：
+当前锁定：
+
+| 项 | 值 |
+|----|----|
+| 分支 | `release/3.16`（本地同名分支跟踪 `origin/release/3.16`） |
+| 提交 | `fbcc17472` — `[release/3.16] Add version entries for 26.3 snapshots and release candidates (#6879)` |
+| 发布标签 | `v3.16.4`（同分支上还有 `v3.16.0.347`/`348`/`349`、`v3.16.1`~`v3.16.3`） |
+| 编译目标 | `testbed/HMCL-3.16.4.jar`（对应 `v3.16.4`） |
+
+同步 3.16 分支：
 
 ```powershell
 cd HMCL
-git fetch gitee
-git merge --ff-only gitee/main
+git fetch gitee release/3.16
+git merge --ff-only gitee/release/3.16
 ```
 
-> 注意：克隆的是上游 `main`（当前 `versionRoot=3.17` 的开发线），而**编译目标是 `testbed/HMCL-3.16.SNAPSHOT.jar`**。
-> 两者是一致的 API 参考，但版本号不同；需要 3.17 时请先把对应 jar 放进 `testbed/` 并更新版本目录的 `hmcl`。
+> 历史说明：工作区最初使用的 `HMCL-3.16.SNAPSHOT.jar` 是由上游提交 `e9a9efd0c`（2026-06-19，
+> “重构启动器配置模型”）的源码构建的 3.16 早期快照，仅有两处本地改动（Gradle wrapper 换腾讯镜像、
+> `HMCL/build.gradle.kts` 微调）。该提交同样位于 `release/3.16` 分支上，但早于 3.16 正式发布，
+> 实例/设置模型与 3.16.4 差异较大，现已改用 `v3.16.4` 官方发布 jar。
 
 ## 测试环境说明
 
