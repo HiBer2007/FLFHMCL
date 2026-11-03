@@ -41,13 +41,16 @@ Fabric `mod id` 沿用历史值（`flf-title`、`flf-ui-api`、`flf-test`、`hib
 
 ## 编译目标 HMCL
 
-| 模块 | 目标 | 原因 |
+全部模块统一编译目标为 **3.16.SNAPSHOT**（版本键 `hmcl`）。历史情况说明：
+
+| 模块 | 目标 | 说明 |
 |------|------|------|
 | flf-title / flf-ui-api / flf-test | `3.16.SNAPSHOT` | 使用 3.16 的 UI 类 |
-| flf-hibernet-sso / flf-sso-bridge | `3.15.3` | 基于 3.15 账户 API；3.16 重构了 `OAuthAccount`/`AccountFactory` |
-| flf-modern-syn | `3.15.2` | 基于该版本整合包 API |
+| flf-hibernet-sso / flf-sso-bridge | `3.16.SNAPSHOT` | 已迁移到 3.16 账户 API（`AccountID` + metadata/privateData） |
+| flf-modern-syn | `3.16.SNAPSHOT` | 已迁移到 3.16 整合包 API |
 
-升级编译目标时：先改 `hmclVersion` 默认值，再修编译错误，最后在 `testbed/` 用对应 HMCL jar 实际启动验证。
+升级编译目标时：先改版本目录中的 `hmcl`，再修编译错误，最后在 `testbed/` 用对应 HMCL jar 实际启动验证。
+如需临时用旧版本编译，可加 `-PhmclVersion=3.15.3`。
 
 ## 代码风格
 

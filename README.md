@@ -79,12 +79,14 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -DebugMode  #
 | FLF Title | `mods/flf-title/` | `flf-title-<ver>.jar` | `flf-title` | 1.2.0 | 3.16.SNAPSHOT |
 | FLF UI API | `mods/flf-ui-api/` | `flf-ui-api-<ver>.jar` | `flf-ui-api` | 2.2.0 | 3.16.SNAPSHOT |
 | FLF Test | `mods/flf-test/` | `flf-test-<ver>.jar` | `flf-test` | 1.0.0 | 3.16.SNAPSHOT |
-| HiBerNET SSO | `mods/flf-hibernet-sso/` | `flf-hibernet-sso-<ver>.jar` | `hibernet-sso` | 1.0.0 | 3.15.3 |
-| HiBerNET SSO Bridge | `mods/flf-sso-bridge/` | `flf-sso-bridge-<ver>.jar` | `hibernet-sso-bridge` | 1.0.0 | 3.15.3 |
-| ModernSyn | `mods/flf-modern-syn/` | `flf-modern-syn-<ver>.jar` | `modern-syn` | 1.0.0 | 3.15.2 |
+| HiBerNET SSO | `mods/flf-hibernet-sso/` | `flf-hibernet-sso-<ver>.jar` | `hibernet-sso` | 1.1.0 | 3.16.SNAPSHOT |
+| HiBerNET SSO Bridge | `mods/flf-sso-bridge/` | `flf-sso-bridge-<ver>.jar` | `hibernet-sso-bridge` | 1.1.0 | 3.16.SNAPSHOT |
+| ModernSyn | `mods/flf-modern-syn/` | `flf-modern-syn-<ver>.jar` | `modern-syn` | 1.1.0 | 3.16.SNAPSHOT |
 
-> 三个 `hibernet-*` / `modern-syn` 模块基于 HMCL 3.15.x 的账户与整合包 API 编写；
-> HMCL 3.16 重构了 `OAuthAccount`、`AccountFactory` 等类型，迁移到 3.16 需要单独适配。
+> 全部模块统一编译目标为 HMCL **3.16.SNAPSHOT**。
+> `hibernet-sso` / `sso-bridge` / `modern-syn` 已在 3.16 账户 API（`AccountID` + metadata/privateData 分离序列化）
+> 与整合包 API 上完成适配，产物版本升到 1.1.0，`fabric.mod.json` 声明 `hmcl: >=3.16`。
+> HMCL 3.15.x 不再作为支持目标；如仍需 3.15，可用 `-PhmclVersion=3.15.3` 单独构建旧分支。
 
 ## 版本管理
 
@@ -108,6 +110,9 @@ cd HMCL
 git fetch gitee
 git merge --ff-only gitee/main
 ```
+
+> 注意：克隆的是上游 `main`（当前 `versionRoot=3.17` 的开发线），而**编译目标是 `testbed/HMCL-3.16.SNAPSHOT.jar`**。
+> 两者是一致的 API 参考，但版本号不同；需要 3.17 时请先把对应 jar 放进 `testbed/` 并更新版本目录的 `hmcl`。
 
 ## 测试环境说明
 

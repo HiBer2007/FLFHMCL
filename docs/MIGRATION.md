@@ -86,3 +86,41 @@
   使其成为完整的、自洽的编译依赖目录；
 - 旧版 agent jar（`0.1.1-alpha`、`0.2.0-alpha`、`1.0.0`）移动到 `testbed/_legacy/`，避免与当前构建混淆；
 - 启动脚本改为调用 `scripts/run-testbed.ps1`。
+
+## 3.16 适配（2026-11）
+
+三个原先固定在 3.15.x 的模块（`flf-hibernet-sso`、`flf-sso-bridge`、`flf-modern-syn`）已迁移到 HMCL 3.16。
+
+### 背景
+
+HMCL 3.16 重构了账户模型与设置页：
+
+- `Account` / `OAuthAccount` 构造函数要求 `AccountID`，新增抽象方法 `getProfileName()` / `getProfileID()`；
+- 账户持久化由 `toStorage()` 的 `Map` 改为 `writeMetadata(JsonObject)` + `writePrivateData(JsonObject)`；
+- `AccountFactory.fromStorage(Map)` 改为 `fromStorage(JsonObject metadata, JsonObject privateData)`；
+- 3.15 的 `org.jackhuang.hmcl.ui.versions.VersionSettingsPage` 在 3.16 中已不存在（被 `ui.game.GameSettingsPage` 取代）。
+
+### 变更清单
+
+| 文件 | 变更 |
+|------|------|
+| `mods/flf-hibernet-sso/.../HiBerNETAccount.java` | 重写：`super(AccountID)`、`getProfileName/getProfileID`、`writeMetadata/writePrivateData`、`fromStorage(metadata, privateData)`；保留旧记录兼容读取 |
+| `mods/flf-hibernet-sso/.../HiBerNETAccountFactory.java` | `fromStorage(JsonObject, JsonObject)` |
+| `mods/flf-hibernet-sso/.../HiBerNETLoginPane.java` | `getUsername/getUUID` → `getProfileName/getProfileID` |
+| `mods/flf-hibernet-sso/src/main/java/org/jackhuang/hmcl/auth/AccountID.java` | **删除**：这是 3.15 时代的兼容 shim，3.16 自带 `AccountID`，保留会与 HMCL 的类重名 |
+| `mods/flf-sso-bridge/.../MixinVersionSettingsPage.java` | **删除**：3.16 无 `VersionSettingsPage`，保留只会在启动时告警 |
+| `mods/flf-sso-bridge/src/main/resources/mixins.hibernet-sso-bridge.json` | 移除 `MixinVersionSettingsPage` |
+| `mods/*/build.gradle.kts` | 去掉 3.15.x 的固定编译目标，统一使用版本目录中的 `hmcl` |
+| `fabric.mod.json`（hibernet-sso / sso-bridge / modern-syn） | 声明 `"hmcl": ">=3.16"` |
+| `gradle/libs.versions.toml` | 三个模块版本 1.0.0 → 1.1.0 |
+
+### 验证
+
+- `.\gradlew.bat cleanAll buildAll installAll` 通过；
+- 在 `testbed/` 用 HMCL-3.16.SNAPSHOT 实际启动：11 个 mod 全部加载（`hibernet-sso 1.1.0`、`hibernet-sso-bridge 1.1.0`、`modern-syn 1.1.0`），无 mixin 缺失告警，SSO 侧栏正常注入；
+- 账户序列化自测：用合成的 metadata/privateData 走 `HiBerNETAccountFactory.fromStorage` → `writeMetadata/writePrivateData` → 再反序列化，`profileName`、`profileID`、`accountID` 全部一致。
+
+### 影响
+
+- HMCL 3.15.x 不再是支持目标：sso-bridge 在 3.15 下不再提供设置页入口（该 mixin 已移除）；
+- 如需临时按 3.15 编译，可 `-PhmclVersion=3.15.3`，但源码已是 3.16 API，预计需要回退对应提交。
