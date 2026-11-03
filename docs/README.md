@@ -1,0 +1,12 @@
+# 文档索引
+
+| 文档 | 内容 | 读者 |
+|------|------|------|
+| [GUIDE.md](GUIDE.md) | 开发指南：环境、构建、写第一个 mod、调试、版本升级、发布 | 想写 mod / 维护工作区的人 |
+| [API.md](API.md) | API 说明：启动契约、系统属性、内置模组、日志、Mod 契约、各模块接口 | 需要调用接口或排查兼容问题的人 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 架构：启动链路、关键类、类加载、组合构建、测试环境布局 | 想理解内部实现的人 |
+| [MIGRATION.md](MIGRATION.md) | 迁移记录：目录映射、源码修复、3.16 适配全过程 | 需要回溯“为什么是这样”的人 |
+| [CONVENTIONS.md](CONVENTIONS.md) | 工程约定：命名、版本、依赖策略、代码风格、Git、发布 | 所有贡献者 |
+| [LICENSING.md](LICENSING.md) | 各模块许可证 | 分发/合规 |
+
+工作区总览与命令速查见根目录 [README.md](../README.md)。

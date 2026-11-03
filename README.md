@@ -135,10 +135,13 @@ git merge --ff-only gitee/release/3.16
 
 ## 文档
 
+- [docs/GUIDE.md](docs/GUIDE.md) — 开发指南：从零写一个 HMCL Fabric mod
+- [docs/API.md](docs/API.md) — API 说明：启动契约、系统属性、内置模组、各模块接口
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 引导链路与内部实现
 - [docs/MIGRATION.md](docs/MIGRATION.md) — 从旧目录整理到本工作区的完整映射
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — 命名、版本、构建与提交约定
 - [docs/LICENSING.md](docs/LICENSING.md) — 各模块许可证
+- [docs/README.md](docs/README.md) — 文档索引
 
 ## 许可证
 
