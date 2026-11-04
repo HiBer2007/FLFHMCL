@@ -154,7 +154,14 @@ public final class FLFAgent {
         if (Files.isDirectory(libDir)) {
             int n = 0;
             try (DirectoryStream<Path> ds = Files.newDirectoryStream(libDir, "*.jar")) {
+                final String loaderVersion = System.getProperty("flf.loader.version", "");
                 for (Path j : ds) {
+                    final String jarName = j.getFileName().toString();
+                    if (!loaderVersion.isBlank() && jarName.startsWith("net_fabricmc_fabric-loader_")
+                            && !jarName.equals("net_fabricmc_fabric-loader_" + loaderVersion + ".jar")) {
+                        LOG.info("skip other fabric-loader: %s", jarName);
+                        continue;
+                    }
                     try {
                         inst.appendToSystemClassLoaderSearch(new JarFile(j.toFile()));
                         n++;
