@@ -108,8 +108,12 @@ public final class FLFAgent {
         if (!Files.isDirectory(libDir)) {
             return;
         }
-        try (DirectoryStream<Path> ds = Files.newDirectoryStream(libDir, "org_lwjgl_*.jar")) {
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(libDir, "*.jar")) {
             for (Path jar : ds) {
+                String name = jar.getFileName().toString();
+                if (!name.startsWith("lwjgl-") && !name.startsWith("org_lwjgl_")) {
+                    continue;
+                }
                 try {
                     inst.appendToSystemClassLoaderSearch(new JarFile(jar.toFile()));
                 } catch (IOException ex) {

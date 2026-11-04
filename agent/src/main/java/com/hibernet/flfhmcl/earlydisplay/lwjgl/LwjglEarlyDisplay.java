@@ -71,7 +71,7 @@ public final class LwjglEarlyDisplay implements EarlyDisplay {
                 backend.pollEvents();
                 render();
                 backend.swapBuffers();
-                Thread.sleep(16);
+                Thread.sleep(33);
             }
         } catch (Throwable t) {
             LOG.warning("LWJGL Early Display 失败: %s", t.getMessage());
@@ -103,10 +103,7 @@ public final class LwjglEarlyDisplay implements EarlyDisplay {
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glLoadIdentity();
 
-        if (textDirty) {
-            uploadText();
-            textDirty = false;
-        }
+        uploadText();
 
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glColor4f(1f, 1f, 1f, 1f);
@@ -120,16 +117,7 @@ public final class LwjglEarlyDisplay implements EarlyDisplay {
         GL11.glEnd();
         GL11.glDisable(GL11.GL_TEXTURE_2D);
 
-        drawIndeterminate(16, 58, WIDTH - 32, 5);
-
-        int y = 92;
-        for (int i = 0; i < Math.min(MAX_BARS, meters.size()); i++) {
-            ProgressMeter meter = meters.get(i);
-            int width = (int) ((WIDTH - 32) * Math.min(1f, Math.max(0f, meter.progress())));
-            drawRect(16, y + 16, WIDTH - 32, 4, 0.12f, 0.16f, 0.22f);
-            drawRect(16, y + 16, width, 4, 0.15f, 0.55f, 0.95f);
-            y += 30;
-        }
+        // 进度条统一绘制在 Java2D 纹理里，避免 GL 状态差异
     }
 
     private void uploadText() {
@@ -144,16 +132,27 @@ public final class LwjglEarlyDisplay implements EarlyDisplay {
         g.setFont(new Font("Microsoft YaHei", Font.BOLD, 18));
         g.drawString("FLFHMCL", 16, 26);
 
-        g.setColor(new Color(148, 163, 184));
-        g.setFont(new Font("Microsoft YaHei", Font.PLAIN, 12));
-        g.drawString(rootLabel, 16, 46);
+        // FML 风格：400×200 的进度区域居中
+        final int areaX = (WIDTH - 400) / 2;
+        final int areaY = 120;
+        final int areaWidth = 400;
 
         g.setColor(new Color(203, 213, 225));
-        int y = 84;
+        g.setFont(new Font("Microsoft YaHei", Font.PLAIN, 12));
+        g.drawString(rootLabel, areaX, areaY);
+        drawBarFrame(g, areaX, areaY + 8, areaWidth, 9);
+        drawIndeterminate(g, areaX, areaY + 8, areaWidth, 9);
+
+        int y = areaY + 44;
         for (int i = 0; i < Math.min(MAX_BARS, meters.size()); i++) {
             ProgressMeter meter = meters.get(i);
-            g.drawString(meter.label(), 16, y);
-            y += 30;
+            g.setColor(new Color(203, 213, 225));
+            g.drawString(meter.label(), areaX, y);
+            drawBarFrame(g, areaX, y + 8, areaWidth, 6);
+            int barWidth = (int) (areaWidth * Math.min(1f, Math.max(0f, meter.progress())));
+            g.setColor(new Color(56, 160, 255));
+            g.fillRect(areaX + 1, y + 9, Math.max(0, barWidth - 2), 4);
+            y += 34;
         }
 
         g.setColor(new Color(100, 116, 139));
@@ -180,25 +179,23 @@ public final class LwjglEarlyDisplay implements EarlyDisplay {
                 GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buffer);
     }
 
-    private void drawIndeterminate(int x, int y, int width, int height) {
-        drawRect(x, y, width, height, 0.12f, 0.16f, 0.22f);
-        int block = width / 4;
-        int offset = (int) ((System.currentTimeMillis() / 4) % (width + block)) - block;
+    /// 进度条边框 + 背景（FML 风格的白/灰描边）。
+    private void drawBarFrame(Graphics2D g, int x, int y, int width, int height) {
+        g.setColor(new Color(71, 85, 105));
+        g.fillRect(x, y, width, height);
+        g.setColor(new Color(15, 23, 42));
+        g.fillRect(x + 1, y + 1, Math.max(0, width - 2), Math.max(0, height - 2));
+    }
+
+    private void drawIndeterminate(Graphics2D g, int x, int y, int width, int height) {
+        int block = width / 3;
+        int offset = (int) ((System.currentTimeMillis() / 6) % (width + block)) - block;
         int start = Math.max(0, offset);
         int end = Math.min(width, offset + block);
         if (end > start) {
-            drawRect(x + start, y, end - start, height, 0.15f, 0.55f, 0.95f);
+            g.setColor(new Color(56, 160, 255));
+            g.fillRect(x + 1 + start, y + 1, Math.max(0, end - start - 2), height - 2);
         }
-    }
-
-    private void drawRect(int x, int y, int width, int height, float r, float g, float b) {
-        GL11.glColor3f(r, g, b);
-        GL11.glBegin(GL11.GL_QUADS);
-        GL11.glVertex2f(x, y);
-        GL11.glVertex2f(x + width, y);
-        GL11.glVertex2f(x + width, y + height);
-        GL11.glVertex2f(x, y + height);
-        GL11.glEnd();
     }
 
     @Override
