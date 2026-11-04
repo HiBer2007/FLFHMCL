@@ -63,7 +63,7 @@
 - **可直接桥接的事件**：10 个；
 - **值得做注册表的**：12 个候选，其中 P0 四个（整合包、启动方式、下载源、账户），
   P1 四个（游戏文件夹类型、附加内容源、崩溃规则、事件补充），P2 三个（模组加载器、图标/主题/i18n 文档化）；
-- **UI 扩展不在本管线内**：侧栏 / 自定义页面 / 设置区仍由 `flf-ui-api` 提供，不迁移；
+- **UI 扩展仍由 `flf-ui-api` 提供**：它会依赖核心 `flf-api`（事件 + `Registry`），但侧栏/设置区不并入平台领域注册表，对外 API 保持不变；
 - **需要新 Mixin 的事件点**：约 15 个（详见第六节）。
 
 ---
@@ -383,8 +383,9 @@ public final class Registry<T> {
 | `VERSION_ICONS` | `VersionIconProvider` | P2 | `VersionIconType` 枚举边界（低价值） |
 | `THEME_PACKS` | 文件机制 | P2 | 不需要，补文档即可 |
 
-> UI 扩展（侧栏、自定义页面、设置区）继续由现有的 `flf-ui-api` 提供，
-> **不迁入本管线**，两套 API 互不依赖。
+> UI 扩展（侧栏、自定义页面、设置区）继续由现有的 `flf-ui-api` 提供，不并入平台领域注册表清单；
+> 但 `flf-ui-api` 会**依赖 `flf-api`**，内部改用核心的 `Registry` 存数据、用 `FLFEvent` 发页面事件，
+> **对外公开方法保持兼容**。
 
 ### 5.4 账户类型标准接口
 
@@ -494,7 +495,8 @@ Java 的 `switch` 无法扩展，只能：
 - **一个领域一个 jar**：核心 jar 只放事件总线、注册表框架、生命周期和 HMCL 事件桥；
   每个扩展领域（账户、整合包、启动、下载…）各自一个 jar，自带 Mixin 配置与桥接代码；
 - **按需依赖**：mod 只依赖它用到的 jar（例如只加账户类型就只依赖 `flf-api-account`）；
-- **互不强依赖**：各领域 jar 都只依赖 `flf-api`；`flf-ui-api` 保持独立，不参与本管线；
+- **互不强依赖**：各领域 jar 都只依赖 `flf-api`；`flf-ui-api` 也依赖 `flf-api`，
+  但它的侧栏/设置区不进入平台领域注册表，对外 API 保持不变；
 - **缺 jar 不影响启动**：agent 通过反射调用核心钩子，核心或领域 jar 不存在时静默跳过；
 - **独立版本**：每个 jar 在 `libs.versions.toml` 里单独有版本号，可单独升级。
 
@@ -507,7 +509,7 @@ Java 的 `switch` 无法扩展，只能：
 | `mods/flf-api-modpack` | `flf-api-modpack` | `ModpackProvider` 注册 + `ModpackHelper` 桥（providers / 类型反查 / 自动识别） | `flf-api`, HMCL jar | P0 |
 | `mods/flf-api-launch` | `flf-api-launch` | `LaunchStrategy` 注册 + `LauncherHelper` 桥（替换 `new HMCLGameLauncher`） | `flf-api`, HMCL jar | P0 |
 | `mods/flf-api-download` | `flf-api-download` | `DownloadProviderFactory` 注册 + `DownloadProviders.getCandidates` 桥 | `flf-api`, HMCL jar | P0 |
-| `mods/flf-ui-api` | `flf-ui-api` | 现有 UI 扩展（侧栏/页面/设置区/页面钩子） | fabric-loader, JavaFX, HMCL jar | 保持不变 |
+| `mods/flf-ui-api` | `flf-ui-api` | 现有 UI 扩展（侧栏/页面/设置区/页面钩子）；依赖 `flf-api`，内部用 `Registry`/`FLFEvent`，对外 API 不变 | `flf-api`, fabric-loader, JavaFX, HMCL jar | P0-2b |
 | `mods/flf-api-gamedir` | `flf-api-gamedir` | 游戏文件夹类型 | `flf-api`, HMCL jar | P1（规划） |
 | `mods/flf-api-addon` | `flf-api-addon` | 附加内容源（CurseForge/Modrinth 之外的源） | `flf-api`, HMCL jar | P1（规划） |
 
@@ -531,10 +533,20 @@ mods/flf-api-account/
     mixin/MixinAccounts.java
 ```
 
+### 7.4 `flf-ui-api` 的接入方式
+
+- `fabric.mod.json` 增加 `depends: { "flf-api": ">=0.1.0" }`；
+- 侧栏分类、设置区条目在内部改用核心的 `Registry<T>` 存储（公开方法签名不变）；
+- 页面创建/导航改用核心的 `FLFEvent<T>` 定义与派发（事件接口仍放在 UI 模块，核心不依赖 JavaFX）；
+- 现有 mod（`flf-test`、业务模组）的调用代码不需要改。
+
 `fabric.mod.json` 依赖示例：
 
 ```json
 // flf-api-account
+"depends": { "flf-api": ">=0.1.0", "fabricloader": ">=0.16.0" }
+
+// flf-ui-api（调整后）
 "depends": { "flf-api": ">=0.1.0", "fabricloader": ">=0.16.0" }
 ```
 
@@ -564,6 +576,13 @@ mods/flf-api-account/
    - `accounts.json` 写入/读回 `type`；
    - `Accounts.getLoginType` 反查正确；
 6. 验收：上述三项 + 零 WARN。
+
+### P0-2b：`flf-ui-api` 接入 `flf-api`
+
+1. `fabric.mod.json` / `build.gradle.kts` 增加对 `flf-api` 的依赖；
+2. 侧栏分类、设置区条目改为用核心 `Registry<T>` 存储，公开方法签名保持不变；
+3. 页面创建/导航改为用核心 `FLFEvent<T>` 定义和派发（事件接口留在 UI 模块）；
+4. 验收：`flf-test` 与业务模组的现有调用不需要改，侧栏/设置区/页面表现不变。
 
 ### P0-3：领域 jar
 
@@ -617,7 +636,7 @@ mods/flf-api-account/
 | `flf-api`（新） | 核心：事件总线 + 注册表框架 + 生命周期 + HMCL EventBus 桥 |
 | `flf-api-account`（新） | 账户类型标准接口 + `Accounts` 桥 |
 | `flf-api-modpack` / `launch` / `download`（新） | 各自领域的注册表 + 桥接 |
-| `flf-ui-api` | **保持不变**，不迁移、不依赖 `flf-api`；侧栏/页面/设置区能力照旧 |
+| `flf-ui-api` | 依赖 `flf-api`：内部用其 `Registry`/`FLFEvent`，对外 API 保持兼容；不并入平台领域注册表 |
 | `flf-test` | 增加事件、账户类型、整合包/启动/下载注册示例，作为验收载体 |
 | `extensions/*` | 不受影响；可自愿改用 `flf-api-account` 等标准接口 |
 
@@ -635,3 +654,5 @@ mods/flf-api-account/
    建议 P0 只替换 `Launcher`，参数改写通过 `GAME.BEFORE_LAUNCH` 事件完成。
 5. jar 拆分粒度：已确认「每个部分一个 jar」（核心 + account + modpack + launch + download + 后续 gamedir/addon）；
    是否需要再拆出 `flf-api-test` 之类的测试辅助 jar？暂不拆。
+6. `flf-ui-api` 的依赖方向：已确认依赖 `flf-api`（事件总线 + 注册表框架），
+   但侧栏/设置区仍归 UI 模块自己管理，不放进平台领域注册表。
