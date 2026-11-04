@@ -14,6 +14,11 @@ flfhmcl          = "0.3.0-alpha"   # FLFHMCL Agent（-javaagent 入口）
 flfTitle         = "1.2.0"
 flfTest          = "1.0.0"
 flfUiApi         = "2.2.0"
+flfApi           = "0.1.0"   # 核心：事件总线 + 注册表 + HMCL EventBus 桥
+flfApiAccount    = "0.1.0"   # 账户类型标准接口
+flfApiModpack    = "0.1.0"   # 整合包类型
+flfApiLaunch     = "0.1.0"   # 启动方式
+flfApiDownload   = "0.1.0"   # 下载源
 
 # ---- 编译目标：HMCL 启动器 ----
 hmcl             = "3.16.4"

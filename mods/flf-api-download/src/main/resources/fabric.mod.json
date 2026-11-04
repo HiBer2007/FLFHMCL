@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "flf-api-download",
+  "version": "${version}",
+  "name": "FLF API - Download",
+  "description": "Download provider registry for FLFHMCL.",
+  "authors": ["HiBer2007"],
+  "environment": "*",
+  "mixins": ["mixins.flfapidownload.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "flf-api": ">=0.1.0"
+  }
+}

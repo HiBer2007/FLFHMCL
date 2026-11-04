@@ -367,7 +367,7 @@ public final class HMCLGameProvider implements GameProvider {
         // Fabric 的 main 入口点（ModInitializer#onInitialize）需要 game provider 主动触发：
         // Minecraft 由 MinecraftGameProvider 调用 prepareModInit + invokeEntrypoints，
         // HMCL 没有对应实现，必须在这里补上，否则所有 mod 的 onInitialize 都不会执行。
-        invokeModInitializers();
+        invokeModInitializers(loader);
 
         try {
             Class<?> mainClass;
@@ -402,26 +402,26 @@ public final class HMCLGameProvider implements GameProvider {
     /// mod 初始化里只要碰到 `SVG`、`Controllers` 等 UI 类就会抛
     /// `IllegalStateException: Toolkit not initialized`。因此这里等 JavaFX 就绪后，
     /// 在 FX 线程上再执行入口点 —— 对 mod 来说，初始化时界面环境已经可用。</p>
-    private void invokeModInitializers() {
+    private void invokeModInitializers(ClassLoader modLoader) {
         try {
             FabricLoaderImpl.INSTANCE.prepareModInit(getLaunchDirectory(), null);
         } catch (Throwable t) {
             Log.error(LogCategory.GAME_PROVIDER, "HMCLGameProvider: prepareModInit 失败", t);
         }
 
-        Thread thread = new Thread(this::awaitToolkitThenDispatch, "FLF-ModInitializer");
+        Thread thread = new Thread(() -> awaitToolkitThenDispatch(modLoader), "FLF-ModInitializer");
         thread.setDaemon(true);
         thread.start();
     }
 
     /// 等待 JavaFX toolkit 就绪（最多约 3 分钟），然后在 FX 线程上执行入口点。
-    private void awaitToolkitThenDispatch() {
+    private void awaitToolkitThenDispatch(ClassLoader modLoader) {
         for (int i = 0; i < 1800; i++) {
             try {
                 CountDownLatch latch = new CountDownLatch(1);
                 Platform.runLater(latch::countDown);
                 if (latch.await(5, TimeUnit.SECONDS)) {
-                    runModEntrypoints();
+                    runModEntrypoints(modLoader);
                     return;
                 }
             } catch (IllegalStateException toolkitNotStarted) {
@@ -441,7 +441,7 @@ public final class HMCLGameProvider implements GameProvider {
             "HMCLGameProvider: 等待 JavaFX 启动超时，mod 主入口点未执行");
     }
 
-    private void runModEntrypoints() {
+    private void runModEntrypoints(ClassLoader modLoader) {
         try {
             FabricLoaderImpl.INSTANCE.invokeEntrypoints("main", ModInitializer.class, ModInitializer::onInitialize);
             Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: mod 主入口点已执行");
@@ -449,6 +449,21 @@ public final class HMCLGameProvider implements GameProvider {
             // 初始化失败不应阻止 HMCL 启动，但要留下明确日志
             Log.error(LogCategory.GAME_PROVIDER,
                 "HMCLGameProvider: 执行 mod 主入口点失败", t);
+        } finally {
+            notifyModsInitialized(modLoader);
+        }
+    }
+
+    /// 反射通知 flf-api 冻结注册表（flf-api 未安装时静默跳过）。
+    private static void notifyModsInitialized(ClassLoader modLoader) {
+        try {
+            Class<?> api = Class.forName("com.hibernet.flfmod.api.FLFApi", true, modLoader);
+            api.getMethod("onModsInitialized").invoke(null);
+        } catch (ClassNotFoundException ignored) {
+            // 没装 flf-api
+        } catch (Throwable t) {
+            Log.warn(LogCategory.GAME_PROVIDER,
+                "HMCLGameProvider: 调用 FLFApi.onModsInitialized 失败", t);
         }
     }
 

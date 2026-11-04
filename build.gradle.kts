@@ -22,9 +22,15 @@ plugins {
 
 /** 工作区内所有纳入组合构建的模块（名称 = includeBuild 的目录名）。 */
 val agentBuild = "agent"
+val apiCoreBuild = "flf-api"
+val domainApiBuilds = listOf("flf-api-account", "flf-api-modpack", "flf-api-launch", "flf-api-download")
+val uiApiBuild = "flf-ui-api"
+
 val modBuilds = listOf(
     "flf-title",
-    "flf-ui-api",
+    apiCoreBuild,
+    *domainApiBuilds.toTypedArray(),
+    uiApiBuild,
     "flf-test",
 )
 
@@ -33,6 +39,11 @@ fun includedTask(build: String, task: String) = gradle.includedBuild(build).task
 /** 模块目录名 → 版本目录中的版本键 */
 val modVersionKeys = mapOf(
     "flf-title" to "flfTitle",
+    "flf-api" to "flfApi",
+    "flf-api-account" to "flfApiAccount",
+    "flf-api-modpack" to "flfApiModpack",
+    "flf-api-launch" to "flfApiLaunch",
+    "flf-api-download" to "flfApiDownload",
     "flf-ui-api" to "flfUiApi",
     "flf-test" to "flfTest",
 )
@@ -53,21 +64,37 @@ tasks.register("buildAgent") {
 tasks.register("buildMods") {
     group = "build"
     description = "构建全部 Fabric mods"
-    dependsOn(modBuilds.map { includedTask(it, "build") })
+    dependsOn("buildModsAfterUiApi")
 }
 
-// ui-api 是 flf-test 的编译依赖，先单独构建，避免组合构建中的顺序问题。
+// flf-api 是所有 API 模块的编译依赖，必须先构建。
+tasks.register("buildApiCore") {
+    group = "build"
+    description = "构建 flf-api 核心（事件总线 + 注册表）"
+    dependsOn(includedTask(apiCoreBuild, "build"))
+}
+
+tasks.register("buildDomainApis") {
+    group = "build"
+    description = "构建各领域 API jar"
+    dependsOn("buildApiCore")
+    dependsOn(domainApiBuilds.map { includedTask(it, "build") })
+}
+
+// flf-ui-api 依赖 flf-api，且是 flf-test 的编译依赖。
 tasks.register("buildUiApi") {
     group = "build"
     description = "构建 FLF UI API（其它 mod 的编译依赖）"
-    dependsOn(includedTask("flf-ui-api", "build"))
+    dependsOn("buildApiCore")
+    dependsOn(includedTask(uiApiBuild, "build"))
 }
 
 tasks.register("buildModsAfterUiApi") {
     group = "build"
-    description = "先构建 flf-ui-api，再构建其余 mods"
+    description = "按依赖顺序构建全部 mods"
+    dependsOn("buildDomainApis")
     dependsOn("buildUiApi")
-    dependsOn(modBuilds.filter { it != "flf-ui-api" }.map { includedTask(it, "build") })
+    dependsOn(listOf("flf-title", "flf-test").map { includedTask(it, "build") })
 }
 
 tasks.register("buildAll") {

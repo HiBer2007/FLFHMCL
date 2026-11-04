@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.hibernet.flfmod.api.account.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "MixinAccounts"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

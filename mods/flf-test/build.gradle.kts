@@ -34,6 +34,7 @@ val compileLibraries = files(
     library("javafx-base-${libs.versions.javafx.get()}-win.jar"),
     library("javafx-graphics-${libs.versions.javafx.get()}-win.jar"),
     library("javafx-controls-${libs.versions.javafx.get()}-win.jar"),
+    library("gson-${libs.versions.gson.get()}.jar"),
 
     hmclJar,
 )
@@ -42,6 +43,11 @@ dependencies {
     compileOnly(compileLibraries)
     // 编译期依赖 FLF UI API（组合构建中由 flf-ui-api 工程输出提供）
     compileOnly("com.hibernet.flfhmcl:flf-ui-api:${libs.versions.flfUiApi.get()}")
+    compileOnly("com.hibernet.flfhmcl:flf-api:${libs.versions.flfApi.get()}")
+    compileOnly("com.hibernet.flfhmcl:flf-api-account:${libs.versions.flfApiAccount.get()}")
+    compileOnly("com.hibernet.flfhmcl:flf-api-modpack:${libs.versions.flfApiModpack.get()}")
+    compileOnly("com.hibernet.flfhmcl:flf-api-launch:${libs.versions.flfApiLaunch.get()}")
+    compileOnly("com.hibernet.flfhmcl:flf-api-download:${libs.versions.flfApiDownload.get()}")
 }
 
 java {

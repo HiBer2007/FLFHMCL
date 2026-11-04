@@ -281,3 +281,25 @@ api.onPageCreated(LauncherSettingsPage.class, page -> { /* 页面出现时执行
 
 HMCL 内部类结构变化会影响这些注入点；升级 HMCL 后请重新跑一遍
 `mods/flf-test` 的四个示例并检查启动日志。
+
+---
+
+## 十、依赖与事件
+
+`flf-ui-api` 从 2.2.0 起依赖核心 `flf-api`：
+
+- 侧栏分类内部改用核心的 `Registry` 存储（公开方法签名不变）；
+- 页面创建 / 导航通过核心的 `FLFEvent` 派发，可以用事件替代自己的 Mixin：
+
+```java
+UiEvents.PAGE_CREATED.register(page -> { /* 每个页面实例一次 */ });
+UiEvents.PAGE_NAVIGATED.register(page -> { /* 每次导航 */ });
+```
+
+`fabric.mod.json` 里的依赖：
+
+```json
+"depends": { "flf-api": ">=0.1.0", "fabricloader": ">=0.16.0" }
+```
+
+其余公开 API（`FLFHMCLUIApi`、`FLFPage`、`FLFComponents`）保持不变。

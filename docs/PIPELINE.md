@@ -656,3 +656,67 @@ mods/flf-api-account/
    是否需要再拆出 `flf-api-test` 之类的测试辅助 jar？暂不拆。
 6. `flf-ui-api` 的依赖方向：已确认依赖 `flf-api`（事件总线 + 注册表框架），
    但侧栏/设置区仍归 UI 模块自己管理，不放进平台领域注册表。
+
+---
+
+## 十二、实施记录（P0）
+
+### 12.1 已落地模块
+
+| jar | 版本 | 内容 | 状态 |
+|-----|------|------|------|
+| `flf-api` | 0.1.0 | `FLFEvent`/`EventHandle`/`EventPhase`/`EventResult`、`Registry`/`Identifier`/`Registries`、生命周期事件、HMCL `EventBus` 桥（10 个事件）、`RootPage$Skin` → `UI_READY` | ✅ |
+| `flf-api-account` | 0.1.0 | `AccountType<T>`、`AccountTypes`、`Accounts` live 视图（FACTORIES / type2factory / factory2type）、反查与显示名注入 | ✅ |
+| `flf-api-modpack` | 0.1.0 | `ModpackTypes`、`ModpackHelper` 桥（providers 视图 / getProviderByType / 自动识别） | ✅ |
+| `flf-api-launch` | 0.1.0 | `LaunchStrategy`、`LaunchContext`、`DefaultLauncher#launch` 接管 | ✅ |
+| `flf-api-download` | 0.1.0 | `DownloadProviderFactory`、`DownloadSources`、`DownloadProviders.getCandidates` 追加 | ✅ |
+| `flf-ui-api` | 2.2.0 | 依赖 `flf-api`；侧栏分类改用 `Registry` 存储；新增 `UiEvents.PAGE_CREATED` / `PAGE_NAVIGATED` | ✅ |
+
+- agent 在 mod 入口点执行结束后反射调用 `FLFApi.onModsInitialized()` 完成冻结；
+- 构建顺序：`flf-api` → 领域 jar / `flf-ui-api` → `flf-test`。
+
+### 12.2 验收结果（2026-11-04，HMCL 3.16.4）
+
+```
+[FLF] HMCL EventBus 桥已安装
+[FLF] 注册 flf:account_types -> flf:demo
+[FLF] 注册 flf:modpack_providers -> flf:flf-demo
+[FLF] 注册 flf:launch_strategies -> flf:flf-demo
+[FLF] 注册 flf:download_providers -> flf:flf-demo
+[FLF] 注册表已冻结（5 个注册表）
+[FLF-Test] 事件: 注册表已冻结
+[FLF-Test] 事件: 实例列表刷新完成
+[FLF-Test] 账户往返成功: name=roundtrip factory=DemoAccountFactory
+[FLF-Test] 账户类型反查成功: DemoAccountFactory（共 5 种）
+[FLF-Test] 整合包类型反查成功: flf-demo
+[FLF-Test] 下载候选数量: 2（开启演示下载源时）
+[FLF-Test] 启动策略注入类加载成功
+[FLF-Test] 整合包自动识别成功: FLF Auto Detect`n[FLF-Test] 注册表冻结生效
+[FLF] UI 就绪
+[FLF-UIApi] 侧栏注入完成: 1 个分类
+```
+
+- `cleanAll buildAll installAll` 通过；
+- 启动零 WARN/ERROR；
+- 旧版直接操作 `Accounts.FACTORIES` / 映射表的业务模组（HiBerNET SSO）仍能注册成功。
+
+### 12.3 已验证 / 待补
+
+| 能力 | 状态 |
+|------|------|
+| 事件订阅（生命周期 / 实例 / 进程 / 下载速度） | ✅ 实测 |
+| 注册表冻结 + 冻结后拒绝注册 | ✅ 实测 |
+| 账户类型全链路（注册、反查、存储往返、UI tab） | ✅ 实测 |
+| 整合包类型注册与反查 | ✅ 实测（`getProviderByType`） |
+| 下载源追加到候选列表 | ✅ 实测（`-Dflf.test.downloadProvider=true` 时候选 1 → 2） |
+| 启动策略 Mixin 应用 | ✅ 类加载验证；真实接管需运行游戏 |
+| 整合包自动识别（`readModpackManifest`） | ✅ 实测（临时 zip + `flf-demo.json`） |
+| 页面导航事件（`PAGE_NAVIGATED`） | ⚠️ 依赖用户实际导航，启动流程不经过该入口 |
+
+### 12.4 调试开关（`flf-test`）
+
+| 属性 | 作用 |
+|------|------|
+| `-Dflf.test.openSettings=true` | 启动后立即构造设置页，验证设置区追加 |
+| `-Dflf.test.downloadProvider=true` | 让演示下载源参与候选列表 |
+| `-Dflf.test.launchStrategy=true` | 让演示启动策略接管启动（并回退到默认逻辑） |

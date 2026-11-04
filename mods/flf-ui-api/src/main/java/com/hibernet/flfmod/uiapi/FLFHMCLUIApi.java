@@ -1,5 +1,9 @@
 package com.hibernet.flfmod.uiapi;
 
+import com.hibernet.flfmod.api.registry.Identifier;
+import com.hibernet.flfmod.api.registry.Registries;
+import com.hibernet.flfmod.api.registry.Registry;
+import com.hibernet.flfmod.api.registry.RegistryKey;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -161,7 +165,8 @@ public final class FLFHMCLUIApi {
 
     // ==================== 状态 ====================
 
-    private final Map<String, Category> categories = new LinkedHashMap<>();
+    private final Registry<Category> categories = Registries.track(
+            Registry.create(RegistryKey.of("flf:ui_categories", categoryClass())));
     private final Map<String, Supplier<? extends Node>> pages = new LinkedHashMap<>();
     private final Map<SettingsArea, List<Section>> settingsSections = new EnumMap<>(SettingsArea.class);
     private final List<Hook> hooks = new CopyOnWriteArrayList<>();
@@ -183,16 +188,28 @@ public final class FLFHMCLUIApi {
 
     /// 注册一个侧栏分类。重复 id 时返回已有分类。
     public synchronized Category registerCategory(String id, String name) {
-        Category existing = categories.get(id);
+        Identifier key = categoryKey(id);
+        Category existing = categories.get(key).orElse(null);
         if (existing != null) {
             return existing;
         }
         Category category = new Category(id, name);
-        categories.put(id, category);
+        categories.register(key, category);
         if (applied) {
             appendCategory(category);
         }
         return category;
+    }
+
+    /// 外部 id → 注册表 id（做一次合法化，避免旧调用方的任意字符串导致校验失败）。
+    private static Identifier categoryKey(String id) {
+        String path = id == null ? "unnamed" : id.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
+        return Identifier.of("flf", path.isEmpty() ? "unnamed" : path);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Class<Category> categoryClass() {
+        return (Class) Category.class;
     }
 
     /// 注册一个普通按钮（点击执行 action）。
@@ -223,14 +240,14 @@ public final class FLFHMCLUIApi {
     private Entry addEntry(String categoryId, Entry entry) {
         Category category;
         synchronized (this) {
-            category = categories.get(categoryId);
-            if (category == null) {
-                throw new IllegalArgumentException("未注册的侧栏分类: " + categoryId
-                        + "（请先调用 registerCategory）");
-            }
-            synchronized (category) {
-                category.entries.add(entry);
-            }
+            category = categories.get(categoryKey(categoryId)).orElse(null);
+        }
+        if (category == null) {
+            throw new IllegalArgumentException("未注册的侧栏分类: " + categoryId
+                    + "（请先调用 registerCategory）");
+        }
+        synchronized (category) {
+            category.entries.add(entry);
         }
         if (applied) {
             appendEntry(entry);
@@ -318,6 +335,11 @@ public final class FLFHMCLUIApi {
         runOnFx(() -> {
             if (!dispatched.add(page)) {
                 return;
+            }
+            try {
+                UiEvents.PAGE_CREATED.invoker().onCreated(page);
+            } catch (Throwable t) {
+                LOG.error("[FLF-UIApi] 页面事件监听器异常", t);
             }
             Pane container = contentContainer != null ? contentContainer : FLFComponents.contentContainer(page);
             if (container != null) {
@@ -448,7 +470,7 @@ public final class FLFHMCLUIApi {
     private void applyAll() {
         List<Category> snapshot;
         synchronized (this) {
-            snapshot = new ArrayList<>(categories.values());
+            snapshot = getCategories();
         }
         for (Category category : snapshot) {
             List<Entry> entries;
@@ -530,20 +552,20 @@ public final class FLFHMCLUIApi {
 
     public synchronized int getPendingButtonCount() {
         int count = 0;
-        for (Category category : categories.values()) {
+        for (Category category : getCategories()) {
             count += category.entries().size();
         }
         return count;
     }
 
     public synchronized List<Category> getCategories() {
-        return List.copyOf(categories.values());
+        return categories.entries().stream().map(Registry.Entry::value).toList();
     }
 
     public List<Entry> getEntries(String categoryId) {
         Category category;
         synchronized (this) {
-            category = categories.get(categoryId);
+            category = categories.get(categoryKey(categoryId)).orElse(null);
         }
         return category != null ? category.entries() : List.of();
     }

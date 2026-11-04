@@ -41,7 +41,8 @@ val compileLibraries = files(
 
 dependencies {
     compileOnly(compileLibraries)
-
+    // 编译期依赖核心 API（事件总线 + 注册表）
+    compileOnly("com.hibernet.flfhmcl:flf-api:${libs.versions.flfApi.get()}")
 }
 
 java {

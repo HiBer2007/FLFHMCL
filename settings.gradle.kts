@@ -17,5 +17,10 @@ rootProject.name = "flfhmcl-workspace"
 includeBuild("agent")
 
 includeBuild("mods/flf-title")
+includeBuild("mods/flf-api")
+includeBuild("mods/flf-api-account")
+includeBuild("mods/flf-api-modpack")
+includeBuild("mods/flf-api-launch")
+includeBuild("mods/flf-api-download")
 includeBuild("mods/flf-ui-api")
 includeBuild("mods/flf-test")

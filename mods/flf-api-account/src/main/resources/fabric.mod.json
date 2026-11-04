@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "flf-api-account",
+  "version": "${version}",
+  "name": "FLF API - Account",
+  "description": "Standard account type interface for FLFHMCL.",
+  "authors": ["HiBer2007"],
+  "environment": "*",
+  "mixins": ["mixins.flfapiaccount.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "flf-api": ">=0.1.0"
+  }
+}

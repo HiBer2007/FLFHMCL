@@ -254,6 +254,30 @@ api.onPageCreated(DownloadPage.class, page -> { /* 往已有页面里加内容 *
 
 ---
 
+### 7.3 平台 API（`flf-api` / 领域 jar）
+
+事件总线与扩展注册表管线，按领域拆成多个 jar：
+
+| jar | 内容 | 文档 |
+|-----|------|------|
+| `flf-api` | 事件总线、注册表框架、生命周期、HMCL `EventBus` 桥 | [PIPELINE.md](PIPELINE.md) |
+| `flf-api-account` | 账户类型标准接口 + `Accounts` 桥 | [ACCOUNT-API.md](ACCOUNT-API.md) |
+| `flf-api-modpack` | 整合包类型注册 + `ModpackHelper` 桥 | PIPELINE §7 |
+| `flf-api-launch` | 启动方式注册 + `Launcher` 桥 | PIPELINE §7 |
+| `flf-api-download` | 下载源注册 + 候选列表桥 | PIPELINE §7 |
+
+```java
+// 事件
+InstanceEvents.REFRESHED.register(event -> { /* ... */ });
+LifecycleEvents.UI_READY.register(() -> { /* ... */ });
+
+// 注册表
+AccountTypes.register(new MyAccountType());
+ModpackTypes.register(myModpackProvider);
+LaunchStrategies.register(myLaunchStrategy);
+DownloadSources.register(myDownloadFactory);
+```
+
 ## 8. 兼容性
 
 | HMCL | 状态 | 说明 |
