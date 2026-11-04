@@ -56,3 +56,6 @@ desktop.ini
 gradle.properties.local
 *.local.*
 testbed/mclhr/
+native/early-loader/build/
+testbed/FLFEarlyLoader.exe
+testbed/_*.png

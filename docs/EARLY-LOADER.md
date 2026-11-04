@@ -3,6 +3,9 @@
 参考 NeoForge 的 FML Early Loader Screen：在 HMCL 主界面出现之前，用独立窗口显示
 Fabric / mod / 注册表的加载进度。窗口在 HMCL GUI 显示完成后**立即关闭**。
 
+窗口由原生 `FLFEarlyLoader.exe`（Win32 + OpenGL）绘制，不依赖 JavaFX，
+在 Agent `premain` 最早期启动，早于 mclhr / JavaFX / Fabric / HMCL。
+
 实现位置：`agent/src/main/java/com/hibernet/flfhmcl/ui/EarlyLoader.java`
 
 ---
@@ -46,7 +49,9 @@ agent premain
   ├─ 注册 libraries/ 与 JavaFX
   ├─ Platform.startup（若尚未启动）
   ├─ EarlyLoader 窗口显示（早于 Fabric / HMCL）
-  └─ Fabric Loader 启动
+  ├─ 启动 FLFEarlyLoader.exe（原生 OpenGL，450×260）
+├─ mclhr 解析并加载 Fabric 依赖
+└─ Fabric Loader 启动
        └─ HMCLGameProvider.launch
             ├─ 调用 HMCL main → Application.launch
             ├─ 逐个执行 mod 的 onInitialize（进度条 + 左下角消息）

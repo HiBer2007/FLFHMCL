@@ -1,6 +1,7 @@
 package com.hibernet.flfhmcl.agent;
 
 import com.hibernet.flfhmcl.util.FLFLogger;
+import com.hibernet.mclhr.MclhrLoader;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -15,6 +16,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.ProtectionDomain;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.jar.JarFile;
 
 // ASM imports for bytecode manipulation
@@ -56,24 +59,12 @@ public final class FLFAgent {
         if (initialized) { LOG.warning("Already initialized."); return; }
         initialized = true;
 
+        // 原生 Early Loader：先于 mclhr / JavaFX / Fabric / HMCL 启动
+        com.hibernet.flfhmcl.ui.EarlyLoader.startNative();
+
         try {
-            // ---- 1. 加载 libraries/ 下的所有 jar 到系统 class loader ----
-            Path libDir = findLibrariesDir();
-            LOG.info("libraries dir: %s", libDir);
-            if (Files.isDirectory(libDir)) {
-                int n = 0;
-                try (DirectoryStream<Path> ds = Files.newDirectoryStream(libDir, "*.jar")) {
-                    for (Path j : ds) {
-                        try {
-                            inst.appendToSystemClassLoaderSearch(new JarFile(j.toFile()));
-                            n++;
-                        } catch (IOException ex) { LOG.error("skip %s: %s", j.getFileName(), ex.getMessage()); }
-                    }
-                }
-                LOG.info("Registered %d jars from libraries/.", n);
-            } else {
-                LOG.error("libraries/ NOT FOUND at %s — Fabric Loader won't be available!", libDir);
-            }
+            // ---- 1. 由 mclhr 加载 Fabric Loader 依赖 ----
+            registerFabricLibraries(inst);
 
             // ---- 1b. 注册 JavaFX jar（优先 mclhr，回退 HMCL 缓存） ----
             // mclhr 从共享库仓解析 JavaFX；未安装 mclhr 时回退到旧版 HMCL 缓存扫描。
@@ -93,12 +84,6 @@ public final class FLFAgent {
                 fxCount = registerJavaFxFromHmclCache(inst);
             }
 
-            // ---- 1c. 尽早显示 Early Loader（FLFHMCL 自带，与 flf-api 是否安装无关） ----
-            try {
-                com.hibernet.flfhmcl.ui.EarlyLoader.beginFromAnyThread();
-            } catch (Throwable t) {
-                LOG.warning("Early Loader 显示失败: %s", t.getMessage());
-            }
 
             // ---- 2. 设置系统属性 ----
             String gd = System.getProperty(GAME_DIR_PROP);
@@ -114,6 +99,86 @@ public final class FLFAgent {
         } catch (Exception e) {
             LOG.error("premain failed: %s", e.getMessage());
         }
+    }
+
+    /// 通过 mclhr 清单加载 Fabric Loader 依赖；失败时回退到目录扫描。
+    private static void registerFabricLibraries(Instrumentation inst) {
+        StartupTasks.register("mclhr-fabric", "加载 Fabric Loader");
+        StartupTasks.begin("mclhr-fabric");
+        List<Path> stores = libraryStores();
+        Path manifest = instanceManifest();
+        if (manifest != null && Files.isRegularFile(manifest)) {
+            try {
+                int count = MclhrLoader.loadManifest(manifest, stores,
+                        jar -> inst.appendToSystemClassLoaderSearch(new JarFile(jar.toFile())),
+                        (message, percent) -> StartupTasks.progress(
+                                "mclhr-fabric", percent / 100.0));
+                LOG.info("mclhr loaded %d Fabric libraries from %s", count, manifest);
+                StartupTasks.complete("mclhr-fabric");
+                return;
+            } catch (Throwable t) {
+                LOG.warning("mclhr 加载 Fabric 库失败，回退目录扫描: %s", t);
+            }
+        }
+
+        Path libDir = findLibrariesDir();
+        LOG.info("libraries dir: %s", libDir);
+        if (Files.isDirectory(libDir)) {
+            int n = 0;
+            try (DirectoryStream<Path> ds = Files.newDirectoryStream(libDir, "*.jar")) {
+                for (Path j : ds) {
+                    try {
+                        inst.appendToSystemClassLoaderSearch(new JarFile(j.toFile()));
+                        n++;
+                    } catch (IOException ex) {
+                        LOG.error("skip %s: %s", j.getFileName(), ex.getMessage());
+                    }
+                }
+            } catch (IOException ex) {
+                LOG.error("scan libraries failed: %s", ex.getMessage());
+            }
+            LOG.info("Registered %d jars from libraries/.", n);
+        } else {
+            LOG.error("libraries/ NOT FOUND at %s — Fabric Loader won't be available!", libDir);
+        }
+        StartupTasks.complete("mclhr-fabric");
+    }
+
+    private static List<Path> libraryStores() {
+        List<Path> stores = new ArrayList<>();
+        String explicit = System.getProperty("flf.libraries.dir");
+        if (explicit != null && !explicit.isBlank()) {
+            for (String part : explicit.split(";")) {
+                if (!part.isBlank()) {
+                    stores.add(Paths.get(part));
+                }
+            }
+        }
+        stores.add(flfHome().resolve("libraries"));
+        stores.add(gameDir().resolve("libraries"));
+        return stores.stream().filter(Files::isDirectory).distinct().toList();
+    }
+
+    private static Path instanceManifest() {
+        String id = System.getProperty("flf.instance");
+        if (id != null && !id.isBlank()) {
+            return flfHome().resolve("instances").resolve(id).resolve("mclhr.json");
+        }
+        return flfHome().resolve("mclhr.json");
+    }
+
+    private static Path flfHome() {
+        String home = System.getProperty("flf.home");
+        return home != null && !home.isBlank()
+                ? Paths.get(home)
+                : gameDir().resolve(".flfhmcl");
+    }
+
+    private static Path gameDir() {
+        String dir = System.getProperty("flfhmcl.gameDir");
+        return dir != null && !dir.isBlank()
+                ? Paths.get(dir)
+                : Paths.get(".").toAbsolutePath();
     }
 
     /// 回退路径：扫描 HMCL 缓存目录下的 JavaFX jar。

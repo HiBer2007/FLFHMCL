@@ -2,6 +2,7 @@ package com.hibernet.flfhmcl.game;
 
 import com.hibernet.flfhmcl.log.Log4jLogHandler;
 import com.hibernet.flfhmcl.ui.EarlyLoader;
+import com.hibernet.flfhmcl.agent.StartupTasks;
 
 import javafx.application.Platform;
 import net.fabricmc.api.EnvType;
@@ -424,7 +425,8 @@ public final class HMCLGameProvider implements GameProvider {
                 CountDownLatch latch = new CountDownLatch(1);
                 Platform.runLater(latch::countDown);
                 if (latch.await(5, TimeUnit.SECONDS)) {
-                    EarlyLoader.planTasks(3);
+                    StartupTasks.register("mods", "初始化 mod");
+                    StartupTasks.register("gui", "启动 HMCL 主界面");
                     runModEntrypoints(modLoader);
                     return;
                 }
@@ -446,7 +448,7 @@ public final class HMCLGameProvider implements GameProvider {
     }
 
     private void runModEntrypoints(ClassLoader modLoader) {
-        EarlyLoader.subTask("mods", "初始化 mod");
+        StartupTasks.begin("mods");
         int modCount = 0;
         int failures = 0;
         try {
@@ -477,9 +479,9 @@ public final class HMCLGameProvider implements GameProvider {
                     popModIdContext();
                 }
                 index++;
-                EarlyLoader.subProgress("mods", (double) index / Math.max(1, modCount));
+                StartupTasks.progress("mods", (double) index / Math.max(1, modCount));
             }
-            EarlyLoader.subDone("mods");
+            StartupTasks.complete("mods");
             Log.info(LogCategory.GAME_PROVIDER,
                 "HMCLGameProvider: mod 主入口点已执行（%d 个，失败 %d 个）", modCount, failures);
             if (failures > 0) {
@@ -494,8 +496,8 @@ public final class HMCLGameProvider implements GameProvider {
             EarlyLoader.message("扩展注册表已冻结");
             EarlyLoader.modsInitialized();
 
-            EarlyLoader.subTask("gui", "启动 HMCL 主界面");
-            EarlyLoader.subProgress("gui", 0.5);
+            StartupTasks.begin("gui");
+            StartupTasks.progress("gui", 0.5);
         }
     }
 
