@@ -112,15 +112,15 @@ public final class CrashBridge {
     }
 
     private static Path crashDir() {
-        final String configured = System.getProperty("flf.crash.dir");
-        if (configured != null && !configured.isBlank()) {
-            return Paths.get(configured);
+        // 与 HMCL 自己的目录保持同级，不依赖 FLFHMCLauncher 的 .flfhmcl 布局。
+        String hmclHome = System.getProperty("hmcl.home");
+        if (hmclHome == null || hmclHome.isBlank()) {
+            hmclHome = System.getProperty("hmcl.dir");
         }
-        final String home = System.getProperty("flf.home");
-        if (home != null && !home.isBlank()) {
-            return Paths.get(home).resolve("crash-reports");
+        if (hmclHome != null && !hmclHome.isBlank()) {
+            return Paths.get(hmclHome).resolve("crash-report");
         }
-        return Paths.get("crash-reports");
+        return Paths.get(System.getProperty("user.home", "."), ".hmcl", "crash-report");
     }
 
     private static Path pathProperty(String key) {
