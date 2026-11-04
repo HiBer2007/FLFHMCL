@@ -723,8 +723,11 @@ mods/flf-api-account/
 
 ### 12.5 命名空间与冲突策略（实测）
 
-**扁平化 + 命名空间化**：所有注册 id 统一为 `modId:path`，由 API 从调用栈自动解析当前 mod id
-（跳过平台自身 `com.hibernet.flfmod.api` / `uiapi` / `flfhmcl` 的栈帧，用类文件所属的 mod 定位）。
+**扁平化 + 命名空间化**：所有注册 id 统一为 `modId:path`。
+
+mod id 由 agent 在执行每个 mod 的入口点时，从 Fabric 的 `EntrypointContainer` 取出并压入
+`ModIds` 的线程上下文；`ModIds.current()` 优先读上下文，只有在上下文缺失时（例如 mod
+自己起的线程里注册）才回退到栈回溯。
 
 | 规则 | 行为 |
 |------|------|

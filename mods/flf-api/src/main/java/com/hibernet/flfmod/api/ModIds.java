@@ -7,6 +7,8 @@ import net.fabricmc.loader.api.ModContainer;
 import java.net.URI;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -25,6 +27,20 @@ public final class ModIds {
 
     private static final Map<String, Optional<String>> CACHE = new ConcurrentHashMap<>();
 
+    /// agent 在执行每个 mod 的入口点前压入 mod id（来自 Fabric 的 EntrypointContainer）。
+    /// 子线程会继承一份拷贝，mod 在初始化期间起的线程也能解析到自己的 mod id。
+    private static final InheritableThreadLocal<Deque<String>> CURRENT = new InheritableThreadLocal<>() {
+        @Override
+        protected Deque<String> initialValue() {
+            return new ArrayDeque<>();
+        }
+
+        @Override
+        protected Deque<String> childValue(Deque<String> parentValue) {
+            return new ArrayDeque<>(parentValue);
+        }
+    };
+
     private ModIds() {
     }
 
@@ -37,8 +53,34 @@ public final class ModIds {
         return currentOptional().orElse(fallback);
     }
 
+    /// 由 agent 调用：进入某个 mod 的初始化上下文。
+    public static void pushCurrent(String modId) {
+        if (modId != null && !modId.isBlank()) {
+            CURRENT.get().push(modId);
+        }
+    }
+
+    /// 由 agent 调用：离开当前 mod 的初始化上下文。
+    public static void popCurrent() {
+        Deque<String> stack = CURRENT.get();
+        if (!stack.isEmpty()) {
+            stack.pop();
+        }
+        if (stack.isEmpty()) {
+            CURRENT.remove();
+        }
+    }
+
     /// 当前调用方的 mod id；解析失败返回空。
     public static Optional<String> currentOptional() {
+        Deque<String> stack = CURRENT.get();
+        if (!stack.isEmpty()) {
+            return Optional.of(stack.peek());
+        }
+        return resolveFromStack();
+    }
+
+    private static Optional<String> resolveFromStack() {
         try {
             Class<?> caller = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
                     .walk(frames -> frames

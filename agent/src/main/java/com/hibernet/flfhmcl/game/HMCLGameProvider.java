@@ -466,12 +466,15 @@ public final class HMCLGameProvider implements GameProvider {
                 }
                 EarlyLoader.message("加载 mod: " + modId);
                 try {
+                    pushModIdContext(modLoader, modId);
                     container.getEntrypoint().onInitialize();
                 } catch (Throwable t) {
                     failures++;
                     Log.error(LogCategory.GAME_PROVIDER,
                         "HMCLGameProvider: mod 初始化失败: " + modId, t);
                     EarlyLoader.message("mod 初始化失败: " + modId);
+                } finally {
+                    popModIdContext();
                 }
                 index++;
                 EarlyLoader.subProgress("mods", (double) index / Math.max(1, modCount));
@@ -493,6 +496,49 @@ public final class HMCLGameProvider implements GameProvider {
 
             EarlyLoader.subTask("gui", "启动 HMCL 主界面");
             EarlyLoader.subProgress("gui", 0.5);
+        }
+    }
+
+    private static Class<?> modIdsClass;
+    private static Method pushModIdMethod;
+    private static Method popModIdMethod;
+    private static boolean modIdsResolved;
+
+    /// 把当前 mod id 压入 flf-api 的上下文（flf-api 未安装时静默跳过）。
+    private static void pushModIdContext(ClassLoader loader, String modId) {
+        resolveModIds(loader);
+        if (pushModIdMethod == null) {
+            return;
+        }
+        try {
+            pushModIdMethod.invoke(null, modId);
+        } catch (Throwable ignored) {
+            // 上下文失败时 flf-api 会回退到栈回溯
+        }
+    }
+
+    private static void popModIdContext() {
+        if (popModIdMethod == null) {
+            return;
+        }
+        try {
+            popModIdMethod.invoke(null);
+        } catch (Throwable ignored) {
+            // 忽略
+        }
+    }
+
+    private static void resolveModIds(ClassLoader loader) {
+        if (modIdsResolved) {
+            return;
+        }
+        modIdsResolved = true;
+        try {
+            modIdsClass = Class.forName("com.hibernet.flfmod.api.ModIds", true, loader);
+            pushModIdMethod = modIdsClass.getMethod("pushCurrent", String.class);
+            popModIdMethod = modIdsClass.getMethod("popCurrent");
+        } catch (Throwable ignored) {
+            // 没装 flf-api
         }
     }
 
