@@ -55,3 +55,4 @@ desktop.ini
 # ---------- 本地覆盖配置 ----------
 gradle.properties.local
 *.local.*
+testbed/mclhr/

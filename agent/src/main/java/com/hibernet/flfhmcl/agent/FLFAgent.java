@@ -75,37 +75,22 @@ public final class FLFAgent {
                 LOG.error("libraries/ NOT FOUND at %s — Fabric Loader won't be available!", libDir);
             }
 
-            // ---- 1b. 额外注册 HMCL 缓存的 JavaFX jar ----
-            // HMCL 将 JavaFX 缓存在 %APPDATA%\.hmcl\dependencies\<platform>\openjfx\
-            // 不同版本的 HMCL 可能使用不同版本的 JavaFX（17, 19, 21, 24 等），
-            // 因此不依赖版本号匹配，扫描所有 javafx-*.jar
-            String appData = System.getenv("APPDATA");
-            if (appData != null) {
-                Path hmclDepsDir = Paths.get(appData, ".hmcl", "dependencies");
-                if (Files.isDirectory(hmclDepsDir)) {
-                    int fxCount = 0;
-                    // 遍历所有平台目录，查找 openjfx 子目录
-                    try (DirectoryStream<Path> platformDirs = Files.newDirectoryStream(hmclDepsDir)) {
-                        for (Path platformDir : platformDirs) {
-                            if (!Files.isDirectory(platformDir)) continue;
-                            Path fxDir = platformDir.resolve("openjfx");
-                            if (!Files.isDirectory(fxDir)) continue;
-                            // 匹配任意版本的 JavaFX jar（不限制版本号）
-                            try (DirectoryStream<Path> stream = Files.newDirectoryStream(fxDir, "javafx-*.jar")) {
-                                for (Path jar : stream) {
-                                    try {
-                                        inst.appendToSystemClassLoaderSearch(new JarFile(jar.toFile()));
-                                        fxCount++;
-                                    } catch (IOException ex) {
-                                        LOG.error("skip javafx %s: %s", jar.getFileName(), ex.getMessage());
-                                    }
-                                }
-                            } catch (IOException ignored) {}
-                        }
-                    } catch (IOException ignored) {}
-                    if (fxCount > 0) LOG.info("Registered %d JavaFX jars from HMCL cache.", fxCount);
-                    else LOG.warning("No JavaFX jars found in HMCL cache under %s", hmclDepsDir);
+            // ---- 1b. 注册 JavaFX jar（优先 mclhr，回退 HMCL 缓存） ----
+            // mclhr 从共享库仓解析 JavaFX；未安装 mclhr 时回退到旧版 HMCL 缓存扫描。
+            int fxCount = 0;
+            java.util.List<Path> mclhrJars = MclhrBridge.resolveJavaFx();
+            if (!mclhrJars.isEmpty()) {
+                for (Path jar : mclhrJars) {
+                    try {
+                        inst.appendToSystemClassLoaderSearch(new JarFile(jar.toFile()));
+                        fxCount++;
+                    } catch (IOException ex) {
+                        LOG.error("skip javafx %s: %s", jar.getFileName(), ex.getMessage());
+                    }
                 }
+                LOG.info("Registered %d JavaFX jars via mclhr.", fxCount);
+            } else {
+                fxCount = registerJavaFxFromHmclCache(inst);
             }
 
             // ---- 2. 设置系统属性 ----
@@ -122,6 +107,41 @@ public final class FLFAgent {
         } catch (Exception e) {
             LOG.error("premain failed: %s", e.getMessage());
         }
+    }
+
+    /// 回退路径：扫描 HMCL 缓存目录下的 JavaFX jar。
+    private static int registerJavaFxFromHmclCache(Instrumentation inst) {
+        String appData = System.getenv("APPDATA");
+        if (appData == null) {
+            return 0;
+        }
+        Path hmclDepsDir = Paths.get(appData, ".hmcl", "dependencies");
+        if (!Files.isDirectory(hmclDepsDir)) {
+            return 0;
+        }
+
+        int fxCount = 0;
+        try (DirectoryStream<Path> platformDirs = Files.newDirectoryStream(hmclDepsDir)) {
+            for (Path platformDir : platformDirs) {
+                if (!Files.isDirectory(platformDir)) continue;
+                Path fxDir = platformDir.resolve("openjfx");
+                if (!Files.isDirectory(fxDir)) continue;
+                try (DirectoryStream<Path> stream = Files.newDirectoryStream(fxDir, "javafx-*.jar")) {
+                    for (Path jar : stream) {
+                        try {
+                            inst.appendToSystemClassLoaderSearch(new JarFile(jar.toFile()));
+                            fxCount++;
+                        } catch (IOException ex) {
+                            LOG.error("skip javafx %s: %s", jar.getFileName(), ex.getMessage());
+                        }
+                    }
+                } catch (IOException ignored) {}
+            }
+        } catch (IOException ignored) {}
+
+        if (fxCount > 0) LOG.info("Registered %d JavaFX jars from HMCL cache.", fxCount);
+        else LOG.warning("No JavaFX jars found in HMCL cache under %s", hmclDepsDir);
+        return fxCount;
     }
 
     public static void agentmain(String agentArgs, Instrumentation inst) { premain(agentArgs, inst); }
