@@ -33,7 +33,19 @@ public final class MclhrBridge {
                             meter.setAbsolute(percent);
                         }
                     });
-            LOG.info("mclhr resolved %d JavaFX jars (store=%s).", jars.size(), store);
+            // 只保留与当前 JVM 主版本一致的 JavaFX，避免共享库目录里多版本混载
+            int feature = Runtime.version().feature();
+            java.util.List<Path> matching = new java.util.ArrayList<>();
+            for (Path jar : jars) {
+                if (jar.getFileName().toString().contains("_" + feature + ".")) {
+                    matching.add(jar);
+                }
+            }
+            if (!matching.isEmpty()) {
+                jars = matching;
+            }
+            LOG.info("mclhr resolved %d JavaFX jars (runtime %d, store=%s).",
+                    jars.size(), feature, store);
             if (meter != null) {
                 meter.complete();
             }
