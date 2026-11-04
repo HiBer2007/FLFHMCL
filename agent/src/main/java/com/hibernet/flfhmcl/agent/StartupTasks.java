@@ -3,6 +3,7 @@ package com.hibernet.flfhmcl.agent;
 import com.hibernet.flfhmcl.ui.EarlyLoader;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -73,5 +74,54 @@ public final class StartupTasks {
 
     public static synchronized int size() {
         return TASKS.size();
+    }
+
+    /// 最后一个任务：等待 HMCL 主窗口出现，完成后关闭 Early Loader。
+    public static void awaitMainWindow() {
+        Thread watcher = new Thread(() -> {
+            for (int i = 0; i < 600; i++) {
+                try {
+                    if (mainWindowShowing()) {
+                        progress("gui", 1.0);
+                        complete("gui");
+                        Thread.sleep(250);
+                        EarlyLoader.complete();
+                        return;
+                    }
+                } catch (Throwable ignored) {
+                    // JavaFX 尚未初始化
+                }
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+            complete("gui");
+            EarlyLoader.complete();
+        }, "FLF-MainWindow-Watcher");
+        watcher.setDaemon(true);
+        watcher.start();
+    }
+
+    private static boolean mainWindowShowing() throws Exception {
+        Class<?> windowClass = Class.forName("javafx.stage.Window");
+        Object value = windowClass.getMethod("getWindows").invoke(null);
+        if (!(value instanceof List<?> windows)) {
+            return false;
+        }
+        for (Object window : windows) {
+            if (!(boolean) windowClass.getMethod("isShowing").invoke(window)) {
+                continue;
+            }
+            if (window.getClass().getName().equals("javafx.stage.Stage")) {
+                Object title = window.getClass().getMethod("getTitle").invoke(window);
+                if (title instanceof String text && !text.isBlank()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

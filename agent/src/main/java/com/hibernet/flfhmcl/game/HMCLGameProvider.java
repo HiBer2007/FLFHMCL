@@ -427,6 +427,7 @@ public final class HMCLGameProvider implements GameProvider {
                 if (latch.await(5, TimeUnit.SECONDS)) {
                     StartupTasks.register("mods", "初始化 mod");
                     StartupTasks.register("gui", "启动 HMCL 主界面");
+                    StartupTasks.awaitMainWindow();
                     runModEntrypoints(modLoader);
                     return;
                 }

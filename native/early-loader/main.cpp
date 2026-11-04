@@ -408,8 +408,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
 
     std::thread reader(stdinLoop);
     reader.detach();
-    std::thread watcher(windowWatcher);
-    watcher.detach();
 
     MSG message{};
     while (!g_closing) {
