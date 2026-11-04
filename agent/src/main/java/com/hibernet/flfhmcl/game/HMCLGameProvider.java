@@ -389,6 +389,15 @@ public final class HMCLGameProvider implements GameProvider {
                 mainClass = Class.forName(hmclMainClass);
             }
 
+            // 提前初始化 HMCL 设置，避免关闭动画等静态初始化时 Configuration 尚未加载
+            try {
+                Class<?> settings = loader.loadClass("org.jackhuang.hmcl.setting.SettingsManager");
+                settings.getMethod("init").invoke(null);
+                Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: SettingsManager pre-initialized.");
+            } catch (Throwable preInitError) {
+                Log.warn(LogCategory.GAME_PROVIDER,
+                        "HMCLGameProvider: pre-init SettingsManager failed: %s", preInitError.getMessage());
+            }
             Method mainMethod = mainClass.getMethod("main", String[].class);
             mainMethod.invoke(null, (Object) arguments.toArray());
 
