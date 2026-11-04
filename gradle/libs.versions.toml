@@ -11,7 +11,7 @@
 lwjgl = "3.3.6"
 
 # ---- 本工作区模块版本 ----
-flfhmcl          = "2.1"   # FLFHMCL Agent（-javaagent 入口）
+flfhmcl          = "2.1.1"   # FLFHMCL Agent（-javaagent 入口）
 flfTitle         = "1.2.0"
 flfTest          = "1.0.0"
 flfTestTwo       = "1.0.0"

@@ -190,8 +190,24 @@ public final class FLFAgent {
     }
 
     private static Path instanceManifest() {
+        String profileDir = System.getProperty("flf.profile");
+        if (profileDir != null && !profileDir.isBlank()) {
+            Path manifest = Paths.get(profileDir).resolve("mclhr.json");
+            if (Files.isRegularFile(manifest)) {
+                return manifest;
+            }
+        }
+        String explicit = System.getProperty("flf.mclhr.manifest");
+        if (explicit != null && !explicit.isBlank()) {
+            return Paths.get(explicit);
+        }
         String id = System.getProperty("flf.instance");
         if (id != null && !id.isBlank()) {
+            Path profile = flfHome().resolve("profile").resolve(id).resolve("mclhr.json");
+            if (Files.isRegularFile(profile)) {
+                return profile;
+            }
+            // 兼容旧位置
             return flfHome().resolve("instances").resolve(id).resolve("mclhr.json");
         }
         return flfHome().resolve("mclhr.json");
@@ -298,6 +314,7 @@ public final class FLFAgent {
                         showErrorDialog("FLFHMCL 启动失败",
                                 "Fabric Loader 引导时发生错误，HMCL 无法启动。",
                                 e);
+                        System.exit(1);
                     }
 
                     // 构造替换后的字节码：将 main() 改为只 return

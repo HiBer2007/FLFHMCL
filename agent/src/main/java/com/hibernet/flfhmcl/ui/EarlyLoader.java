@@ -15,6 +15,7 @@ public final class EarlyLoader {
     private static EarlyDisplay display;
     private static volatile boolean started;
     private static volatile boolean completed;
+    private static volatile long startedAt;
 
     private EarlyLoader() {
     }
@@ -24,6 +25,7 @@ public final class EarlyLoader {
             return;
         }
         started = true;
+        startedAt = System.currentTimeMillis();
         try {
             display = EarlyDisplays.create();
             display.start();
@@ -60,6 +62,9 @@ public final class EarlyLoader {
             for (int i = 0; i < 600; i++) {
                 try {
                     if (mainWindowShowing()) {
+                        long seconds = Math.max(0, (System.currentTimeMillis() - startedAt) / 1000);
+                        System.out.println("Loading Done! (" + (seconds / 60) + " min, "
+                                + (seconds % 60) + " s)");
                         complete();
                         return;
                     }
