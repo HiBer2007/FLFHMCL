@@ -1,5 +1,6 @@
 package com.hibernet.flfmod.uiapi;
 
+import com.hibernet.flfmod.api.ModIds;
 import com.hibernet.flfmod.api.registry.Identifier;
 import com.hibernet.flfmod.api.registry.Registries;
 import com.hibernet.flfmod.api.registry.Registry;
@@ -204,10 +205,23 @@ public final class FLFHMCLUIApi {
         return category;
     }
 
-    /// 外部 id → 注册表 id（做一次合法化，避免旧调用方的任意字符串导致校验失败）。
+    /// 外部 id → 注册表 id：命名空间固定为当前 mod，路径做一次合法化。
     private static Identifier categoryKey(String id) {
         String path = id == null ? "unnamed" : id.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
-        return Identifier.of("flf", path.isEmpty() ? "unnamed" : path);
+        return Identifier.of(ModIds.current(), path.isEmpty() ? "unnamed" : path);
+    }
+
+    /// 页面 id 必须带当前 mod 的命名空间。
+    private static String requireNamespaced(String value) {
+        if (value == null || value.indexOf(':') < 0) {
+            throw new IllegalArgumentException("页面 id 必须带 mod 命名空间（例如 modid:demo）: " + value);
+        }
+        Identifier id = Identifier.parse(value);
+        String modId = ModIds.current();
+        if (!id.namespace().equals(modId)) {
+            throw new IllegalArgumentException("页面 id 命名空间必须为 " + modId + ": " + value);
+        }
+        return value;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -232,7 +246,7 @@ public final class FLFHMCLUIApi {
 
     /// 注册一个“点击打开已注册页面”的按钮。
     public Entry registerPageButton(String categoryId, String buttonId, String title, SVG icon, String pageId) {
-        return addEntry(categoryId, new Entry(buttonId, title, icon, null, null, null, pageId));
+        return addEntry(categoryId, new Entry(buttonId, title, icon, null, null, null, requireNamespaced(pageId)));
     }
 
     /// 直接挂一个自定义节点（例如自己配置过的 {@link AdvancedListItem}）。
@@ -270,6 +284,7 @@ public final class FLFHMCLUIApi {
 
     /// 注册一个页面工厂。打开时每次调用工厂创建新实例。
     public synchronized void registerPage(String pageId, Supplier<? extends Node> supplier) {
+        pageId = requireNamespaced(pageId);
         if (pages.containsKey(pageId)) {
             LOG.warn("[FLF-UIApi] 页面 id 已被注册，忽略后注册者: {}", pageId);
             return;

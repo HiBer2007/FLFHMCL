@@ -109,7 +109,8 @@ AuthInfo playOffline() throws AuthenticationException;
 - 自定义 `Account` 子类仍需实现 HMCL 的抽象方法；
 - 非标准登录流程需要 mod 自己提供 UI；
 - `accounts.json` 的 `type` 必须是注册时的 `id().toString()`，改名会导致旧账户无法识别；
-- 账户类型注册必须在 mod 初始化阶段完成（注册表冻结后会被拒绝）。
+- 账户类型注册必须在 mod 初始化阶段完成（注册表冻结后会被拒绝）；
+- `id()` 的命名空间必须等于注册方的 mod id（例如 `flf-test:demo`），`Registry` 会强制校验。
 
 ## 七、从旧 Mixin 迁移
 

@@ -1,5 +1,6 @@
 package com.hibernet.flfmod.api.download;
 
+import com.hibernet.flfmod.api.ModIds;
 import com.hibernet.flfmod.api.registry.Identifier;
 import com.hibernet.flfmod.api.registry.Registries;
 import com.hibernet.flfmod.api.registry.Registry;
@@ -25,7 +26,7 @@ public final class DownloadSources {
     }
 
     public static DownloadProviderFactory register(DownloadProviderFactory factory) {
-        return register(Identifier.of("flf", factory.name()), factory);
+        return register(Identifier.of(ModIds.current(), factory.name()), factory);
     }
 
     public static DownloadProviderFactory register(Identifier id, DownloadProviderFactory factory) {
@@ -35,7 +36,7 @@ public final class DownloadSources {
 
     /// 尝试注册；冲突或已冻结时返回 `false`。
     public static boolean tryRegister(DownloadProviderFactory factory) {
-        return REGISTRY.tryRegister(Identifier.of("flf", factory.name()), factory);
+        return REGISTRY.tryRegister(Identifier.of(ModIds.current(), factory.name()), factory);
     }
 
     public static List<DownloadProviderFactory> all() {

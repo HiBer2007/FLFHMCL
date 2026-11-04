@@ -83,7 +83,14 @@ api.registerButton("my-mod", "hello", "打个招呼", SVG.INFO, () ->
 
 注意：必须**先** `registerCategory`，否则 `registerButton` 会抛 `IllegalArgumentException`。
 
-### 3.3 顺序与晚注册
+### 3.3 命名空间
+
+- 分类 / 条目的注册 id 会自动加上当前 mod 的命名空间（例如 `flf-test:flf-test`），
+  不同 mod 即使写同名 id 也不会互相覆盖；
+- 页面 id 必须写成 `modId:path`，否则抛 `IllegalArgumentException`；
+- 因此不再有“多个 mod 抢同一个位置”的情况：冲突只可能发生在同一个 mod 内部。
+
+### 3.4 顺序与晚注册
 
 - 分类与条目按注册顺序展示；
 - 如果侧栏已经建好（`RootPage` 已出现）之后再注册，内容会追加到侧栏末尾；

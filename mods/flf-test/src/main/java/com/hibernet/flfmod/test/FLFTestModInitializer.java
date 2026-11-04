@@ -193,7 +193,7 @@ public final class FLFTestModInitializer implements ModInitializer {
         // 自检：确认 live 视图已经能看到新类型
         try {
             org.jackhuang.hmcl.auth.AccountFactory<?> factory =
-                    org.jackhuang.hmcl.setting.Accounts.getAccountFactory("flf:demo");
+                    org.jackhuang.hmcl.setting.Accounts.getAccountFactory("flf-test:demo");
             Log.info(LOG, "账户类型反查成功: %s（共 %d 种）",
                     factory.getClass().getSimpleName(),
                     org.jackhuang.hmcl.setting.Accounts.FACTORIES.size());

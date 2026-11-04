@@ -41,23 +41,27 @@ public final class FLFTestTwoModInitializer implements ModInitializer {
     }
 
     private void registerUi(FLFHMCLUIApi api) {
-        // 1) 与 flf-test 共用同一个侧栏分类（应合并，不新建）
+        // 1) 每个 mod 的分类都会自动带上自己的命名空间（flf-test-two:flf-test）
         FLFHMCLUIApi.Category category = api.registerCategory("flf-test", "FLF 测试（mod2）");
-        Log.info(LOG, "侧栏分类复用: %s", category.name());
+        Log.info(LOG, "侧栏分类注册: %s", category.name());
 
         // 2) 正常的第二个按钮
         api.registerButton("flf-test", "test-two-info", "mod2 按钮", SVG.INFO, () ->
                 Controllers.dialog("来自第二个 mod", "FLF 测试"));
 
-        // 3) 重复的条目 id（应被忽略，返回已有条目）
+        // 3) 同一 mod 内重复的条目 id（应被忽略，返回已有条目）
         FLFHMCLUIApi.Entry duplicate = api.registerButton(
-                "flf-test", "test-info", "重复按钮（应被忽略）", SVG.INFO, () -> {
+                "flf-test", "test-two-info", "重复按钮（应被忽略）", SVG.INFO, () -> {
                 });
         Log.info(LOG, "重复侧栏条目处理: %s", duplicate != null ? duplicate.id() : "null");
 
-        // 4) 重复的页面 id（应被忽略，先注册者生效）
-        api.registerPage("flf-test:demo", () -> new Label("mod2 覆盖页（不应生效）"));
-        Log.info(LOG, "重复页面注册已提交（预期被忽略）");
+        // 4) 跨命名空间的页面 id（应被拒绝）
+        try {
+            api.registerPage("flf-test:demo", () -> new Label("mod2 覆盖页（不应生效）"));
+            Log.warn(LOG, "跨命名空间页面注册未被拒绝");
+        } catch (IllegalArgumentException e) {
+            Log.info(LOG, "跨命名空间页面注册被拒绝: %s", e.getMessage());
+        }
 
         // 5) 新页面 + 按钮
         api.registerPage("flf-test-two:page", () -> new FLFPage("mod2 页面", FLFComponents.column(

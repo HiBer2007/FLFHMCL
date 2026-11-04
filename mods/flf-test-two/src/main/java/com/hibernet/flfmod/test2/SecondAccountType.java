@@ -14,7 +14,7 @@ public final class SecondAccountType implements AccountType<SecondAccount> {
 
     @Override
     public Identifier id() {
-        return Identifier.of("flf", "demo-two");
+        return Identifier.of("flf-test-two", "demo-two");
     }
 
     @Override

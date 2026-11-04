@@ -14,7 +14,7 @@ public final class DemoAccountType implements AccountType<DemoAccount> {
 
     @Override
     public Identifier id() {
-        return Identifier.of("flf", "demo");
+        return Identifier.of("flf-test", "demo");
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.hibernet.flfmod.api.modpack;
 
+import com.hibernet.flfmod.api.ModIds;
 import com.hibernet.flfmod.api.registry.Identifier;
 import com.hibernet.flfmod.api.registry.Registries;
 import com.hibernet.flfmod.api.registry.Registry;
@@ -23,7 +24,7 @@ public final class ModpackTypes {
 
     /// 以 `flf:<provider.getName()>` 为 id 注册。
     public static ModpackProvider register(ModpackProvider provider) {
-        return register(Identifier.of("flf", provider.getName()), provider);
+        return register(Identifier.of(ModIds.current(), provider.getName()), provider);
     }
 
     public static ModpackProvider register(Identifier id, ModpackProvider provider) {
@@ -33,7 +34,7 @@ public final class ModpackTypes {
 
     /// 尝试注册；冲突或已冻结时返回 `false`。
     public static boolean tryRegister(ModpackProvider provider) {
-        return REGISTRY.tryRegister(Identifier.of("flf", provider.getName()), provider);
+        return REGISTRY.tryRegister(Identifier.of(ModIds.current(), provider.getName()), provider);
     }
 
     public static boolean tryRegister(Identifier id, ModpackProvider provider) {

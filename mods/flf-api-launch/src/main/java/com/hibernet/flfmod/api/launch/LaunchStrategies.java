@@ -1,5 +1,6 @@
 package com.hibernet.flfmod.api.launch;
 
+import com.hibernet.flfmod.api.ModIds;
 import com.hibernet.flfmod.api.registry.Identifier;
 import com.hibernet.flfmod.api.registry.Registries;
 import com.hibernet.flfmod.api.registry.Registry;
@@ -17,7 +18,7 @@ public final class LaunchStrategies {
     }
 
     public static LaunchStrategy register(LaunchStrategy strategy) {
-        return register(Identifier.of("flf", strategy.name()), strategy);
+        return register(Identifier.of(ModIds.current(), strategy.name()), strategy);
     }
 
     public static LaunchStrategy register(Identifier id, LaunchStrategy strategy) {
@@ -27,7 +28,7 @@ public final class LaunchStrategies {
 
     /// 尝试注册；冲突或已冻结时返回 `false`。
     public static boolean tryRegister(LaunchStrategy strategy) {
-        return REGISTRY.tryRegister(Identifier.of("flf", strategy.name()), strategy);
+        return REGISTRY.tryRegister(Identifier.of(ModIds.current(), strategy.name()), strategy);
     }
 
     public static List<LaunchStrategy> all() {

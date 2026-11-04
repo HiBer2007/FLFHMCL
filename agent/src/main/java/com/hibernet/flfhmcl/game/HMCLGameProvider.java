@@ -454,8 +454,16 @@ public final class HMCLGameProvider implements GameProvider {
                 FabricLoaderImpl.INSTANCE.getEntrypointContainers("main", ModInitializer.class);
             modCount = containers.size();
             int index = 0;
+            java.util.Set<String> loadedModIds = new java.util.HashSet<>();
             for (EntrypointContainer<ModInitializer> container : containers) {
                 String modId = container.getProvider().getMetadata().getId();
+                if (!loadedModIds.add(modId)) {
+                    failures++;
+                    Log.error(LogCategory.GAME_PROVIDER,
+                        "HMCLGameProvider: 检测到重复 mod id，已跳过: " + modId);
+                    EarlyLoader.message("重复 mod id，已跳过: " + modId);
+                    continue;
+                }
                 EarlyLoader.message("加载 mod: " + modId);
                 try {
                     container.getEntrypoint().onInitialize();

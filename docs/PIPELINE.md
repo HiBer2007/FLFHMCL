@@ -721,30 +721,37 @@ mods/flf-api-account/
 | `-Dflf.test.downloadProvider=true` | 让演示下载源参与候选列表 |
 | `-Dflf.test.launchStrategy=true` | 让演示启动策略接管启动（并回退到默认逻辑） |
 
-### 12.5 多 mod 注册与冲突策略（实测）
+### 12.5 命名空间与冲突策略（实测）
 
-| 位置 | 冲突处理 | 结果 |
-|------|----------|------|
-| 侧栏分类 | 同 id 合并，首个名称生效 | ✅ 两个 mod 共用一个分类，按钮 5 个 |
-| 侧栏条目 | 同 `(category, id)` 忽略后注册者 + WARN | ✅ `test-info` 只保留第一个 |
-| 页面 id | 先注册者生效 + WARN | ✅ `flf-test:demo` 未被覆盖 |
-| 设置分组 | 同标题可重复追加（不覆盖） | ✅ 两个 mod 各追加一次 |
-| 注册表 `register` | 直接抛 `IllegalArgumentException` | ✅ |
-| 注册表 `tryRegister` | 返回 `false` + WARN | ✅ 首次 `true`、重复 `false` |
-| 事件监听 | 多监听器按优先级全部执行 | ✅ `EARLY → DEFAULT → LATE` |
+**扁平化 + 命名空间化**：所有注册 id 统一为 `modId:path`，由 API 从调用栈自动解析当前 mod id
+（跳过平台自身 `com.hibernet.flfmod.api` / `uiapi` / `flfhmcl` 的栈帧，用类文件所属的 mod 定位）。
 
-验证日志（`flf-test` + `flf-test-two` 同时加载）：
+| 规则 | 行为 |
+|------|------|
+| 侧栏分类 / 条目 | 自动加当前 mod 命名空间；不同 mod 即使写同名 id 也互不影响 |
+| 页面 id | 必须是 `modId:path`；命名空间与调用方不一致直接抛 `IllegalArgumentException` |
+| 注册表 id | 命名空间必须等于调用方 mod id（`Registry` 强制校验） |
+| 同 mod 内重复 | `register` 抛异常；`tryRegister` 返回 `false` + WARN；侧栏条目/页面忽略后注册者 |
+| 不同 mod 之间 | 命名空间不同，天然不冲突；同一 mod id 的重复 mod 由 Fabric Loader 拒绝加载 |
+| 设置分组 | 仍然追加（同标题允许多份，属于内容而非 id） |
+| 事件 | 多监听器按优先级全部执行 |
+
+**重复 mod id**：Fabric Loader 在发现阶段就会拒绝；agent 在执行入口点前再校验一次，
+发现重复 id 时跳过后者并记录 ERROR。
+
+实测（`flf-test` + `flf-test-two`）：
 
 ```
-[FLF-UIApi] 侧栏分类 flf-test 已存在，多个 mod 共用（显示名保持「FLF 测试」）
-[FLF-UIApi] 侧栏条目 id 冲突，忽略后注册者: flf-test / test-info
-[FLF-UIApi] 页面 id 已被注册，忽略后注册者: flf-test:demo
-[FLF-Test2] 账户类型注册: 首次=true 重复=false
-[FLF-Test2] 整合包类型注册: 首次=true 重复=false
-[FLF-Test2] 启动策略注册: 首次=true 重复=false
-[FLF-Test2] 下载源注册: 首次=true 重复=false
-[FLF-Test2] FLF 测试 mod 2 已初始化：分类=1 按钮=5 账户类型=2 整合包类型=2 启动策略=2
-[FLF-Test] UI 就绪后下载候选数量: 3
+[FLF] 注册 flf:ui_categories -> flf-test:flf-test
+[FLF] 注册 flf:account_types -> flf-test:demo
+[FLF] 注册 flf:modpack_providers -> flf-test:flf-demo
+[FLF] 注册 flf:ui_categories -> flf-test-two:flf-test
+[FLF] 注册 flf:account_types -> flf-test-two:demo-two
+[FLF-Test2] 跨命名空间页面注册被拒绝: 页面 id 命名空间必须为 flf-test-two: flf-test:demo
+[FLF-Test2] 重复侧栏条目处理: test-two-info
+[FLF-Test2] FLF 测试 mod 2 已初始化：分类=2 按钮=5 账户类型=2 整合包类型=2 启动策略=2
+[FLF-UIApi] 侧栏注入完成: 2 个分类
+[GameProvider] mod 主入口点已执行（8 个，失败 0 个）
 ```
 
 > Early Loader 的启动前加载窗口见 [EARLY-LOADER.md](EARLY-LOADER.md)。

@@ -1,5 +1,6 @@
 package com.hibernet.flfmod.api.registry;
 
+import com.hibernet.flfmod.api.ModIds;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -42,6 +43,7 @@ public final class Registry<T> {
                     "注册表 " + key.id() + " 已冻结，不能再注册 " + id
                             + "（请在 mod 的 onInitialize 中注册）");
         }
+        ModIds.requireNamespace(id);
         if (entries.containsKey(id)) {
             throw new IllegalArgumentException(
                     "注册表 " + key.id() + " 中已存在 id " + id);
@@ -57,6 +59,12 @@ public final class Registry<T> {
         Objects.requireNonNull(value, "value");
         if (frozen) {
             LOG.warn("[FLF] 注册表 {} 已冻结，忽略 {}", key.id(), id);
+            return false;
+        }
+        try {
+            ModIds.requireNamespace(id);
+        } catch (IllegalArgumentException e) {
+            LOG.warn("[FLF] {}", e.getMessage());
             return false;
         }
         if (entries.containsKey(id)) {
