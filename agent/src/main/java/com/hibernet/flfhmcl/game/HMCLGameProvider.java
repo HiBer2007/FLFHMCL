@@ -2,7 +2,6 @@ package com.hibernet.flfhmcl.game;
 
 import com.hibernet.flfhmcl.log.Log4jLogHandler;
 import com.hibernet.flfhmcl.ui.EarlyLoader;
-import com.hibernet.flfhmcl.agent.StartupTasks;
 
 import javafx.application.Platform;
 import net.fabricmc.api.EnvType;
@@ -425,9 +424,6 @@ public final class HMCLGameProvider implements GameProvider {
                 CountDownLatch latch = new CountDownLatch(1);
                 Platform.runLater(latch::countDown);
                 if (latch.await(5, TimeUnit.SECONDS)) {
-                    StartupTasks.register("mods", "初始化 mod");
-                    StartupTasks.register("gui", "启动 HMCL 主界面");
-                    StartupTasks.awaitMainWindow();
                     runModEntrypoints(modLoader);
                     return;
                 }
@@ -449,13 +445,15 @@ public final class HMCLGameProvider implements GameProvider {
     }
 
     private void runModEntrypoints(ClassLoader modLoader) {
-        StartupTasks.begin("mods");
         int modCount = 0;
         int failures = 0;
         try {
             List<EntrypointContainer<ModInitializer>> containers =
                 FabricLoaderImpl.INSTANCE.getEntrypointContainers("main", ModInitializer.class);
             modCount = containers.size();
+            com.hibernet.flfhmcl.earlydisplay.ProgressMeter meter =
+                    com.hibernet.flfhmcl.ui.EarlyLoader.push("初始化 mod", Math.max(1, modCount));
+            com.hibernet.flfhmcl.ui.EarlyLoader.rootLabel("初始化 mod");
             int index = 0;
             java.util.Set<String> loadedModIds = new java.util.HashSet<>();
             for (EntrypointContainer<ModInitializer> container : containers) {
@@ -480,9 +478,13 @@ public final class HMCLGameProvider implements GameProvider {
                     popModIdContext();
                 }
                 index++;
-                StartupTasks.progress("mods", (double) index / Math.max(1, modCount));
+                if (meter != null) {
+                    meter.setAbsolute(index);
+                }
             }
-            StartupTasks.complete("mods");
+            if (meter != null) {
+                meter.complete();
+            }
             Log.info(LogCategory.GAME_PROVIDER,
                 "HMCLGameProvider: mod 主入口点已执行（%d 个，失败 %d 个）", modCount, failures);
             if (failures > 0) {
@@ -495,10 +497,9 @@ public final class HMCLGameProvider implements GameProvider {
         } finally {
             notifyModsInitialized(modLoader);
             EarlyLoader.message("扩展注册表已冻结");
-            EarlyLoader.modsInitialized();
 
-            StartupTasks.begin("gui");
-            StartupTasks.progress("gui", 0.5);
+            com.hibernet.flfhmcl.ui.EarlyLoader.rootLabel("启动 HMCL 主界面");
+            com.hibernet.flfhmcl.ui.EarlyLoader.awaitMainWindow();
         }
     }
 

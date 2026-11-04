@@ -24,17 +24,24 @@ public final class MclhrBridge {
     /// 解析 JavaFX jar；失败时返回空列表。
     public static List<Path> resolveJavaFx() {
         Path store = libraryStore();
-        StartupTasks.register("mclhr-javafx", "解析 JavaFX");
-        StartupTasks.begin("mclhr-javafx");
+        com.hibernet.flfhmcl.earlydisplay.ProgressMeter meter =
+                com.hibernet.flfhmcl.ui.EarlyLoader.push("解析 JavaFX", 100);
         try {
             List<Path> jars = JavaFxSupport.resolve(store, hmclHome(),
-                    (message, percent) -> StartupTasks.progress(
-                            "mclhr-javafx", percent / 100.0));
+                    (message, percent) -> {
+                        if (meter != null) {
+                            meter.setAbsolute(percent);
+                        }
+                    });
             LOG.info("mclhr resolved %d JavaFX jars (store=%s).", jars.size(), store);
-            StartupTasks.complete("mclhr-javafx");
+            if (meter != null) {
+                meter.complete();
+            }
             return jars;
         } catch (MclhrException e) {
-            StartupTasks.complete("mclhr-javafx");
+            if (meter != null) {
+                meter.complete();
+            }
             LOG.info("mclhr 未解析到 JavaFX（%s），回退 HMCL 缓存扫描。", e.getMessage());
             return List.of();
         }

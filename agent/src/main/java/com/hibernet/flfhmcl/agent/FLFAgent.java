@@ -59,11 +59,12 @@ public final class FLFAgent {
         if (initialized) { LOG.warning("Already initialized."); return; }
         initialized = true;
 
-        // 原生 Early Loader：先于 mclhr / JavaFX / Fabric / HMCL 启动
-        com.hibernet.flfhmcl.ui.EarlyLoader.startNative();
-
         try {
-            // ---- 1. 由 mclhr 加载 Fabric Loader 依赖 ----
+            // ---- 1. 注册 LWJGL 依赖，启动 Early Display（先于 mclhr） ----
+            registerEarlyDisplayLibraries(inst);
+            com.hibernet.flfhmcl.ui.EarlyLoader.start();
+
+            // ---- 2. 由 mclhr 加载 Fabric Loader 依赖 ----
             registerFabricLibraries(inst);
 
             // ---- 1b. 注册 JavaFX jar（优先 mclhr，回退 HMCL 缓存） ----
@@ -102,19 +103,42 @@ public final class FLFAgent {
     }
 
     /// 通过 mclhr 清单加载 Fabric Loader 依赖；失败时回退到目录扫描。
+    private static void registerEarlyDisplayLibraries(Instrumentation inst) {
+        Path libDir = findLibrariesDir();
+        if (!Files.isDirectory(libDir)) {
+            return;
+        }
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(libDir, "org_lwjgl_*.jar")) {
+            for (Path jar : ds) {
+                try {
+                    inst.appendToSystemClassLoaderSearch(new JarFile(jar.toFile()));
+                } catch (IOException ex) {
+                    LOG.warning("skip lwjgl %s: %s", jar.getFileName(), ex.getMessage());
+                }
+            }
+        } catch (IOException ex) {
+            LOG.warning("scan lwjgl jars failed: %s", ex.getMessage());
+        }
+    }
+
     private static void registerFabricLibraries(Instrumentation inst) {
-        StartupTasks.register("mclhr-fabric", "加载 Fabric Loader");
-        StartupTasks.begin("mclhr-fabric");
+        com.hibernet.flfhmcl.earlydisplay.ProgressMeter meter =
+                com.hibernet.flfhmcl.ui.EarlyLoader.push("加载 Fabric Loader", 100);
         List<Path> stores = libraryStores();
         Path manifest = instanceManifest();
         if (manifest != null && Files.isRegularFile(manifest)) {
             try {
                 int count = MclhrLoader.loadManifest(manifest, stores,
                         jar -> inst.appendToSystemClassLoaderSearch(new JarFile(jar.toFile())),
-                        (message, percent) -> StartupTasks.progress(
-                                "mclhr-fabric", percent / 100.0));
+                        (message, percent) -> {
+                            if (meter != null) {
+                                meter.setAbsolute(percent);
+                            }
+                        });
                 LOG.info("mclhr loaded %d Fabric libraries from %s", count, manifest);
-                StartupTasks.complete("mclhr-fabric");
+                if (meter != null) {
+                    meter.complete();
+                }
                 return;
             } catch (Throwable t) {
                 LOG.warning("mclhr 加载 Fabric 库失败，回退目录扫描: %s", t);
@@ -141,7 +165,9 @@ public final class FLFAgent {
         } else {
             LOG.error("libraries/ NOT FOUND at %s — Fabric Loader won't be available!", libDir);
         }
-        StartupTasks.complete("mclhr-fabric");
+        if (meter != null) {
+            meter.complete();
+        }
     }
 
     private static List<Path> libraryStores() {
