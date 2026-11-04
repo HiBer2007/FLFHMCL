@@ -304,6 +304,9 @@ public final class FLFAgent {
         @Override
         public byte[] transform(ClassLoader loader, String clsName,
                 Class<?> being, ProtectionDomain pd, byte[] originalBytes) {
+            if (Boolean.getBoolean("flf.knot.direct")) {
+                return null;
+            }
             for (String target : INTERCEPT_POINTS) {
                 if (target.equals(clsName) && !done) {
                     done = true;

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "flfhmcl",
+  "version": "${version}",
+  "name": "FLFHMCL",
+  "description": "Fabric Loader for Hello Minecraft! Launcher",
+  "authors": ["HiBerNET"],
+  "license": "LGPL-2.1-only",
+  "environment": "client",
+  "mixins": ["flfhmcl.mixins.json"]
+}

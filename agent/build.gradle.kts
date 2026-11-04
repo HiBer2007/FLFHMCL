@@ -84,10 +84,17 @@ tasks.jar {
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     exclude("META-INF/*.RSA", "META-INF/*.SF", "META-INF/*.DSA")
+    // 旧方案：运行时注入/ASM 拦截，不再随 jar 发布
+    exclude("org/jackhuang/hmcl/util/CrashReporter.class")
+    exclude("com/hibernet/flfhmcl/crash/CrashInjector.class")
+    exclude("com/hibernet/flfhmcl/agent/CrashTransformer.class")
 }
 
 tasks.processResources {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    filesMatching("fabric.mod.json") {
+        expand("version" to project.version)
+    }
 }
 
 /** 编译前检查依赖是否齐备，缺失时给出可操作提示。 */

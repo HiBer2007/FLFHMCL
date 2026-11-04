@@ -131,57 +131,9 @@ public final class HMCLGameProvider implements GameProvider {
         mods.add(new BuiltinMod(hmclPaths, hmclMeta));
         Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: 注册内置模组 hmcl@%s", hmclNormalized);
 
-        // 2) 将 FLFHMCL 自身也注册为 Fabric 内置模组
-        String flfVersion = detectFLFVersion();
-        if (flfVersion != null) {
-            try {
-                Path flfJar = findOwnJar();
-                List<Path> flfPaths = flfJar != null
-                        ? Collections.singletonList(flfJar)
-                        : Collections.emptyList();
-
-                ModMetadata flfMeta = new BuiltinModMetadata.Builder("flfhmcl", flfVersion)
-                        .setName("FLFHMCL")
-                        .setDescription("Fabric Loader for Hello Minecraft! Launcher")
-                        .setEnvironment(ModEnvironment.CLIENT)
-                        .addAuthor("HiBerNET", Collections.emptyMap())
-                        .addLicense("LGPL-2.1-only")
-                        .build();
-                mods.add(new BuiltinMod(flfPaths, flfMeta));
-                Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: 注册内置模组 flfhmcl@%s", flfVersion);
-            } catch (Exception e) {
-                Log.warn(LogCategory.GAME_PROVIDER, "无法注册 FLFHMCL 内置模组: %s", e.getMessage());
-            }
-        }
-
+        // FLFHMCL 自身通过 fabric.addMods 作为普通模组加载，
+        // 避免内置模组与 mod 元数据重复注册同一个 id。
         return mods;
-    }
-
-    /// 从 manifest 读取 FLFHMCL 自身版本。
-    private static String detectFLFVersion() {
-        try {
-            Package pkg = HMCLGameProvider.class.getPackage();
-            String ver = pkg.getImplementationVersion();
-            if (ver != null && !ver.isEmpty()) return ver;
-        } catch (Exception ignored) {}
-        // 回退：从 MANIFEST.MF 读取
-        try {
-            java.util.jar.Manifest manifest = new java.util.jar.Manifest(
-                    HMCLGameProvider.class.getResourceAsStream("/META-INF/MANIFEST.MF"));
-            return manifest.getMainAttributes().getValue("Implementation-Version");
-        } catch (Exception ignored) {}
-        return null;
-    }
-
-    /// 定位 FLFHMCL 自身 jar 文件路径。
-    private static Path findOwnJar() {
-        try {
-            java.net.URL url = HMCLGameProvider.class.getProtectionDomain().getCodeSource().getLocation();
-            if (url != null) {
-                return Paths.get(url.toURI());
-            }
-        } catch (Exception ignored) {}
-        return null;
     }
 
     @Override
@@ -249,6 +201,19 @@ public final class HMCLGameProvider implements GameProvider {
         String specifiedMain = arguments.get("hmclMainClass");
         if (specifiedMain != null && !specifiedMain.isEmpty()) {
             this.hmclMainClass = specifiedMain;
+        }
+
+        // 显式指定 HMCL jar（Knot 直接启动时 classpath 中没有 HMCL）
+        String explicitJar = System.getProperty("flf.hmcl.jar");
+        if (explicitJar == null || explicitJar.isBlank()) {
+            explicitJar = System.getProperty("fabric.gameJarPath");
+        }
+        if (explicitJar != null && !explicitJar.isBlank()) {
+            Path path = Paths.get(explicitJar);
+            if (isHMCLContainer(path)) {
+                hmclJars.add(path);
+                Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: found HMCL at %s", path);
+            }
         }
 
         // 遍历 classpath 定位 HMCL
@@ -389,15 +354,6 @@ public final class HMCLGameProvider implements GameProvider {
                 mainClass = Class.forName(hmclMainClass);
             }
 
-            // 提前初始化 HMCL 设置，避免关闭动画等静态初始化时 Configuration 尚未加载
-            try {
-                Class<?> settings = loader.loadClass("org.jackhuang.hmcl.setting.SettingsManager");
-                settings.getMethod("init").invoke(null);
-                Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: SettingsManager pre-initialized.");
-            } catch (Throwable preInitError) {
-                Log.warn(LogCategory.GAME_PROVIDER,
-                        "HMCLGameProvider: pre-init SettingsManager failed: %s", preInitError.getMessage());
-            }
             Method mainMethod = mainClass.getMethod("main", String[].class);
             mainMethod.invoke(null, (Object) arguments.toArray());
 
