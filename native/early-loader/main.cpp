@@ -52,7 +52,7 @@ struct SubTask {
 std::mutex g_mutex;
 float g_mainProgress = 0.0f;
 int g_planned = 0;
-std::string g_status = "正在启动 FLFHMCL";
+std::string g_mainLabel = "正在启动 FLFHMCL";
 std::vector<SubTask> g_subTasks;
 std::vector<std::string> g_messages;
 int g_completedSubtasks = 0;
@@ -95,11 +95,11 @@ void handleLine(const std::string& line) {
         int value = 0;
         stream >> value;
         g_mainProgress = std::clamp(value, 0, 100) / 100.0f;
-    } else if (command == "status") {
+    } else if (command == "mainlabel" || command == "status") {
         std::string rest;
         std::getline(stream, rest);
         if (!rest.empty() && rest.front() == ' ') rest.erase(0, 1);
-        g_status = rest;
+        g_mainLabel = rest;
     } else if (command == "plan") {
         stream >> g_planned;
     } else if (command == "sub") {
@@ -171,7 +171,7 @@ void renderTextTexture() {
 
     SelectObject(g_memdc, g_fontBody);
     SetTextColor(g_memdc, RGB(148, 163, 184));
-    std::wstring status = widen(g_status);
+    std::wstring status = widen(g_mainLabel);
     TextOutW(g_memdc, 16, 34, status.c_str(), static_cast<int>(status.size()));
 
     int y = 76;

@@ -87,9 +87,13 @@ public final class EarlyLoader {
         send("plan " + total);
     }
 
-    /// 更新状态行（mclhr 等步骤）。
+    /// 主进度条左上角说明（当前在做什么）。
+    public static void mainLabel(String text) {
+        send("mainlabel " + oneLine(text));
+    }
+
     public static void status(String text) {
-        send("status " + oneLine(text));
+        mainLabel(text);
     }
 
     /// mclhr 等子任务进度：显示为子进度条，不占用主进度条。

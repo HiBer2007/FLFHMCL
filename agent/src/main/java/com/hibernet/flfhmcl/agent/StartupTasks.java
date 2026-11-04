@@ -52,6 +52,7 @@ public final class StartupTasks {
             return;
         }
         task.started = true;
+        EarlyLoader.mainLabel("正在" + task.title);
         EarlyLoader.subTask(id, task.title);
         EarlyLoader.subProgress(id, 0);
     }
@@ -70,6 +71,14 @@ public final class StartupTasks {
         task.done = true;
         EarlyLoader.subProgress(id, 1);
         EarlyLoader.subDone(id);
+
+        for (Task next : TASKS.values()) {
+            if (!next.done) {
+                EarlyLoader.mainLabel("正在" + next.title);
+                return;
+            }
+        }
+        EarlyLoader.mainLabel("启动完成");
     }
 
     public static synchronized int size() {
