@@ -1,10 +1,12 @@
 package com.hibernet.flfhmcl.game;
 
 import com.hibernet.flfhmcl.log.Log4jLogHandler;
+import com.hibernet.flfhmcl.ui.EarlyLoader;
 
 import javafx.application.Platform;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 import net.fabricmc.loader.api.metadata.ModEnvironment;
 import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.fabricmc.loader.impl.FabricLoaderImpl;
@@ -364,6 +366,7 @@ public final class HMCLGameProvider implements GameProvider {
 
         Thread.currentThread().setContextClassLoader(loader);
 
+
         // Fabric 的 main 入口点（ModInitializer#onInitialize）需要 game provider 主动触发：
         // Minecraft 由 MinecraftGameProvider 调用 prepareModInit + invokeEntrypoints，
         // HMCL 没有对应实现，必须在这里补上，否则所有 mod 的 onInitialize 都不会执行。
@@ -421,6 +424,7 @@ public final class HMCLGameProvider implements GameProvider {
                 CountDownLatch latch = new CountDownLatch(1);
                 Platform.runLater(latch::countDown);
                 if (latch.await(5, TimeUnit.SECONDS)) {
+                    EarlyLoader.planTasks(3);
                     runModEntrypoints(modLoader);
                     return;
                 }
@@ -442,15 +446,54 @@ public final class HMCLGameProvider implements GameProvider {
     }
 
     private void runModEntrypoints(ClassLoader modLoader) {
+        EarlyLoader.subTask("mods", "初始化 mod");
+        int modCount = 0;
+        int failures = 0;
         try {
-            FabricLoaderImpl.INSTANCE.invokeEntrypoints("main", ModInitializer.class, ModInitializer::onInitialize);
-            Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: mod 主入口点已执行");
+            List<EntrypointContainer<ModInitializer>> containers =
+                FabricLoaderImpl.INSTANCE.getEntrypointContainers("main", ModInitializer.class);
+            modCount = containers.size();
+            int index = 0;
+            for (EntrypointContainer<ModInitializer> container : containers) {
+                String modId = container.getProvider().getMetadata().getId();
+                EarlyLoader.message("加载 mod: " + modId);
+                try {
+                    container.getEntrypoint().onInitialize();
+                } catch (Throwable t) {
+                    failures++;
+                    Log.error(LogCategory.GAME_PROVIDER,
+                        "HMCLGameProvider: mod 初始化失败: " + modId, t);
+                    EarlyLoader.message("mod 初始化失败: " + modId);
+                }
+                index++;
+                EarlyLoader.subProgress("mods", (double) index / Math.max(1, modCount));
+            }
+            EarlyLoader.subDone("mods");
+            Log.info(LogCategory.GAME_PROVIDER,
+                "HMCLGameProvider: mod 主入口点已执行（%d 个，失败 %d 个）", modCount, failures);
+            if (failures > 0) {
+                EarlyLoader.message(failures + " 个 mod 初始化失败（详见日志）");
+            }
         } catch (Throwable t) {
-            // 初始化失败不应阻止 HMCL 启动，但要留下明确日志
             Log.error(LogCategory.GAME_PROVIDER,
                 "HMCLGameProvider: 执行 mod 主入口点失败", t);
+            EarlyLoader.message("mod 入口点执行失败");
         } finally {
             notifyModsInitialized(modLoader);
+            EarlyLoader.message("扩展注册表已冻结");
+            EarlyLoader.modsInitialized();
+
+            EarlyLoader.subTask("gui", "启动 HMCL 主界面");
+            EarlyLoader.subProgress("gui", 0.5);
+        }
+    }
+
+    /// 已发现的 mod 数量（用于 Early Loader 展示）。
+    private static int countMods() {
+        try {
+            return FabricLoaderImpl.INSTANCE.getAllMods().size();
+        } catch (Throwable ignored) {
+            return 0;
         }
     }
 

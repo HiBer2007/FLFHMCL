@@ -4,7 +4,8 @@
   "package": "com.hibernet.flfmod.api.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
-    "MixinRootPage"
+    "MixinRootPage",
+    "MixinLauncherStart"
   ],
   "injectors": {
     "defaultRequire": 1

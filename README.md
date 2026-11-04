@@ -142,6 +142,7 @@ git merge --ff-only gitee/release/3.16
 - [docs/UI-API.md](docs/UI-API.md) — UI API：侧栏、页面、设置区注入、页面钩子与组件复用
 - [docs/PIPELINE.md](docs/PIPELINE.md) — 事件总线与扩展注册管线设计
 - [docs/ACCOUNT-API.md](docs/ACCOUNT-API.md) — 账户类型标准接口
+- [docs/EARLY-LOADER.md](docs/EARLY-LOADER.md) — 启动前 Early Loader 窗口
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 引导链路与内部实现
 - [docs/MIGRATION.md](docs/MIGRATION.md) — 从旧目录整理到本工作区的完整映射
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — 命名、版本、构建与提交约定

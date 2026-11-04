@@ -5,6 +5,7 @@
 | [GUIDE.md](GUIDE.md) | 开发指南：环境、构建、写第一个 mod、调试、版本升级、发布 | 想写 mod / 维护工作区的人 |
 | [API.md](API.md) | API 说明：启动契约、系统属性、内置模组、日志、Mod 契约、Agent 内部类 | 需要调用接口或排查兼容问题的人 |
 | [UI-API.md](UI-API.md) | UI API：侧栏、自定义页面、设置区注入、页面钩子、组件复用 | 想给启动器加界面的 mod 作者 |
+| [EARLY-LOADER.md](EARLY-LOADER.md) | 启动前 Early Loader 窗口：主/子进度条、消息、关闭时机 | 想了解启动流程/定制加载界面的人 |
 | [ACCOUNT-API.md](ACCOUNT-API.md) | 账户类型标准接口：注册、桥接、存储、限制 | 想接入自定义账户的 mod 作者 |
 | [PIPELINE.md](PIPELINE.md) | 事件总线与扩展注册管线设计：生命周期、事件目录、注册表清单、HMCL 注入点 | 参与平台 API 设计/实现的人 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 架构：启动链路、关键类、类加载、组合构建、测试环境布局 | 想理解内部实现的人 |
