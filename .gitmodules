@@ -1,0 +1,3 @@
+[submodule "third_party/mclhr"]
+	path = third_party/mclhr
+	url = git@github.com:HiBer2007/mclhr.git

@@ -45,6 +45,7 @@ val compileLibraries = files(
 )
 
 dependencies {
+    implementation("com.hibernet:mclhr:0.2.0")
     compileOnly(compileLibraries)
 }
 
@@ -59,6 +60,12 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.jar {
+    // 把 mclhr 打进 Agent jar，保证 premain 阶段即可直接使用（无需额外 classpath）
+    from({
+        configurations.runtimeClasspath.get()
+            .filter { it.name.startsWith("mclhr-") }
+            .map { zipTree(it) }
+    })
     manifest {
         attributes(
             "Premain-Class" to "com.hibernet.flfhmcl.agent.FLFAgent",

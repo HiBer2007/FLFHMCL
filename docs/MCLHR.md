@@ -10,25 +10,47 @@
 
 mclhr 把「库坐标 → 文件路径」的解析独立出来：
 
+- 通用库解析：`group:artifact:version[:classifier]` → jar；
 - 共享库仓：`.flfhmcl/libraries/`（扁平命名 `group_artifact_version[-classifier].jar`）；
 - 多 store：实例私有 → 组 → 全局；
-- 清单：`mclhr.json` 带 SHA-1；
-- JavaFX 模块：优先共享库仓，旧 HMCL 缓存作为迁移期回退。
+- 清单：`mclhr.json`（modules / libraries，支持 SHA-1、optional）；
+- JavaFX 扩展：优先共享库仓，旧 HMCL 缓存作为迁移期回退。
+
+## FLFHMCL 如何依赖 mclhr
+
+mclhr 是**独立仓库**，以 git submodule 形式放在 `third_party/mclhr`，并用 Gradle
+组合构建接入：
+
+```kotlin
+// agent/settings.gradle.kts
+includeBuild("../third_party/mclhr")
+```
+
+```kotlin
+// agent/build.gradle.kts
+dependencies {
+    implementation("com.hibernet:mclhr:0.2.0")
+}
+```
+
+Agent 是 `-javaagent` 启动的，不能依赖外部 classpath，因此 `jar` 任务会把 mclhr
+的类一起打进 `FLFHMCL-*.jar`：
+
+```kotlin
+tasks.jar {
+    from({ configurations.runtimeClasspath.get()
+        .filter { it.name.startsWith("mclhr-") }
+        .map { zipTree(it) } })
+}
+```
 
 ## Agent 行为
 
-`FLFAgent.premain` 的 JavaFX 注册改为：
+`FLFAgent.premain` 的 JavaFX 注册：
 
-1. 通过 `MclhrBridge` 定位 `mclhr.jar`（依次）：
-   - `-Dflf.mclhr.jar=<path>`
-   - `<gameDir>/mclhr/mclhr.jar`
-   - `<gameDir>/.flfhmcl/mclhr/mclhr.jar`
-   - `<gameDir>/mclhr.jar`
-   - `%APPDATA%/.hmcl/mclhr/mclhr.jar`
-2. 用独立 `URLClassLoader`（parent = platform）加载 mclhr，调用
-   `MclhrRuntime.resolveJavaFx(hmclHome, store)`；
-3. 把返回的 jar 追加到系统 classpath；
-4. mclhr 不存在/解析失败时，回退到旧的 HMCL 缓存扫描。
+1. `MclhrBridge` 直接调用 `JavaFxSupport.resolve(store, hmclHome)`；
+2. 把返回的 jar 追加到系统 classpath；
+3. 解析失败时回退到旧的 HMCL 缓存扫描。
 
 库仓位置：`-Dflf.libraries.dir=<path>`，否则依次尝试
 `<gameDir>/.flfhmcl/libraries`、`<gameDir>/libraries`。
@@ -37,16 +59,18 @@ mclhr 把「库坐标 → 文件路径」的解析独立出来：
 
 FLFHMCLauncher 首次运行/安装实例时：
 
-1. 下载或随包释放 `mclhr.jar` 到 `.flfhmcl/mclhr/mclhr.jar`；
-2. 把 JavaFX / Fabric / 依赖库统一放进 `.flfhmcl/libraries/`；
-3. 生成 `mclhr.json`（库坐标 + SHA-1）；
-4. 启动 JVM 时传 `-Dflf.libraries.dir=.flfhmcl/libraries`。
+1. 把 JavaFX / Fabric / 依赖库统一放进 `.flfhmcl/libraries/`；
+2. 生成 `mclhr.json`（库坐标 + SHA-1）；
+3. 启动 JVM 时传 `-Dflf.libraries.dir=.flfhmcl/libraries`。
+
+> mclhr 由 Agent 自带，启动器不再需要单独释放 `mclhr.jar`。
 
 ## CLI（调试用）
 
 ```bash
 java -jar mclhr.jar javafx --store .flfhmcl/libraries --hmcl-home %APPDATA%\.hmcl
 java -jar mclhr.jar resolve --manifest mclhr.json --store .flfhmcl/libraries
+java -jar mclhr.jar resolve --library org.example:engine:1.0 --store .flfhmcl/libraries
 ```
 
 ## 实测
@@ -55,6 +79,6 @@ java -jar mclhr.jar resolve --manifest mclhr.json --store .flfhmcl/libraries
 [FLF:MclhrBridge] mclhr resolved 3 JavaFX jars (store=K:\FLFHMCL\testbed\.\libraries).
 [FLF:FLFAgent] Registered 3 JavaFX jars via mclhr.
 [FLFApi] UI 就绪
-[EarlyLoader] 窗口已关闭（1539 ms）
+[EarlyLoader] 窗口已关闭（1572 ms）
 error: none
 ```
