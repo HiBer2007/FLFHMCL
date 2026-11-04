@@ -43,21 +43,22 @@ Fabric / mod / 注册表的加载进度。窗口在 HMCL GUI 显示完成后**�
 
 ```
 agent premain
+  ├─ 注册 libraries/ 与 JavaFX
+  ├─ Platform.startup（若尚未启动）
+  ├─ EarlyLoader 窗口显示（早于 Fabric / HMCL）
   └─ Fabric Loader 启动
        └─ HMCLGameProvider.launch
             ├─ 调用 HMCL main → Application.launch
             ├─ 逐个执行 mod 的 onInitialize（进度条 + 左下角消息）
             ├─ 冻结扩展注册表
-            └─ Launcher.start（FX 线程）
-                 ├─ HEAD（Mixin）：同步创建 Early Loader，先于 HMCL 构建界面
-                 ├─ 注册 primaryStage.showingProperty 监听
-                 └─ primaryStage.show() → 窗口绘制第一帧 → EarlyLoader.complete() → 关闭
+            └─ Launcher.start → primaryStage.show()
+                 └─ 轮询检测到主窗口 → EarlyLoader.complete() → 关闭
 ```
 
-- 窗口在 `Launcher#start` 的 HEAD 创建（FX 线程），此时 HMCL 还没开始构建界面；
-- `primaryStage.showingProperty` 监听 + 一个 `AnimationTimer` 帧后关闭，保证窗口已绘制；
-- 如果 `complete()` 早于窗口创建（极快启动），窗口直接跳过，不显示；
-- 兜底：即使没有 `flf-api`，窗口轮询 `Window.getWindows()` 检测到主窗口后也会关闭。
+- Early Loader **属于 FLFHMCL Agent**，只要装 FLFHMCL 就会显示，与 `flf-api` 是否安装无关；
+- 窗口在 `premain` 阶段创建，早于 Fabric Loader 与 HMCL 的任何初始化；
+- 主窗口检测由 Agent 的 `Window.getWindows()` 轮询完成（无需 API 注入）；
+- 如果 `complete()` 早于窗口创建（极快启动），窗口直接跳过，不显示。
 
 ---
 
@@ -81,6 +82,6 @@ agent premain
 
 ## 五、限制
 
-- 窗口在 JavaFX toolkit 就绪、`Launcher.start` 开始时才出现，无法覆盖更早的阶段；
+- 窗口在 agent `premain` 阶段创建，已尽量早；但仍晚于 JVM 启动和 Agent 自身加载；
 - 主题固定为深色，不跟随 HMCL 主题（此时 HMCL 主题尚未加载）；
 - 子进度条完成后即移除，历史信息只能从左下角消息里看到。

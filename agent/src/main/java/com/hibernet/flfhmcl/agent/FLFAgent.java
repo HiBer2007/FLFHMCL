@@ -93,6 +93,13 @@ public final class FLFAgent {
                 fxCount = registerJavaFxFromHmclCache(inst);
             }
 
+            // ---- 1c. 尽早显示 Early Loader（FLFHMCL 自带，与 flf-api 是否安装无关） ----
+            try {
+                com.hibernet.flfhmcl.ui.EarlyLoader.beginFromAnyThread();
+            } catch (Throwable t) {
+                LOG.warning("Early Loader 显示失败: %s", t.getMessage());
+            }
+
             // ---- 2. 设置系统属性 ----
             String gd = System.getProperty(GAME_DIR_PROP);
             if (gd == null) System.setProperty(GAME_DIR_PROP, Paths.get(".").toAbsolutePath().toString());
@@ -149,6 +156,12 @@ public final class FLFAgent {
     // ========== 目录定位 ==========
 
     static Path findLibrariesDir() {
+        // 启动器/共享库仓显式指定的库目录优先
+        String explicit = System.getProperty("flf.libraries.dir");
+        if (explicit != null && !explicit.isBlank()) {
+            Path p = Paths.get(explicit);
+            if (Files.isDirectory(p)) return p;
+        }
         try {
             URL u = FLFAgent.class.getProtectionDomain().getCodeSource().getLocation();
             if (u != null) {

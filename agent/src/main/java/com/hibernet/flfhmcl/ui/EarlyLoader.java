@@ -88,6 +88,30 @@ public final class EarlyLoader {
         showNow();
     }
 
+    /// 从任意线程尽早创建窗口：
+    /// 若 JavaFX toolkit 尚未启动，则先启动再显示；已启动则直接排队。
+    /// <p>必须在 premain 阶段（而不是 ClassFileTransformer 内）调用，避免类加载器死锁。</p>
+    public static void beginFromAnyThread() {
+        if (!ENABLED) {
+            return;
+        }
+        try {
+            java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+            Platform.startup(() -> {
+                try {
+                    showNow();
+                } finally {
+                    latch.countDown();
+                }
+            });
+            latch.await(10, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (IllegalStateException alreadyStarted) {
+            beginAndWait(3000);
+        } catch (Throwable t) {
+            LOG.warn("[FLF-EarlyLoader] 启动 JavaFX/显示窗口失败", t);
+        }
+    }
+
     /// 在调用 HMCL 主类之前同步创建窗口（用于“GUI 启动前”显示）。
     ///
     /// <p>调用方需要先启动 JavaFX toolkit（{@code Platform.startup}）。</p>
