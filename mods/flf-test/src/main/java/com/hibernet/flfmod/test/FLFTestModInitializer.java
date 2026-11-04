@@ -113,6 +113,18 @@ public final class FLFTestModInitializer implements ModInitializer {
             } catch (Throwable t) {
                 Log.warn(LOG, "注册表冻结检查异常: %s", t);
             }
+
+            // 所有 mod 注册完成后再看一次下载候选（两个演示源都在时应为 3）
+            try {
+                Class<?> providers = Class.forName("org.jackhuang.hmcl.setting.DownloadProviders");
+                var method = providers.getDeclaredMethod("getCandidates",
+                        org.jackhuang.hmcl.setting.DownloadSource.class);
+                method.setAccessible(true);
+                Object result = method.invoke(null, org.jackhuang.hmcl.setting.DownloadSource.OFFICIAL);
+                Log.info(LOG, "UI 就绪后下载候选数量: %d", ((java.util.List<?>) result).size());
+            } catch (Throwable t) {
+                Log.warn(LOG, "下载候选复查失败: %s", t);
+            }
         });
 
         InstanceEvents.REFRESHED.register(event ->

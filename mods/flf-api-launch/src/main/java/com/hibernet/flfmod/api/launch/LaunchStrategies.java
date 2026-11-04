@@ -25,6 +25,11 @@ public final class LaunchStrategies {
         return strategy;
     }
 
+    /// 尝试注册；冲突或已冻结时返回 `false`。
+    public static boolean tryRegister(LaunchStrategy strategy) {
+        return REGISTRY.tryRegister(Identifier.of("flf", strategy.name()), strategy);
+    }
+
     public static List<LaunchStrategy> all() {
         return REGISTRY.entries().stream().map(Registry.Entry::value).toList();
     }

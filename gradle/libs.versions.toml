@@ -13,6 +13,7 @@
 flfhmcl          = "0.3.0-alpha"   # FLFHMCL Agent（-javaagent 入口）
 flfTitle         = "1.2.0"
 flfTest          = "1.0.0"
+flfTestTwo       = "1.0.0"
 flfUiApi         = "2.2.0"
 flfApi           = "0.1.0"   # 核心：事件总线 + 注册表 + HMCL EventBus 桥
 flfApiAccount    = "0.1.0"   # 账户类型标准接口

@@ -32,6 +32,7 @@ val modBuilds = listOf(
     *domainApiBuilds.toTypedArray(),
     uiApiBuild,
     "flf-test",
+    "flf-test-two",
 )
 
 fun includedTask(build: String, task: String) = gradle.includedBuild(build).task(":$task")
@@ -46,6 +47,7 @@ val modVersionKeys = mapOf(
     "flf-api-download" to "flfApiDownload",
     "flf-ui-api" to "flfUiApi",
     "flf-test" to "flfTest",
+    "flf-test-two" to "flfTestTwo",
 )
 
 val versionCatalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
@@ -94,7 +96,7 @@ tasks.register("buildModsAfterUiApi") {
     description = "按依赖顺序构建全部 mods"
     dependsOn("buildDomainApis")
     dependsOn("buildUiApi")
-    dependsOn(listOf("flf-title", "flf-test").map { includedTask(it, "build") })
+    dependsOn(listOf("flf-title", "flf-test", "flf-test-two").map { includedTask(it, "build") })
 }
 
 tasks.register("buildAll") {

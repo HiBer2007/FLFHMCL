@@ -30,6 +30,11 @@ public final class AccountTypes {
         return type;
     }
 
+    /// 尝试注册；冲突或已冻结时返回 `false`。
+    public static boolean tryRegister(AccountType<?> type) {
+        return REGISTRY.tryRegister(type.id(), type);
+    }
+
     public static List<AccountType<?>> all() {
         return REGISTRY.entries().stream().map(Registry.Entry::value).toList();
     }

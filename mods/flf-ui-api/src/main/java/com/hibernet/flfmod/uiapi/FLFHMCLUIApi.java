@@ -191,6 +191,9 @@ public final class FLFHMCLUIApi {
         Identifier key = categoryKey(id);
         Category existing = categories.get(key).orElse(null);
         if (existing != null) {
+            if (!existing.name().equals(name)) {
+                LOG.info("[FLF-UIApi] 侧栏分类 {} 已存在，多个 mod 共用（显示名保持「{}」）", id, existing.name());
+            }
             return existing;
         }
         Category category = new Category(id, name);
@@ -247,6 +250,14 @@ public final class FLFHMCLUIApi {
                     + "（请先调用 registerCategory）");
         }
         synchronized (category) {
+            if (entry.id() != null) {
+                for (Entry existing : category.entries) {
+                    if (entry.id().equals(existing.id())) {
+                        LOG.warn("[FLF-UIApi] 侧栏条目 id 冲突，忽略后注册者: {} / {}", categoryId, entry.id());
+                        return existing;
+                    }
+                }
+            }
             category.entries.add(entry);
         }
         if (applied) {
@@ -259,6 +270,10 @@ public final class FLFHMCLUIApi {
 
     /// 注册一个页面工厂。打开时每次调用工厂创建新实例。
     public synchronized void registerPage(String pageId, Supplier<? extends Node> supplier) {
+        if (pages.containsKey(pageId)) {
+            LOG.warn("[FLF-UIApi] 页面 id 已被注册，忽略后注册者: {}", pageId);
+            return;
+        }
         pages.put(pageId, supplier);
     }
 

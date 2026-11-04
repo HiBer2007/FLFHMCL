@@ -720,3 +720,31 @@ mods/flf-api-account/
 | `-Dflf.test.openSettings=true` | 启动后立即构造设置页，验证设置区追加 |
 | `-Dflf.test.downloadProvider=true` | 让演示下载源参与候选列表 |
 | `-Dflf.test.launchStrategy=true` | 让演示启动策略接管启动（并回退到默认逻辑） |
+
+### 12.5 多 mod 注册与冲突策略（实测）
+
+| 位置 | 冲突处理 | 结果 |
+|------|----------|------|
+| 侧栏分类 | 同 id 合并，首个名称生效 | ✅ 两个 mod 共用一个分类，按钮 5 个 |
+| 侧栏条目 | 同 `(category, id)` 忽略后注册者 + WARN | ✅ `test-info` 只保留第一个 |
+| 页面 id | 先注册者生效 + WARN | ✅ `flf-test:demo` 未被覆盖 |
+| 设置分组 | 同标题可重复追加（不覆盖） | ✅ 两个 mod 各追加一次 |
+| 注册表 `register` | 直接抛 `IllegalArgumentException` | ✅ |
+| 注册表 `tryRegister` | 返回 `false` + WARN | ✅ 首次 `true`、重复 `false` |
+| 事件监听 | 多监听器按优先级全部执行 | ✅ `EARLY → DEFAULT → LATE` |
+
+验证日志（`flf-test` + `flf-test-two` 同时加载）：
+
+```
+[FLF-UIApi] 侧栏分类 flf-test 已存在，多个 mod 共用（显示名保持「FLF 测试」）
+[FLF-UIApi] 侧栏条目 id 冲突，忽略后注册者: flf-test / test-info
+[FLF-UIApi] 页面 id 已被注册，忽略后注册者: flf-test:demo
+[FLF-Test2] 账户类型注册: 首次=true 重复=false
+[FLF-Test2] 整合包类型注册: 首次=true 重复=false
+[FLF-Test2] 启动策略注册: 首次=true 重复=false
+[FLF-Test2] 下载源注册: 首次=true 重复=false
+[FLF-Test2] FLF 测试 mod 2 已初始化：分类=1 按钮=5 账户类型=2 整合包类型=2 启动策略=2
+[FLF-Test] UI 就绪后下载候选数量: 3
+```
+
+> Early Loader 的启动前加载窗口见 [EARLY-LOADER.md](EARLY-LOADER.md)。

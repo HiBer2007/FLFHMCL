@@ -33,6 +33,11 @@ public final class DownloadSources {
         return factory;
     }
 
+    /// 尝试注册；冲突或已冻结时返回 `false`。
+    public static boolean tryRegister(DownloadProviderFactory factory) {
+        return REGISTRY.tryRegister(Identifier.of("flf", factory.name()), factory);
+    }
+
     public static List<DownloadProviderFactory> all() {
         return REGISTRY.entries().stream().map(Registry.Entry::value).toList();
     }

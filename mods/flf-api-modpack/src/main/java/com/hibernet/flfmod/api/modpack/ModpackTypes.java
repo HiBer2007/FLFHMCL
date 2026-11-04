@@ -31,6 +31,15 @@ public final class ModpackTypes {
         return provider;
     }
 
+    /// 尝试注册；冲突或已冻结时返回 `false`。
+    public static boolean tryRegister(ModpackProvider provider) {
+        return REGISTRY.tryRegister(Identifier.of("flf", provider.getName()), provider);
+    }
+
+    public static boolean tryRegister(Identifier id, ModpackProvider provider) {
+        return REGISTRY.tryRegister(id, provider);
+    }
+
     public static List<ModpackProvider> all() {
         return REGISTRY.entries().stream().map(Registry.Entry::value).toList();
     }

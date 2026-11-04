@@ -51,6 +51,23 @@ public final class Registry<T> {
         return value;
     }
 
+    /// 尝试注册；冲突或已冻结时返回 `false`，不抛异常（供“可失败”的注册场景使用）。
+    public synchronized boolean tryRegister(Identifier id, T value) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(value, "value");
+        if (frozen) {
+            LOG.warn("[FLF] 注册表 {} 已冻结，忽略 {}", key.id(), id);
+            return false;
+        }
+        if (entries.containsKey(id)) {
+            LOG.warn("[FLF] 注册表 {} 中已存在 id {}，忽略后注册者", key.id(), id);
+            return false;
+        }
+        entries.put(id, value);
+        LOG.info("[FLF] 注册 {} -> {}", key.id(), id);
+        return true;
+    }
+
     public synchronized Optional<T> get(Identifier id) {
         return Optional.ofNullable(entries.get(id));
     }

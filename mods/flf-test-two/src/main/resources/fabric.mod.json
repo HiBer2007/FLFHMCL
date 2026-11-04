@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "flf-test-two",
+  "version": "${version}",
+  "name": "FLF Test Mod Two",
+  "description": "Second demo mod: multi-mod registration and conflict handling tests.",
+  "authors": ["HiBer2007"],
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.hibernet.flfmod.test2.FLFTestTwoModInitializer"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "flf-api": ">=0.1.0",
+    "flf-api-account": ">=0.1.0",
+    "flf-api-modpack": ">=0.1.0",
+    "flf-api-launch": ">=0.1.0",
+    "flf-api-download": ">=0.1.0",
+    "flf-ui-api": ">=1.0.0"
+  }
+}
