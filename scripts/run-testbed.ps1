@@ -125,7 +125,14 @@ $mclhrJar = Ensure-Mclhr
 
 $jvmArgs = @()
 if ($DebugMode) { $jvmArgs += '-Dflfhmcl.debug=true' }
+if ($Channel -eq 'dev') {
+    # 3.17 开发版暂不兼容按 3.16 编译的 API/扩展模组，先禁用，保留 FLFHMCL 与 flf-title。
+    $disabled = 'flf-api,flf-api-account,flf-api-download,flf-api-launch,flf-api-modpack,' +
+        'flf-ui-api,flf-test,flf-test-two,hibernet-sso,hibernet-sso-bridge,modern-syn'
+    $jvmArgs += "-Dfabric.debug.disableModIds=$disabled"
+}
 $jvmArgs += "-javaagent:$agentPath"
+$jvmArgs += "-Dflf.version=$agentVersion"
 $jvmArgs += '-Dflfhmcl.update.managed=true'
 $jvmArgs += '-Dflf.libraries.dir=' + (Join-Path $testbed 'libraries')
 $jvmArgs += "-Dflf.instance=testbed-$Channel"

@@ -24,7 +24,7 @@ public class FLFModInitializer implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        Log.info(LogCategory.create("FLF-Title"), "FLF Title Mod v1.2.0 start.");
+        Log.info(LogCategory.create("FLF-Title"), "FLF Title Mod v1.2.1 start.");
         new Thread(this::pollAndInject, "FLF-TitlePoller").start();
     }
 
@@ -49,6 +49,7 @@ public class FLFModInitializer implements ModInitializer {
             if (w instanceof Stage s) {
                 String t = s.getTitle();
                 if (t != null && t.contains("HMCL") && !t.contains("FLFHMCL")) {
+                    if (s.titleProperty().isBound()) s.titleProperty().unbind();
                     s.setTitle(t + SUFFIX);
                     Log.info(LogCategory.create("FLF-Title"), "[%d] stage: %s", attempt, s.getTitle());
                     ok = true;
@@ -66,6 +67,7 @@ public class FLFModInitializer implements ModInitializer {
         if (node instanceof Label l) {
             String t = l.getText();
             if (t != null && t.contains("Hello Minecraft! Launcher") && !t.contains("FLFHMCL")) {
+                if (l.textProperty().isBound()) l.textProperty().unbind();
                 l.setText(t + SUFFIX);
                 Log.info(LogCategory.create("FLF-Title"), "[%d] label: %s", attempt, l.getText());
                 return true;
