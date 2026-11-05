@@ -92,8 +92,10 @@ tasks.jar {
 
 tasks.processResources {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    val modVersion = project.version.toString()
+    inputs.property("modVersion", modVersion)
     filesMatching("fabric.mod.json") {
-        expand("version" to project.version)
+        expand("version" to modVersion)
     }
 }
 
