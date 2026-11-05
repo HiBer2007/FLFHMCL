@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "com.hibernet.flfhmcl"
-version = libs.versions.flfApi.get()
+version = providers.gradleProperty("flfApiVersion").getOrElse(libs.versions.flfApi.get())
 
 // ---------------------------------------------------------------------------
 // 编译依赖：统一取自 testbed/libraries（与运行时完全一致的固定依赖集）。

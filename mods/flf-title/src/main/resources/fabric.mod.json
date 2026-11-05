@@ -3,13 +3,12 @@
   "id": "flf-title",
   "version": "${version}",
   "name": "FLF Title Modifier",
-  "description": "Single Mixin to append ' - FLFHMCL已修改' to Metadata.FULL_TITLE. No UI class patching.",
+  "description": "在 HMCL 窗口出现后追加 ' - FLFHMCL已修改' 标识，不依赖任何 HMCL 版本。",
   "authors": ["HiBer2007"],
   "environment": "*",
   "entrypoints": {
     "main": ["com.hibernet.flfmod.title.FLFModInitializer"]
   },
-  "mixins": ["mixins.flftitle.json"],
   "depends": {
     "fabricloader": ">=0.16.0"
   }

@@ -6,25 +6,14 @@ group = "com.hibernet.flfhmcl"
 version = libs.versions.flfTitle.get()
 
 // ---------------------------------------------------------------------------
-// 编译依赖：统一取自 testbed/libraries（与运行时完全一致的固定依赖集）。
-//
-// 覆盖方式（命令行 -P 参数）：
-//   -PflfLibrariesDir=<目录>   指定依赖目录，默认 testbed/libraries
-//   -PhmclVersion=<版本>      指定编译目标 HMCL，默认见 libs.versions.toml
-//   -PhmclJar=<jar 路径>      直接指定 HMCL jar
+// 编译依赖：仅 JavaFX + Fabric Loader。
+// flf-title 不引用任何 HMCL 类，因此不需要按 HMCL 版本编译。
 // ---------------------------------------------------------------------------
 val workspaceRoot: File = projectDir.parentFile.parentFile
-
-val hmclVersion: String = providers.gradleProperty("hmclVersion")
-    .getOrElse(libs.versions.hmcl.get())
 
 val librariesDir: File = providers.gradleProperty("flfLibrariesDir")
     .map { file(it) }
     .getOrElse(workspaceRoot.resolve("testbed/libraries"))
-
-val hmclJar: File = providers.gradleProperty("hmclJar")
-    .map { file(it) }
-    .getOrElse(workspaceRoot.resolve("testbed/HMCL-$hmclVersion.jar"))
 
 fun library(name: String): File = librariesDir.resolve(name)
 
@@ -34,8 +23,6 @@ val compileLibraries = files(
     library("javafx-base-${libs.versions.javafx.get()}-win.jar"),
     library("javafx-graphics-${libs.versions.javafx.get()}-win.jar"),
     library("javafx-controls-${libs.versions.javafx.get()}-win.jar"),
-
-    hmclJar,
 )
 
 dependencies {

@@ -12,7 +12,7 @@ import net.fabricmc.loader.impl.util.log.LogCategory;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 
-/// FLFHMCL 标题修改 Mod 入口点（v1.1）。
+/// FLFHMCL 标题修改 Mod 入口点（v1.2.0）。
 /// 
 /// <p>
 /// 纯 JavaFX 方式，不使用 Mixin。在 Fabric 初始化完成后，
@@ -24,7 +24,7 @@ public class FLFModInitializer implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        Log.info(LogCategory.create("FLF-Title"), "FLF Title Mod v1.1 start.");
+        Log.info(LogCategory.create("FLF-Title"), "FLF Title Mod v1.2.0 start.");
         new Thread(this::pollAndInject, "FLF-TitlePoller").start();
     }
 
