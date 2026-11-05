@@ -13,7 +13,7 @@
 | **实验性** | `flf-ui-api` 提供的界面扩展 API | 已可用，详见 [UI-API.md](UI-API.md) |
 | **内部** | Agent 内部类（`FLFAgent`、`HMCLGameProvider` 等） | 随时可能调整，mod 不应直接依赖 |
 
-> 本文档以当前代码为准（agent 0.3.0-alpha / HMCL 3.16.4）。
+> 本文档以当前代码为准（agent 2.1.6 / FLF API 1.2.x）。
 
 ---
 
@@ -21,26 +21,35 @@
 
 ### 1.1 命令行
 
+FLFHMCL ≥ 2.1.6 使用 **直启 Knot**（避免 HMCL 被加载两次）：
+
+```bat
+java -javaagent:FLFHMCL-<ver>.jar ^
+     -Dflf.knot.direct=true ^
+     -Dflf.hmcl.jar=<HMCL.jar> ^
+     -Dfabric.addMods=<FLFHMCL.jar> ^
+     -cp <FLFHMCL.jar> ^
+     net.fabricmc.loader.impl.launch.knot.KnotClient ^
+     --gameDir <gameDir> ^
+     --hmclMainClass org.jackhuang.hmcl.Launcher
+```
+
+旧版本（< 2.1.6）仍可用：
+
 ```bat
 java -javaagent:FLFHMCL-<ver>.jar -jar HMCL-<ver>.jar
 ```
 
-可选参数：
-
-```bat
-java -Dflfhmcl.debug=true ^
-     -Dflfhmcl.hmclMainClass=org.jackhuang.hmcl.Launcher ^
-     -javaagent:FLFHMCL-<ver>.jar -jar HMCL-<ver>.jar
-```
+`FLFHMCLauncher` 会按 Agent 版本自动选择 Provider；外部调用方也可以复用同样的判断。
 
 ### 1.2 目录要求
 
 ```
 <工作目录>/
-├─ FLFHMCL-<ver>.jar      agent（-javaagent 指向它）
-├─ HMCL-<ver>.jar         启动目标
-├─ libraries/             agent 在 premain 阶段把这里的 *.jar 全部注册进 system classloader
-└─ mods/                  Fabric mod
+├─ runtime/agents/FLFHMCL-<ver>.jar   agent
+├─ runtime/hmcl/HMCL-<ver>.jar       HMCL
+├─ libraries/                        agent 在 premain 阶段注册的依赖
+└─ mods/                             Fabric mod
 ```
 
 `libraries/` 的定位顺序：agent jar 同级目录 → 当前工作目录 → `build/libraries`。
@@ -67,12 +76,14 @@ java -Dflfhmcl.debug=true ^
 
 ## 2. 内置模组
 
-HMCL 和 FLFHMCL 都会被注册成 Fabric 内置模组，其他 mod 可以在 `fabric.mod.json` 里 `depends`：
+HMCL 被注册成 Fabric 内置模组，其他 mod 可以在 `fabric.mod.json` 里 `depends`：
 
 | mod id | 版本来源 | 元数据 |
 |--------|----------|--------|
 | `hmcl` | HMCL 版本（规范化后） | name `Hello Minecraft! Launcher`，环境 `client`，许可 `GPL-3.0` |
-| `flfhmcl` | agent jar 的 `Implementation-Version` | name `FLFHMCL`，环境 `client`，许可 `LGPL-2.1-only` |
+
+`flfhmcl` **不再注册为内置 mod**：它由 `fabric.addMods` 作为普通 mod 加载，版本来自 agent jar 内的
+`fabric.mod.json`（由 Gradle 展开 `${version}`），因此模组列表显示的版本与实际构建一致。
 
 ### 版本规范化规则
 

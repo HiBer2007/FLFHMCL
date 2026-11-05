@@ -43,6 +43,9 @@ desktop.ini
 /testbed/logs/
 /testbed/runtime/
 /testbed/archive/
+/testbed/matrix/
+/testbed/hmcl.json
+/testbed/backup-hmcl/
 /testbed/*.jar
 /testbed/_legacy/
 /testbed/mods/*.jar

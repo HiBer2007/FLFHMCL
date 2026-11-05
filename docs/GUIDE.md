@@ -2,7 +2,7 @@
 
 本指南面向两类人：
 
-- **想给 HMCL 写扩展**：用 Fabric mod + Mixin 改启动器；
+- **想给 HMCL 加功能**：HMCL 没有官方扩展接口；用 Fabric mod + Mixin 注入，或通过 FLF API 的抽象层接入；
 - **要维护本工作区**：改 FLFHMCL Agent、加 mod、发版本。
 
 API 的逐项说明见 [API.md](API.md)，架构原理见 [ARCHITECTURE.md](ARCHITECTURE.md)。

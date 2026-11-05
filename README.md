@@ -1,13 +1,30 @@
 # FLFHMCL
 
-把 **Fabric Loader** 挂载到 **HMCL（Hello Minecraft! Launcher）** 自身，让 Fabric mod 可以通过 Mixin 扩展启动器，
-而无需修改 HMCL 源码。
+**给 HMCL（Hello Minecraft! Launcher）提供 Fabric 运行时的加载器。**
 
-- 核心是一个 `-javaagent` 引导器：JVM 启动时接手 HMCL 入口类，把控制权交给 Fabric Loader 的 `KnotClient`；
-- 随后 HMCL 以 Fabric `GameProvider` 的身份运行在 `KnotClassLoader` 下，`mods/` 目录里的 Fabric mod 正常加载；
-- 于是任何熟悉 Fabric 的开发者都能用 `@Mixin` 直接改 HMCL 的 UI、账号、启动流程。
+HMCL 本身没有任何原生扩展接口，不能以插件、脚本或官方 API 的形式增加功能。FLFHMCL 在 JVM 启动阶段把
+Fabric Loader 挂载到 HMCL 上：HMCL 成为 Fabric 的 `GameProvider`，普通 Fabric mod 因而可以加载、用 Mixin
+介入 HMCL，并通过 FLF API 获得稳定的扩展接口。
 
-本仓库是 **FLFHMCL 工作区**：包含 Agent、3 个示例/配套 mod、上游 HMCL 的克隆以及可运行的测试环境。`extensions/` 下的独立业务模组不属于本仓库。
+```text
+HMCL（无扩展接口）
+   └─ FLFHMCL Agent + Fabric Loader
+        ├─ Fabric mods：用 Mixin 修改 / 增强 HMCL
+        └─ FLF API：给 HMCL 补上类似 Fabric API 的扩展层
+```
+
+## 定位（重要）
+
+| 项目 | 定位 |
+|------|------|
+| **FLFHMCL** | HMCL 的 **Fabric 运行时**。让 HMCL 能加载 Fabric mod，这是目的本身。 |
+| **FLF API** | HMCL 的 **Fabric API 式扩展层**：事件总线、注册表、UI/账号/下载/整合包接口。它让 mod 不必直接依赖 HMCL 内部类，从而能跨 HMCL 版本为 HMCL 提供服务。 |
+| **跨版本兼容** | **维护手段，不是目的。** 目的是让 HMCL 上的 Fabric 生态可持续维护，而不是为了兼容而兼容。 |
+| **FLFHMCLauncher** | **外壳 / 高阶入口**：环境配置、快速启动、版本隔离、缓存等。不是 FLFHMCL 的核心。 |
+| **mclhr** | **底层技术手段之一**：共享库解析、按需加载 JavaFX / Fabric 依赖。 |
+
+> FLFHMCL 不是“另一个启动器”，也不是“跨版本兼容框架”；它首先是一个 **Fabric 运行时加载器**。
+> 跨版本能力来自 FLF API 的抽象层和运行时的兼容维护。
 
 ## 目录结构
 
@@ -20,7 +37,7 @@ FLFHMCL/
 │  └─ flf-test/            功能自测 mod
 ├─ extensions/             独立业务模组（各自独立 git 仓库，不纳入本仓库）
 ├─ HMCL/                   上游 HMCL 仓库克隆（release/3.16，不纳入本仓库版本控制）
-├─ testbed/                测试运行环境：HMCL 各版本 jar、libraries/、mods/、.minecraft/
+├─ testbed/                测试运行环境：runtime/hmcl、runtime/agents、libraries/、mods/、.minecraft/
 ├─ gradle/                 统一 Gradle wrapper + 版本目录 libs.versions.toml
 ├─ scripts/                构建 / 运行脚本
 ├─ docs/                   架构、迁移记录、约定
@@ -49,7 +66,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1
 # 1. 全量构建（agent + 全部 mods）
 .\gradlew.bat buildAll
 
-# 2. 构建并同步进测试环境（agent 放 testbed/，mods 放 testbed/mods/）
+# 2. 构建并同步进测试环境（agent 放 testbed/runtime/agents，mods 放 testbed/mods/）
 .\gradlew.bat installAll
 
 # 3. 启动测试环境
@@ -73,14 +90,16 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -DebugMode  #
 
 | 模块 | 目录 | 产物 | Fabric mod id | 版本 | 编译目标 HMCL |
 |------|------|------|---------------|------|---------------|
-| FLFHMCL Agent | `agent/` | `FLFHMCL-<ver>.jar`（`-javaagent`） | — | 0.3.0-alpha | — |
-| FLF Title | `mods/flf-title/` | `flf-title-<ver>.jar` | `flf-title` | 1.2.0 | 3.16.4 |
+| FLFHMCL Agent | `agent/` | `FLFHMCL-<ver>.jar`（`-javaagent`） | `flfhmcl` | 2.1.6 | — |
+| FLF API | `mods/flf-api/` | `flf-api-<ver>.jar` | `flf-api` | 1.2.0 | 3.14 / 3.15 / 3.16 |
 | FLF UI API | `mods/flf-ui-api/` | `flf-ui-api-<ver>.jar` | `flf-ui-api` | 2.2.0 | 3.16.4 |
+| FLF Title | `mods/flf-title/` | `flf-title-<ver>.jar` | `flf-title` | 1.2.1 | 3.14–3.17 |
 | FLF Test | `mods/flf-test/` | `flf-test-<ver>.jar` | `flf-test` | 1.0.0 | 3.16.4 |
+| FLF Test Two | `mods/flf-test-two/` | `flf-test-two-<ver>.jar` | `flf-test-two` | 1.0.0 | 3.16.4 |
 
-
-> 全部模块统一编译目标为 HMCL **3.16.4**（`release/3.16` 分支的最新发布版，jar 位于 `testbed/HMCL-3.16.4.jar`）。
-> HMCL 3.15.x 不再作为支持目标。
+> FLF API 按 HMCL 大版本提供兼容变体（`1.2.0-hmcl3.14` / `3.15` / `3.16`）；
+> 这是维护手段，不代表 FLFHMCL 的目标是“兼容所有版本”。
+> 当前完整支持 HMCL **3.14.x / 3.15.x / 3.16.x**；3.17 开发版仍在适配。
 
 ## 独立业务模组（extensions/）
 
@@ -113,7 +132,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -DebugMode  #
 | 分支 | `release/3.16`（本地同名分支跟踪 `origin/release/3.16`） |
 | 提交 | `fbcc17472` — `[release/3.16] Add version entries for 26.3 snapshots and release candidates (#6879)` |
 | 发布标签 | `v3.16.4`（同分支上还有 `v3.16.0.347`/`348`/`349`、`v3.16.1`~`v3.16.3`） |
-| 编译目标 | `testbed/HMCL-3.16.4.jar`（对应 `v3.16.4`） |
+| 编译目标 | `testbed/runtime/hmcl/HMCL-3.16.4.jar`（对应 `v3.16.4`） |
 
 同步 3.16 分支：
 

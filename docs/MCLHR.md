@@ -3,6 +3,9 @@
 > mclhr = **m**ulti**v**er **c**lass **l**oader **h**andle **r**untime
 > 仓库：<https://github.com/HiBer2007/mclhr>
 
+mclhr 是 FLFHMCL / FLFHMCLauncher **底层的库解析技术手段**，不是产品核心：
+它把「库坐标 → 文件路径」独立出来，让 Agent 和启动器可以共享库、按需加载 JavaFX / Fabric 依赖。
+
 ## 为什么
 
 之前 JavaFX 的加载方式是 Agent 里写死扫描 `%APPDATA%\.hmcl\dependencies\*\openjfx\javafx-*.jar`，

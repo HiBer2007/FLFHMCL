@@ -1,6 +1,7 @@
 # FLFHMCL Agent — Fabric Loader for Hello Minecraft! Launcher
 
-将 Fabric Loader 挂载到 HMCL 自身，使 Fabric mod 可以通过 Mixin 扩展 HMCL 功能。
+将 Fabric Loader 挂载到 HMCL 自身，为 HMCL 提供 Fabric 运行时，使 Fabric mod 可以加载并通过 Mixin 介入 HMCL。
+这是 FLFHMCL 的目的；跨版本兼容只是维护手段。
 
 **开源协议：LGPL-2.1-only**
 
@@ -23,7 +24,7 @@
 
 ### 模组兼容性
 - **HMCL 版本注册** — 将 HMCL 注册为 Fabric 内置模组 (`hmcl`)，其他 mod 可通过 `depends` 声明版本依赖
-- **FLFHMCL 版本注册** — 将 FLFHMCL 自身也注册为内置模组 (`flfhmcl`)
+- **FLFHMCL 自身模组** — 通过 `fabric.addMods` 作为普通 mod 加载，版本来自 `fabric.mod.json`
 - **版本号标准化** — 自动将非语义版本（如 `3.16.SNAPSHOT`）标准化为语义版本（如 `3.16.0`）
 - **HMCL 版本号系统属性** — `flfhmcl.hmclVersion` 供运行时检查
 

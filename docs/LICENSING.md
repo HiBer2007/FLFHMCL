@@ -5,9 +5,12 @@
 | 模块 | 许可证 | 依据 |
 |------|--------|------|
 | `agent/`（FLFHMCL Agent） | LGPL-2.1-only | 原 FLFHMCL README 声明 |
+| `mods/flf-api/`（FLF API） | GPL-3.0 | FLF 组件体系 |
+| `mods/flf-api-account/`、`flf-api-download/`、`flf-api-launch/`、`flf-api-modpack/` | GPL-3.0 | 同上 |
 | `mods/flf-title/` | GPL-3.0 | 原项目未单独声明，随 `flf-ui-api` 体系 |
 | `mods/flf-ui-api/` | GPL-3.0 | 同上 |
-| `mods/flf-test/` | GPL-3.0 | 同上 |
+| `mods/flf-test/`、`flf-test-two/` | GPL-3.0 | 同上 |
+| `third_party/mclhr/`（独立仓库） | LGPL-2.1 | 以 mclhr 仓库 `LICENSE` 为准 |
 | `HMCL/` | GPL-3.0 | 上游 HMCL 仓库自带 `LICENSE`，保持不变 |
 
 许可证全文见：
