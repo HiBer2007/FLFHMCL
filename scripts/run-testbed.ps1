@@ -39,6 +39,10 @@ $testbed = Join-Path $workspace 'testbed'
 if (-not (Test-Path $testbed)) {
     throw "找不到测试环境目录：$testbed"
 }
+$hmclDir = Join-Path $testbed 'runtime\hmcl'
+$agentDir = Join-Path $testbed 'runtime\agents'
+$mclhrDir = Join-Path $testbed 'runtime\tools'
+New-Item -ItemType Directory -Force $hmclDir, $agentDir, $mclhrDir | Out-Null
 
 function Resolve-HmclJar([string]$channel) {
     if ($channel -eq 'stable') {
@@ -55,17 +59,17 @@ function Resolve-HmclJar([string]$channel) {
 }
 
 function Ensure-Hmcl([string]$jarName) {
-    $path = Join-Path $testbed $jarName
+    $path = Join-Path $hmclDir $jarName
     if (Test-Path $path) { return }
     $version = $jarName -replace '^HMCL-', '' -replace '\.jar$', ''
     $tag = "v$version"
     Write-Host "下载 HMCL $version ..."
-    gh release download $tag --repo HMCL-dev/HMCL --pattern $jarName --dir $testbed --clobber
+    gh release download $tag --repo HMCL-dev/HMCL --pattern $jarName --dir $hmclDir --clobber
 }
 
 function Resolve-AgentJar {
     if ($AgentJar) {
-        if (-not (Test-Path (Join-Path $testbed $AgentJar))) {
+        if (-not (Test-Path (Join-Path $agentDir $AgentJar))) {
             throw "找不到 agent jar：$AgentJar"
         }
         return $AgentJar
@@ -75,7 +79,7 @@ function Resolve-AgentJar {
         $latest = $meta.Latest
         $entry = $meta.List | Where-Object { $_.version -eq $latest } | Select-Object -First 1
         $name = "FLFHMCL-$latest.jar"
-        $path = Join-Path $testbed $name
+        $path = Join-Path $agentDir $name
         if (-not (Test-Path $path) -and $entry.download_link) {
             Write-Host "下载 FLFHMCL $latest ..."
             Invoke-WebRequest -Uri $entry.download_link -OutFile $path -UseBasicParsing
@@ -84,7 +88,7 @@ function Resolve-AgentJar {
     } catch {
         Write-Warning "metadata 获取 FLFHMCL 失败：$($_.Exception.Message)"
     }
-    $agent = Get-ChildItem $testbed -Filter 'FLFHMCL-*.jar' |
+    $agent = Get-ChildItem $agentDir -Filter 'FLFHMCL-*.jar' |
         Sort-Object {
             $v = $_.BaseName -replace '^FLFHMCL-', ''
             [version]($v -replace '[^0-9.]', '')
@@ -97,7 +101,7 @@ function Resolve-AgentJar {
 }
 
 function Ensure-Mclhr {
-    $mclhrJar = Join-Path $testbed 'mclhr\mclhr.jar'
+    $mclhrJar = Join-Path $mclhrDir 'mclhr.jar'
     if (Test-Path $mclhrJar) { return $mclhrJar }
     $installer = Join-Path $workspace 'scripts\install-mclhr.ps1'
     if (Test-Path $installer) {
@@ -114,12 +118,14 @@ function Ensure-Mclhr {
 if (-not $HmclJar) { $HmclJar = Resolve-HmclJar $Channel }
 Ensure-Hmcl $HmclJar
 $AgentJar = Resolve-AgentJar
+$agentPath = Join-Path $agentDir $AgentJar
+$hmclPath = Join-Path $hmclDir $HmclJar
 $agentVersion = $AgentJar -replace '^FLFHMCL-', '' -replace '\.jar$', ''
 $mclhrJar = Ensure-Mclhr
 
 $jvmArgs = @()
 if ($DebugMode) { $jvmArgs += '-Dflfhmcl.debug=true' }
-$jvmArgs += "-javaagent:$AgentJar"
+$jvmArgs += "-javaagent:$agentPath"
 $jvmArgs += '-Dflfhmcl.update.managed=true'
 $jvmArgs += '-Dflf.libraries.dir=' + (Join-Path $testbed 'libraries')
 $jvmArgs += "-Dflf.instance=testbed-$Channel"
@@ -133,10 +139,10 @@ try {
 
 if ($useKnot) {
     $jvmArgs += '-Dflf.knot.direct=true'
-    $jvmArgs += "-Dflf.hmcl.jar=$(Join-Path $testbed $HmclJar)"
-    $jvmArgs += "-Dfabric.addMods=$(Join-Path $testbed $AgentJar)"
+    $jvmArgs += "-Dflf.hmcl.jar=$hmclPath"
+    $jvmArgs += "-Dfabric.addMods=$agentPath"
     $jvmArgs += '-cp'
-    $jvmArgs += $AgentJar
+    $jvmArgs += $agentPath
     $jvmArgs += 'net.fabricmc.loader.impl.launch.knot.KnotClient'
     $jvmArgs += '--gameDir'
     $jvmArgs += '.'
@@ -144,13 +150,13 @@ if ($useKnot) {
     $jvmArgs += 'org.jackhuang.hmcl.Launcher'
 } else {
     $jvmArgs += '-jar'
-    $jvmArgs += $HmclJar
+    $jvmArgs += $hmclPath
 }
 
 Write-Host "工作目录 : $testbed"
-Write-Host "HMCL     : $HmclJar ($Channel)"
-Write-Host "Agent    : $AgentJar"
-Write-Host "mclhr    : $(if ($mclhrJar) { '已安装' } else { '未安装' })"
+Write-Host "HMCL     : runtime/hmcl/$HmclJar ($Channel)"
+Write-Host "Agent    : runtime/agents/$AgentJar"
+Write-Host "mclhr    : $(if ($mclhrJar) { 'runtime/tools/mclhr.jar' } else { '未安装' })"
 Write-Host "启动方式 : $(if ($useKnot) { 'KnotClient' } else { 'legacy -jar' })"
 Write-Host "命令     : java $($jvmArgs -join ' ')"
 Write-Host ''

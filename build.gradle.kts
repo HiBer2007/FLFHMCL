@@ -121,12 +121,12 @@ tasks.register("cleanAll") {
 
 tasks.register<Copy>("installAgent") {
     group = "flfhmcl"
-    description = "构建 agent 并复制 FLFHMCL-*.jar 到 testbed/"
+    description = "构建 agent 并复制 FLFHMCL-*.jar 到 testbed/runtime/agents"
     dependsOn("buildAgent")
     from(layout.projectDirectory.dir("agent/build/libs")) {
         include("FLFHMCL-*.jar")
     }
-    into(layout.projectDirectory.dir("testbed"))
+    into(layout.projectDirectory.dir("testbed/runtime/agents"))
 }
 
 tasks.register<Copy>("installMods") {

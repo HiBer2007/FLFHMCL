@@ -41,6 +41,8 @@ desktop.ini
 /testbed/org/
 /testbed/temp/
 /testbed/logs/
+/testbed/runtime/
+/testbed/archive/
 /testbed/*.jar
 /testbed/_legacy/
 /testbed/mods/*.jar
