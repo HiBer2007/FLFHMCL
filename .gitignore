@@ -63,3 +63,5 @@ testbed/FLFEarlyLoader.exe
 testbed/_*.png
 
 testbed-api/
+
+testbed/api-variants/
