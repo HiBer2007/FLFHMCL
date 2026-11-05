@@ -1,9 +1,0 @@
-{
-  "$schema": "https://schemas.glavo.site/hmcl/game-settings/1.0.0",
-  "presets": [
-    {
-      "id": "game-settings-preset:01a1a97b-ab11-7682-9e17-40099c52ad9e",
-      "autoNameNumber": 1
-    }
-  ]
-}

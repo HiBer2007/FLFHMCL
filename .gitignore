@@ -59,3 +59,5 @@ testbed/mclhr/
 native/early-loader/build/
 testbed/FLFEarlyLoader.exe
 testbed/_*.png
+
+testbed-api/
