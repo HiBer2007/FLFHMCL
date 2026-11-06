@@ -176,6 +176,7 @@ git merge --ff-only gitee/release/3.16
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 引导链路与内部实现
 - [docs/MIGRATION.md](docs/MIGRATION.md) — 从旧目录整理到本工作区的完整映射
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — 命名、版本、构建与提交约定
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — 工具链、环境自检、仓库卫生、extensions 独立仓策略
 - [docs/LICENSING.md](docs/LICENSING.md) — 各模块许可证
 - [docs/README.md](docs/README.md) — 文档索引
 

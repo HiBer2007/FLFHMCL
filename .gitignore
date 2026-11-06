@@ -68,3 +68,8 @@ testbed/_*.png
 testbed-api/
 
 testbed/api-variants/
+
+# ---------- 开发产物 / 独立仓 ----------
+/dist-*.jar
+/testbed/test_oidc_refresh*.py
+/promo/
