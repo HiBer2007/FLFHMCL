@@ -302,7 +302,25 @@ DownloadSources.register(myDownloadFactory);
 | 3.16.x | ✅ 通过 | ✅ `1.2.0-hmcl3.16` | 3.16.1–4、3.16.SNAPSHOT |
 | 3.17.0.364 | ✅ 通过 | ⚠️ 开发版适配中 | 标题注入通过；3.16 API 模组不兼容 |
 | 3.0.41 – 3.3.163 | ❌ 失败 | — | HMCL 自身 JDK/JavaFX/JFoenix 兼容问题，见测试报告 |
-| 2.x | ❌ 不支持 | — | 无 3.x 类签名；2.5 还是旧包名 |
+| **2.5.3 / 2.7.9.55** | ✅ 启动（legacy provider） | — | 由 `HMCL2GameProvider` 接管；Swing，不初始化 JavaFX mod |
+
+### 8.1 HMCL 2.x legacy provider
+
+`agent/.../game/HMCL2GameProvider.java`，Fabric game id `hmcl2`：
+
+| 项 | 值 |
+|---|---|
+| 2.5.x 主类 | `org.jackhuang.hellominecraft.launcher.Main` |
+| 2.7.x 主类 | `org.jackhuang.hmcl.Main` |
+| 识别条件 | 存在 2.x 主类，且不存在 3.x 的 `Launcher` / `Metadata` / `ui.Controllers` |
+| 版本来源 | jar 文件名 `HMCL-<version>.jar` 优先，其次 pom/manifest |
+| UI | Swing/AWT，不启动 JavaFX |
+| mod 初始化 | 默认跳过 JavaFX mod 入口点；`flf-title`、FLF API 3.x 组件不适用于 2.x |
+| 标题标记 | 轮询 AWT `Frame`/`Dialog`，在 `Hello Minecraft! Launcher` 后追加 ` - FLFHMCL已修改` |
+| 2.x mod | 只应加载不依赖 JavaFX、且不要求 `hmcl >= 3` 的 mod |
+
+> 2.x 的窗口标题来源是 `Main.makeTitle()`（2.7：`org.jackhuang.hmcl.Main`；2.5：`org.jackhuang.hellominecraft.launcher.Main`）。
+> Provider 用 AWT 轮询补标记，避免为两个旧包名各写一份 Mixin。
 
 ---
 

@@ -101,6 +101,16 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-testbed.ps1 -DebugMode  #
 > 这是维护手段，不代表 FLFHMCL 的目标是“兼容所有版本”。
 > 当前完整支持 HMCL **3.14.x / 3.15.x / 3.16.x**；3.17 开发版仍在适配。
 
+### HMCL 2.x legacy provider
+
+`agent/.../game/HMCL2GameProvider.java` 为 **HMCL 2.5 / 2.7** 提供独立的 Fabric GameProvider：
+
+- 2.5 主类：`org.jackhuang.hellominecraft.launcher.Main`
+- 2.7 主类：`org.jackhuang.hmcl.Main`
+- 识别条件：存在 2.x 主类，且不存在 3.x 的 `Launcher` / `Metadata` / `ui.Controllers`
+- 2.x 是 Swing，不初始化 JavaFX mod；`flf-title` / FLF API 3.x 组件不适用于 2.x
+- AWT 窗口标题会追加 ` - FLFHMCL已修改`（来源是 `Main.makeTitle()`）
+
 ## 独立业务模组（extensions/）
 
 `extensions/` 下是运行在 FLFHMCL 环境中的**独立业务模组**（如 SSO、实例同步等）：
