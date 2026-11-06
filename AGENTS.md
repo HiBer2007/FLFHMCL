@@ -42,3 +42,12 @@
 ```
 
 如果动了 agent 或测试环境，还要用 `scripts/run-testbed.ps1` 实际启动一次并确认 HMCL 能进主界面。
+
+提交前运行：
+
+```powershell
+pwsh -NoProfile -File scripts\verify-repo.ps1
+```
+
+`extensions/` 已整体忽略，当前历史审计无 `extensions/` 路径；不要把它的源码、jar 或构建配置带回本仓库。
+
