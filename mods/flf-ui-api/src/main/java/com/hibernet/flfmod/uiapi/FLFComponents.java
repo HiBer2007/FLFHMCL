@@ -14,6 +14,7 @@ import org.jackhuang.hmcl.ui.construct.AdvancedListItem;
 import org.jackhuang.hmcl.ui.construct.ClassTitle;
 import org.jackhuang.hmcl.ui.construct.ComponentList;
 import org.jackhuang.hmcl.ui.construct.ComponentSublist;
+import org.jackhuang.hmcl.ui.construct.SpinnerPane;
 import org.jackhuang.hmcl.ui.decorator.DecoratorAnimatedPage;
 
 import java.lang.reflect.Field;
@@ -50,10 +51,67 @@ public final class FLFComponents {
         if (reflected != null) {
             return reflected;
         }
+        if (page instanceof SpinnerPane spinnerPane && spinnerPane.getContent() instanceof Pane content) {
+            Pane scrollContent = findScrollContent(content, 0);
+            if (scrollContent != null) {
+                return scrollContent;
+            }
+            VBox vbox = findFirstVBox(content, 0);
+            return vbox != null ? vbox : content;
+        }
         if (page instanceof DecoratorAnimatedPage animatedPage) {
             return animatedPage.getCenter();
         }
-        return page instanceof Pane pane ? pane : null;
+        if (page instanceof Pane pane) {
+            // DownloadSettingsPage / AboutPage 这类页面是 StackPane/SpinnerPane，
+            // 真正的滚动内容在内部 ScrollPane 里；优先往里加，避免叠在页面上。
+            Pane scrollContent = findScrollContent(pane, 0);
+            if (scrollContent != null) {
+                return scrollContent;
+            }
+            VBox vbox = findFirstVBox(pane, 0);
+            if (vbox != null) {
+                return vbox;
+            }
+            return pane;
+        }
+        return null;
+    }
+
+    private static Pane findScrollContent(Node node, int depth) {
+        if (depth > 6 || node == null) {
+            return null;
+        }
+        if (node instanceof ScrollPane scrollPane) {
+            return scrollPane.getContent() instanceof Pane pane ? pane : null;
+        }
+        if (node instanceof Pane pane) {
+            for (Node child : pane.getChildren()) {
+                Pane found = findScrollContent(child, depth + 1);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static VBox findFirstVBox(Node node, int depth) {
+        if (depth > 6 || node == null) {
+            return null;
+        }
+        if (node instanceof VBox vbox) {
+            return vbox;
+        }
+        if (node instanceof Pane pane) {
+            for (Node child : pane.getChildren()) {
+                VBox found = findFirstVBox(child, depth + 1);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private static Pane reflectRootPane(Node page) {

@@ -8,7 +8,14 @@
     "MixinDecoratorAnimatedPage",
     "MixinDecoratorController",
     "MixinSettingsPage",
-    "MixinGameSettingsPage"
+    "MixinGameSettingsPage",
+    "MixinMainPage",
+    "MixinListPageBase",
+    "MixinSpinnerPane",
+    "MixinPersonalizationPage",
+    "MixinDownloadSettingsPage",
+    "MixinAboutPage",
+    "MixinHelpPage"
   ],
   "injectors": {
     "defaultRequire": 1

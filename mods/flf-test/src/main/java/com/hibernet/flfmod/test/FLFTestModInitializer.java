@@ -22,6 +22,8 @@ import org.jackhuang.hmcl.Metadata;
 import org.jackhuang.hmcl.ui.Controllers;
 import org.jackhuang.hmcl.ui.SVG;
 import org.jackhuang.hmcl.ui.construct.MessageDialogPane;
+import org.jackhuang.hmcl.ui.main.AboutPage;
+import org.jackhuang.hmcl.ui.main.DownloadSettingsPage;
 import org.jackhuang.hmcl.ui.main.LauncherSettingsPage;
 import org.jackhuang.hmcl.ui.main.RootPage;
 
@@ -91,6 +93,22 @@ public final class FLFTestModInitializer implements ModInitializer {
                 FLFComponents.card(
                         FLFComponents.label("这一行来自 flf-test mod（游戏 / 实例设置）。"),
                         FLFComponents.label("同一个接口同时覆盖全局预设和单实例设置。")));
+
+        // 仅测试用：验证 DOWNLOAD / ABOUT 两个新增区域；正式环境不会默认注入。
+        if (Boolean.getBoolean("flf.test.extraAreas")) {
+            api.registerSettingsSection(SettingsArea.DOWNLOAD, "FLF 下载设置测试",
+                    FLFComponents.card(
+                            FLFComponents.label("这一行来自 flf-test mod（下载设置页）。"),
+                            FLFComponents.label("验证 registerSettingsSection(DOWNLOAD, …) 与页面内容容器。")));
+            api.registerSettingsSection(SettingsArea.ABOUT, "FLF 关于页测试",
+                    FLFComponents.card(
+                            FLFComponents.label("这一行来自 flf-test mod（关于页）。"),
+                            FLFComponents.label("验证 registerSettingsSection(ABOUT, …)。")));
+            api.onPageCreated(DownloadSettingsPage.class, page ->
+                    Log.info(LOG, "页面钩子触发: DownloadSettingsPage"));
+            api.onPageCreated(AboutPage.class, page ->
+                    Log.info(LOG, "页面钩子触发: AboutPage"));
+        }
 
         // ---------------------------------------------------------------- 页面钩子
         api.onPageCreated(LauncherSettingsPage.class, page ->

@@ -13,8 +13,10 @@
 |------|-----|----------|
 | 侧栏分类 / 按钮 | `registerCategory` / `registerButton` / `registerPageButton` / `registerItem` | 给启动器加一个功能入口 |
 | 自定义页面 | `registerPage` + `openPage`，或 `FLFPage` | 展示自己的界面 |
-| 设置区追加 | `registerSettingsSection` | 往“启动器通用设置”“游戏/实例设置”里加一段配置 |
-| 任意页面注入 | `onPageCreated` + `FLFComponents.contentContainer` | 往任意已有页面里加组件 |
+| 设置区追加 | `registerSettingsSection` | 往设置页（通用 / 下载 / 关于 / 帮助 / 游戏）里加一段配置 |
+| 任意页面注入 | `onPage(位置 ID, …)` / `inject(位置 ID, 槽位, …)` | 往任意已有页面里加组件 |
+| 数据提供器 / 初始化器 | `registerDataProvider` / `registerInitializer` | 给页面提供当前值和初始值，而不是只塞节点 |
+| 执行器 | `registerExecutor` / `execute` | 按钮、行、命令背后的真实动作 |
 | 组件复用 | `FLFComponents` / `FLFPage` | 用 HMCL 自己的样式拼界面 |
 
 入口：
@@ -40,8 +42,9 @@ FLFHMCL 在 **JavaFX 启动完成后**、在 FX 线程上调用各 mod 的 `ModI
 | 操作 | 线程 |
 |------|------|
 | `registerCategory` / `registerButton` / `registerPage` / `registerSettingsSection` | 任意线程，内部自动切 FX |
-| `onPageCreated` 的回调 | FX 线程 |
-| `openPage` / `navigate` | 任意线程，内部自动切 FX |
+| `onPage` / `registerDataProvider` / `registerInitializer` / `registerExecutor` | 任意线程，注册只记录数据 |
+| `onPage` / `onPageCreated` 的回调 | FX 线程 |
+| `openPage` / `navigate` / `execute` | 任意线程，内部自动切 FX |
 
 注册本身只记录数据；真正创建 JavaFX 组件发生在注入时（FX 线程）。
 
@@ -52,8 +55,11 @@ FLFHMCL 在 **JavaFX 启动完成后**、在 FX 线程上调用各 mod 的 `ModI
 | `RootPage$Skin` 构造完成 | 把注册的侧栏内容追加到 `AdvancedListBox` |
 | `DecoratorAnimatedPage` 构造完成 | 派发“页面已创建”钩子（覆盖大部分页面） |
 | `DecoratorController.navigate(...)` | 派发“页面即将显示”钩子（覆盖不继承 `DecoratorAnimatedPage` 的页面） |
+| `MainPage` / `ListPageBase` 构造完成 | 覆盖主页与列表页 |
 | `SettingsPage` 构造完成 | 启动器 → 通用设置的分组追加 |
 | `GameSettingsPage` 构造完成 | 游戏 / 实例设置的分组追加（用 `@Shadow` 取私有 `rootPane`） |
+| `DownloadSettingsPage` / `AboutPage` / `HelpPage` | 下载 / 关于 / 帮助设置页 |
+| `SettingsPage` 等页面构造后 | `registerDataProvider` / `registerInitializer` 在容器就绪后执行 |
 
 ---
 
@@ -137,6 +143,9 @@ api.navigate(new FLFPage("临时页面", someNode));
 ```java
 public enum SettingsArea {
     LAUNCHER,   // 启动器 → 通用设置（SettingsPage）
+    DOWNLOAD,   // 启动器 → 下载设置（DownloadSettingsPage）
+    ABOUT,      // 启动器 → 关于（AboutPage）
+    HELP,       // 启动器 → 帮助（HelpPage）
     GAME        // 游戏 / 实例设置（GameSettingsPage，全局预设与单实例共用）
 }
 ```
@@ -167,55 +176,138 @@ api.registerSettingsSection(SettingsArea.GAME, "我的设置",
 
 因此不需要关心“我注册的时候设置页是不是已经打开了”。
 
-### 5.4 想加别的设置页（外观、下载…）
+### 5.4 想加别的设置页（外观、下载、关于…）
 
-这些页面结构各异（`PersonalizationPage`、`DownloadSettingsPage` 是 `StackPane`，内部各自布局），
-API 没有硬编码注入点。做法是用通用钩子自己找容器：
+3.16.4 起，常用设置页已经内置：
+
+| SettingsArea | 页面 | 位置 ID |
+|---|---|---|
+| `LAUNCHER` | 启动器 → 通用 | `hmcl:settings.general` |
+| `DOWNLOAD` | 启动器 → 下载 | `hmcl:settings.download` |
+| `ABOUT` | 启动器 → 关于 | `hmcl:settings.about` |
+| `HELP` | 启动器 → 帮助 | `hmcl:settings.help` |
+| `GAME` | 游戏 / 实例设置 | `hmcl:game.settings` |
+
+外观页等不在枚举里的页面，用位置 ID + 槽位注入：
 
 ```java
-api.onPageCreated(PersonalizationPage.class, page -> {
-    Pane container = FLFComponents.contentContainer(page); // 解析不到时可能返回 page 本身
-    if (container != null) {
-        container.getChildren().add(FLFComponents.card(FLFComponents.label("…")));
-    }
-});
+api.registerPageLocation(PersonalizationPage.class, Identifier.of("hmcl", "settings.personalization"));
+api.inject(Identifier.of("hmcl", "settings.personalization"),
+        UiLocations.SLOT_CONTENT, UiPlacement.BOTTOM,
+        FLFComponents.card(FLFComponents.label("…")));
 ```
 
-如果该页面的容器无法解析，写一个自己的 `@Mixin` 用 `@Shadow` 取内部容器，再调用 `api.dispatchPageCreated(page, container)`。
+不需要自己写 `@Mixin` 去取内部容器。确实无法解析的页面，才用 `api.dispatchPageCreated(page, container)` 补一个显式容器。
 
 ---
 
-## 六、往任意已有页面注入
+## 六、位置 ID、槽位与数据提供器
 
-### 6.1 用 `onPageCreated`
+### 6.1 位置 ID
+
+每个原生页面都有稳定的 `hmcl:<path>` 位置 ID，定义在
+`UiLocations`（`mods/flf-ui-api/.../UiLocations.java`）：
+
+| 页面 | 位置 ID |
+|---|---|
+| 根页面 / 主页 | `hmcl:root` / `hmcl:main` |
+| 设置入口页 | `hmcl:settings.launcher` |
+| 设置 → 通用 / 下载 / 外观 / Java / 帮助 / 关于 / 反馈 | `hmcl:settings.general`、`hmcl:settings.download`、`hmcl:settings.personalization`、`hmcl:settings.java`、`hmcl:settings.help`、`hmcl:settings.about`、`hmcl:settings.feedback` |
+| 游戏 / 实例设置 | `hmcl:game.settings` |
+| 下载页 / 版本列表 | `hmcl:download` / `hmcl:versions` |
+| 实例列表 / 实例页 | `hmcl:instances` / `hmcl:version` |
+| mod / 资源包 / 数据包 / 世界 | `hmcl:mods`、`hmcl:resourcepacks`、`hmcl:datapacks`、`hmcl:worlds` |
+| 世界管理 / 信息 / 备份 / 导出 | `hmcl:worlds.manage`、`hmcl:worlds.info`、`hmcl:worlds.backups`、`hmcl:worlds.export` |
+| 账户 / 游戏目录 | `hmcl:accounts` / `hmcl:directory` |
+| 整合包 / 导出向导 | `hmcl:modpack`、`hmcl:modpack.selection`、`hmcl:modpack.remote`、`hmcl:modpack.local`、`hmcl:modpack.export` |
+| 联机 / NBT / 内置浏览器 | `hmcl:terracotta`、`hmcl:nbt-editor`、`hmcl:web` |
+
+槽位 ID 是 **页面 ID + `.` + 槽位名**，例如：
+
+- `hmcl:settings.download.content`
+- `hmcl:settings.about.content`
+- `hmcl:mods.header`
+
+槽位常量：`SLOT_CONTENT`、`SLOT_HEADER`、`SLOT_FOOTER`、`SLOT_SIDEBAR`、`SLOT_SETTINGS`。
 
 ```java
-api.onPageCreated(DownloadPage.class, page -> {
-    Pane container = FLFComponents.contentContainer(page);
-    if (container != null) {
-        container.getChildren().add(FLFComponents.sublist("来自 mod", FLFComponents.label("…")));
-    }
+Identifier page = UiLocations.SETTINGS_DOWNLOAD;
+Identifier slot = api.slotId(page, UiLocations.SLOT_CONTENT); // hmcl:settings.download.content
+```
+
+未登记的新页面会自动得到 `hmcl:<simple-name>`；也可以用
+`api.registerPageLocation(MyPage.class, Identifier.of("my-mod", "my-page"))` 绑定稳定 ID。
+
+### 6.2 注入
+
+```java
+// 页面出现时注入
+api.inject(UiLocations.SETTINGS_DOWNLOAD, UiLocations.SLOT_CONTENT,
+        UiPlacement.BOTTOM, FLFComponents.card(FLFComponents.label("…")));
+
+// 或监听位置 ID（不依赖 HMCL 类名）
+api.onPage(UiLocations.SETTINGS_ABOUT, page -> {
+    // page 已就绪，可以继续操作
 });
 ```
 
-匹配规则是 `pageType.isInstance(page)`，所以可以监听基类或接口。
+页面尚未出现时 `inject` 会先缓存，页面创建后自动应用；页面已存在时会立即应用。
 
-### 6.2 容器解析规则
+### 6.3 数据提供器与初始化器
+
+UI 不只需要“看得到”，还需要有值。API 提供三种角色：
+
+| 接口 | 时机 | 用途 |
+|---|---|---|
+| `UiDataProvider` | 页面容器就绪后、hook 前，每次页面创建 | 提供当前值（账户列表、下载源、状态） |
+| `UiInitializer` | 页面第一次创建，仅一次 | 写初始值/默认值，不覆盖用户修改 |
+| `UiExecutor` | 由按钮/行/命令显式触发 | 执行真实动作 |
+
+```java
+Identifier pageId = UiLocations.SETTINGS_DOWNLOAD;
+
+api.registerInitializer(pageId, ctx -> {
+    ctx.initial("threads", 8);          // 默认值
+    ctx.initial("source", "official");
+});
+
+api.registerDataProvider(pageId, ctx -> {
+    ctx.provide("threads", settings.getThreads());   // 当前值
+    ctx.provide("source", settings.getSource());
+    ctx.add(FLFComponents.card(FLFComponents.label("当前并发：" + ctx.value("threads"))));
+});
+
+api.registerExecutor(Identifier.of("my-mod", "apply"), ctx -> {
+    settings.setThreads(ctx.value("threads"));
+});
+
+// 页面里触发执行器（page 可以是任意 Node）
+api.execute(Identifier.of("my-mod", "apply"), page);
+```
+
+`UiContext` 还提供：
+
+- `page()` / `pageId()` / `slot()` / `slotId()`；
+- `value(key)` / `initial(key)` / `has(key)`；
+- `add(node)` / `addTop(node)` / `addBottom(node)`。
+
+### 6.4 容器解析规则
 
 `FLFComponents.contentContainer(Node page)` 依次尝试：
 
-1. `ScrollPane` → `getContent()`（HMCL 大多数设置页）；
-2. 页面类里名为 `rootPane` 的私有字段（如 `GameSettingsPage`）；
-3. `DecoratorAnimatedPage` → `getCenter()`；
-4. 页面自身（如果是 `Pane`）。
+1. `ScrollPane` → `getContent()`；
+2. 页面类里名为 `rootPane` 的私有字段；
+3. `SpinnerPane` → `getContent()` 内的 `ScrollPane` / `VBox`；
+4. `DecoratorAnimatedPage` → `getCenter()`；
+5. 页面自身或内部第一个 `ScrollPane` / `VBox`。
 
-解析结果可能为 `null`，使用前务必判空。
+解析结果可能为 `null`，API 会在 FX 队列里重试最多 80 个脉冲。
 
-### 6.3 注意
+### 6.5 注意
 
-- 钩子对同一个页面实例只执行一次；
-- 在注册钩子之前已经创建的页面不会补触发（只有设置区分组支持补加）；
-- 不要假设页面的内部字段/布局永远不变，升级 HMCL 后需要重新验证。
+- hook/初始化器对同一个页面实例只执行一次；
+- `onPage(位置 ID, …)` 覆盖所有已导航页面；未登记的类也会回退到 `hmcl:<simple-name>`；
+- 升级 HMCL 后请跑 `scripts/run-testbed.ps1` 重新确认位置 ID 与容器。
 
 ---
 
@@ -245,7 +337,7 @@ api.onPageCreated(DownloadPage.class, page -> {
 
 ## 八、完整示例
 
-`mods/flf-test` 是 API 的使用样例，覆盖了侧栏、页面、设置区、钩子四种能力：
+`mods/flf-test` 是 API 的使用样例，覆盖侧栏、页面、设置区、位置 ID、数据提供器和钩子：
 
 ```java
 FLFHMCLUIApi api = FLFHMCLUIApi.instance();
@@ -280,7 +372,7 @@ api.onPageCreated(LauncherSettingsPage.class, page -> { /* 页面出现时执行
 
 | 项 | 状态 |
 |----|------|
-| HMCL 3.16.4 | ✅ 侧栏、自定义页面、两处设置区、页面钩子均实测通过 |
+| HMCL 3.16.4 | ✅ 侧栏、自定义页面、5 个设置区、位置 ID / 槽位、数据提供器与执行器 |
 | 移除/更新已注册内容 | ❌ 未提供 |
 | 侧栏插入位置 | ⚠️ 只支持追加到末尾 |
 | 新增设置页 tab | ❌ 未提供（`LauncherSettingsPage` 的 tab 是 HMCL 内部结构） |

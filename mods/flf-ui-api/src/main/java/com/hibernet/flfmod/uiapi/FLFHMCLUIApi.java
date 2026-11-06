@@ -15,6 +15,9 @@ import org.jackhuang.hmcl.ui.construct.AdvancedListBox;
 import org.jackhuang.hmcl.ui.construct.AdvancedListItem;
 import org.jackhuang.hmcl.ui.construct.ComponentList;
 import org.jackhuang.hmcl.ui.game.GameSettingsPage;
+import org.jackhuang.hmcl.ui.main.AboutPage;
+import org.jackhuang.hmcl.ui.main.DownloadSettingsPage;
+import org.jackhuang.hmcl.ui.main.HelpPage;
 import org.jackhuang.hmcl.ui.main.SettingsPage;
 import org.jackhuang.hmcl.util.i18n.I18n;
 
@@ -29,6 +32,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -43,6 +47,10 @@ import org.apache.logging.log4j.Logger;
 ///   <li><b>侧栏</b>：注册分类、按钮、自定义条目（{@link #registerCategory} / {@link #registerButton} / {@link #registerItem}）；</li>
 ///   <li><b>页面</b>：注册页面工厂并用 {@link #openPage(String)} 打开（{@link FLFPage} 可包装任意内容）；</li>
 ///   <li><b>设置区</b>：往 HMCL 现成的设置页里追加分组（{@link #registerSettingsSection}）；</li>
+///   <li><b>位置</b>：每个页面有稳定的 {@link UiLocations} 位置 ID，用 {@link #onPage} /
+///       {@link #inject} 往任意原生页面的槽位注入；</li>
+///   <li><b>数据</b>：{@link #registerDataProvider} / {@link #registerInitializer} 提供当前值与初始值，
+///       {@link #registerExecutor} 把动作和页面解耦；</li>
 ///   <li><b>钩子</b>：监听任意界面被创建/打开（{@link #onPageCreated}），向已有页面里追加组件。</li>
 /// </ol>
 ///
@@ -134,12 +142,22 @@ public final class FLFHMCLUIApi {
         }
     }
 
+    /// 一个待应用的位置注入。
+    private record Injection(String slot, UiPlacement placement, Supplier<? extends Node> content) {
+    }
+
     /// 可以直接追加“设置分组”的 HMCL 设置页。
     ///
     /// <p>追加的内容会接在页面原有分组的末尾，并使用 HMCL 自己的分区标题样式。</p>
     public enum SettingsArea {
         /// 启动器设置 → 通用（{@code SettingsPage}，即“更新/语言/杂项”那一页）。
         LAUNCHER(SettingsPage.class, "启动器通用设置"),
+        /// 下载设置页（{@code DownloadSettingsPage}：下载源、并发、缓存）。
+        DOWNLOAD(DownloadSettingsPage.class, "下载设置"),
+        /// 关于页（{@code AboutPage}：版本、协议、致谢）。
+        ABOUT(AboutPage.class, "关于"),
+        /// 帮助页（{@code HelpPage}）。
+        HELP(HelpPage.class, "帮助"),
         /// 游戏设置（{@code GameSettingsPage}：全局预设与单实例设置共用同一页面类）。
         GAME(GameSettingsPage.class, "游戏/实例设置");
 
@@ -171,6 +189,22 @@ public final class FLFHMCLUIApi {
     private final Map<String, Supplier<? extends Node>> pages = new LinkedHashMap<>();
     private final Map<SettingsArea, List<Section>> settingsSections = new EnumMap<>(SettingsArea.class);
     private final List<Hook> hooks = new CopyOnWriteArrayList<>();
+
+    /// 位置 ID → 页面钩子。
+    private final Map<Identifier, List<Consumer<Node>>> idHooks = new ConcurrentHashMap<>();
+    /// 位置 ID → 数据提供器 / 初始化器 / 执行器。
+    private final Map<Identifier, List<UiDataProvider>> dataProviders = new ConcurrentHashMap<>();
+    private final Map<Identifier, List<UiInitializer>> initializers = new ConcurrentHashMap<>();
+    private final Map<Identifier, UiExecutor> executors = new ConcurrentHashMap<>();
+    /// 位置 ID → 预登记的注入（页面尚未出现时先缓存）。
+    private final Map<Identifier, List<Injection>> pendingInjections = new ConcurrentHashMap<>();
+    /// 页面实例 → 稳定的位置 ID。
+    private final Map<Node, Identifier> pageIds = Collections.synchronizedMap(new WeakHashMap<>());
+    /// 页面实例 → 注入上下文（数据提供器写入的值在这里保留）。
+    private final Map<Node, UiContext> contexts = Collections.synchronizedMap(new WeakHashMap<>());
+    /// 页面实例 → 已执行过的初始化器（避免重建时覆盖用户值）。
+    private final Map<Node, Set<UiInitializer>> initialized = Collections.synchronizedMap(new WeakHashMap<>());
+
     /// 已创建页面的内容容器（弱引用，页面被回收后自动移除）。
     private final Map<Node, Pane> livePages = Collections.synchronizedMap(new WeakHashMap<>());
     /// 已经追加过哪些分组，避免重复追加。
@@ -347,6 +381,201 @@ public final class FLFHMCLUIApi {
         hooks.add(new Hook(pageType, hook));
     }
 
+    // ==================== 位置 ID / 注入 ====================
+
+    /// 页面的稳定位置 ID（例如 {@code hmcl:settings.download}）。
+    public Identifier pageId(Node page) {
+        if (page == null) {
+            return UiLocations.pageId(null);
+        }
+        return pageIds.computeIfAbsent(page, UiLocations::pageId);
+    }
+
+    /// 给原生/自定义页面类绑定位置 ID。未绑定时使用内置表或类名回退。
+    public void registerPageLocation(Class<?> pageType, Identifier id) {
+        UiLocations.bind(pageType, id);
+    }
+
+    /// 槽位 ID：`<page-id>.<slot>`，例如 `hmcl:settings.download.content`。
+    public Identifier slotId(Identifier pageId, String slot) {
+        return UiLocations.slotId(pageId, slot);
+    }
+
+    /// 页面内容容器；页面未就绪时可能为 null。
+    public Pane contentContainer(Node page) {
+        if (page == null) {
+            return null;
+        }
+        return livePages.get(page);
+    }
+
+    /// 按位置 ID 监听页面第一次创建。hook 在 FX 线程执行。
+    public void onPage(Identifier pageId, Consumer<Node> hook) {
+        if (pageId == null || hook == null) {
+            throw new NullPointerException("pageId / hook 不能为空");
+        }
+        idHooks.computeIfAbsent(pageId, k -> new CopyOnWriteArrayList<>()).add(hook);
+    }
+
+    /// 注册数据提供器：页面容器就绪后、hook 之前执行，可写当前值。
+    public void registerDataProvider(Identifier pageId, UiDataProvider provider) {
+        if (pageId == null || provider == null) {
+            throw new NullPointerException("pageId / provider 不能为空");
+        }
+        dataProviders.computeIfAbsent(pageId, k -> new CopyOnWriteArrayList<>()).add(provider);
+    }
+
+    /// 注册初始化器：页面第一次创建时执行一次，用来写默认值/初始值。
+    public void registerInitializer(Identifier pageId, UiInitializer initializer) {
+        if (pageId == null || initializer == null) {
+            throw new NullPointerException("pageId / initializer 不能为空");
+        }
+        initializers.computeIfAbsent(pageId, k -> new CopyOnWriteArrayList<>()).add(initializer);
+    }
+
+    /// 注册执行器：动作与具体页面节点解耦，页面重建后仍可复用。
+    public void registerExecutor(Identifier id, UiExecutor executor) {
+        if (id == null || executor == null) {
+            throw new NullPointerException("id / executor 不能为空");
+        }
+        executors.put(id, executor);
+    }
+
+    /// 在当前页面上下文里执行已注册的执行器。
+    public boolean execute(Identifier id, Node page) {
+        UiExecutor executor = executors.get(id);
+        if (executor == null) {
+            LOG.warn("[FLF-UIApi] 未注册的 UI 执行器: {}", id);
+            return false;
+        }
+        runOnFx(() -> {
+            try {
+                executor.execute(context(page, UiLocations.SLOT_CONTENT));
+            } catch (Throwable t) {
+                LOG.error("[FLF-UIApi] UI 执行器失败: " + id, t);
+            }
+        });
+        return true;
+    }
+
+    /// 构造页面上下文；同一页面实例复用同一个上下文，数据提供器写入的值可被后续
+    /// 执行器/hook 读到。
+    public UiContext context(Node page, String slot) {
+        if (page == null) {
+            return new UiContext(null, UiLocations.pageId(null), slot, null);
+        }
+        synchronized (contexts) {
+            UiContext existing = contexts.get(page);
+            if (existing != null && (existing.container() != null || contentContainer(page) == null)) {
+                return existing;
+            }
+            UiContext created = new UiContext(page, pageId(page), slot, contentContainer(page));
+            contexts.put(page, created);
+            return created;
+        }
+    }
+
+    /// 往指定页面的槽位追加节点（页面还没出现时先缓存）。
+    public void inject(Identifier pageId, String slot, Node node) {
+        inject(pageId, slot, UiPlacement.BOTTOM, () -> node);
+    }
+
+    public void inject(Identifier pageId, String slot, UiPlacement placement, Node node) {
+        inject(pageId, slot, placement, () -> node);
+    }
+
+    public void inject(Identifier pageId, String slot, Supplier<? extends Node> content) {
+        inject(pageId, slot, UiPlacement.BOTTOM, content);
+    }
+
+    /// 位置注入主入口。`slot` 见 {@link UiLocations#SLOT_CONTENT} 等常量。
+    public void inject(Identifier pageId, String slot, UiPlacement placement, Supplier<? extends Node> content) {
+        if (pageId == null || content == null) {
+            throw new NullPointerException("pageId / content 不能为空");
+        }
+        Injection injection = new Injection(slot == null ? UiLocations.SLOT_CONTENT : slot,
+                placement == null ? UiPlacement.BOTTOM : placement, content);
+        pendingInjections.computeIfAbsent(pageId, k -> new CopyOnWriteArrayList<>()).add(injection);
+        runOnFx(() -> applyInjectionToLivePages(pageId, injection));
+    }
+
+    private void applyInjectionToLivePages(Identifier pageId, Injection injection) {
+        List<Map.Entry<Node, Pane>> snapshot;
+        synchronized (livePages) {
+            snapshot = new ArrayList<>(livePages.entrySet());
+        }
+        for (Map.Entry<Node, Pane> entry : snapshot) {
+            if (pageId.equals(pageId(entry.getKey()))) {
+                applyInjection(entry.getKey(), entry.getValue(), injection);
+            }
+        }
+    }
+
+    private void applyInjection(Node page, Pane container, Injection injection) {
+        try {
+            Node node = injection.content().get();
+            if (node == null) {
+                return;
+            }
+            if (UiLocations.SLOT_SIDEBAR.equals(injection.slot()) && sidebar != null) {
+                sidebar.add(node);
+                LOG.info("[FLF-UIApi] 已注入侧栏槽位: {}", node.getClass().getSimpleName());
+                return;
+            }
+            // 页面级槽位：header 顶插、footer/content 底插；更细的槽位可在
+            // UiLocations 扩展后由页面自己的容器解析。
+            boolean top = injection.placement() == UiPlacement.TOP
+                    || UiLocations.SLOT_HEADER.equals(injection.slot());
+            if (top) {
+                container.getChildren().add(0, node);
+            } else {
+                container.getChildren().add(node);
+            }
+            LOG.info("[FLF-UIApi] 已注入 {}#{}: {}", pageId(page), injection.slot(),
+                    node.getClass().getSimpleName());
+        } catch (Throwable t) {
+            LOG.error("[FLF-UIApi] 位置注入失败: " + injection.slot(), t);
+        }
+    }
+
+    private void applyPendingInjections(Node page, Pane container) {
+        Identifier id = pageId(page);
+        List<Injection> pending = pendingInjections.get(id);
+        if (pending == null || pending.isEmpty()) {
+            return;
+        }
+        for (Injection injection : pending) {
+            applyInjection(page, container, injection);
+        }
+    }
+
+    private void dispatchDataProviders(Node page, Pane container, Identifier id) {
+        UiContext context = context(page, UiLocations.SLOT_CONTENT);
+        List<UiDataProvider> providers = dataProviders.get(id);
+        if (providers != null) {
+            for (UiDataProvider provider : providers) {
+                try {
+                    provider.provide(context);
+                } catch (Throwable t) {
+                    LOG.error("[FLF-UIApi] 数据提供器失败: " + id, t);
+                }
+            }
+        }
+        List<UiInitializer> pageInitializers = initializers.get(id);
+        if (pageInitializers != null) {
+            Set<UiInitializer> done = initialized.computeIfAbsent(page, k -> new HashSet<>());
+            for (UiInitializer initializer : pageInitializers) {
+                if (done.add(initializer)) {
+                    try {
+                        initializer.initialize(context);
+                    } catch (Throwable t) {
+                        LOG.error("[FLF-UIApi] 初始化器失败: " + id, t);
+                    }
+                }
+            }
+        }
+    }
+
     /// 由 Mixin 调用：页面被创建或即将显示。
     ///
     /// <p>构造器阶段拿到的实例字段还没初始化，因此统一延迟到 FX 队列执行。</p>
@@ -359,10 +588,30 @@ public final class FLFHMCLUIApi {
     /// <p>例如 {@code GameSettingsPage} 不是 {@code ScrollPane}，内容容器是它的私有
     /// {@code rootPane}，由对应的 Mixin 直接传进来。</p>
     public void dispatchPageCreated(Node page, Pane contentContainer) {
+        dispatchPageCreated(page, contentContainer, 0);
+    }
+
+    /// 页面创建派发。部分页面（如 AboutPage 的 SpinnerPane）在构造返回时内容还没
+    /// 装进 `content`，此时容器为 null；这里在 FX 队列里轮询最多 80 个脉冲，拿到
+    /// 容器后再执行设置分组/hook，避免“节点被后续初始化覆盖”或静默丢失。
+    private void dispatchPageCreated(Node page, Pane contentContainer, int attempt) {
         if (page == null) {
             return;
         }
-        runOnFx(() -> {
+        // 关键：即使当前已经在 FX 线程（构造器里的注入就是这种情况），也必须把派发
+        // 排到事件队列末尾。否则页面构造尚未完成、FXML/initialize() 还没跑，
+        // 此时往容器里塞的节点会被后续初始化整体覆盖。
+        Runnable task = () -> {
+            if (dispatched.contains(page)) {
+                return;
+            }
+            Pane container = contentContainer != null
+                    ? contentContainer
+                    : FLFComponents.contentContainer(page);
+            if (container == null && attempt < 80) {
+                dispatchPageCreated(page, null, attempt + 1);
+                return;
+            }
             if (!dispatched.add(page)) {
                 return;
             }
@@ -371,11 +620,22 @@ public final class FLFHMCLUIApi {
             } catch (Throwable t) {
                 LOG.error("[FLF-UIApi] 页面事件监听器异常", t);
             }
-            Pane container = contentContainer != null ? contentContainer : FLFComponents.contentContainer(page);
             if (container != null) {
                 livePages.put(page, container);
             }
+            Identifier id = pageId(page);
+            dispatchDataProviders(page, container, id);
+            if (container != null) {
+                applyPendingInjections(page, container);
+            }
             applySettingsSections(page, container);
+            for (Consumer<Node> hook : idHooks.getOrDefault(id, List.of())) {
+                try {
+                    hook.accept(page);
+                } catch (Throwable t) {
+                    LOG.error("[FLF-UIApi] 位置钩子执行失败: " + id, t);
+                }
+            }
             for (Hook hook : hooks) {
                 if (!hook.type.isInstance(page)) {
                     continue;
@@ -386,7 +646,13 @@ public final class FLFHMCLUIApi {
                     LOG.error("[FLF-UIApi] 页面钩子执行失败: " + page.getClass().getName(), t);
                 }
             }
-        });
+        };
+        try {
+            Platform.runLater(task);
+        } catch (IllegalStateException toolkitNotReady) {
+            // 单元测试 / 极早期调用：退回同步执行。
+            task.run();
+        }
     }
 
     // ==================== 设置区追加 ====================
