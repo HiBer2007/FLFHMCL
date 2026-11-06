@@ -1,5 +1,6 @@
 package com.hibernet.flfmod.uiapi;
 
+import com.hibernet.flfmod.api.registry.Identifier;
 import net.fabricmc.api.ModInitializer;
 import org.jackhuang.hmcl.ui.SVG;
 
@@ -19,5 +20,27 @@ public final class FLFUIApiModInitializer implements ModInitializer {
         LOG.info("[FLF-UIApi] FLFHMCL UI API 已就绪: {}", FLFHMCLUIApi.instance());
         // 供使用方参考的图标示例，避免文档里写出不存在的 SVG 常量
         LOG.debug("[FLF-UIApi] 可用图标示例: {}", SVG.INFO);
+
+        if (Boolean.getBoolean("flf.ui.probe")) {
+            installProbe();
+        }
+    }
+
+    /// 跨版本自检探针：不依赖 flf-test / 扩展模组，适合 3.14/3.15/3.16 单独验证。
+    private void installProbe() {
+        FLFHMCLUIApi api = FLFHMCLUIApi.instance();
+        Identifier page = UiLocations.SETTINGS_DOWNLOAD;
+        api.registerInitializer(page, ctx -> {
+            ctx.initial("probe", "initial");
+            LOG.info("[FLF-UIApi] probe initializer: {} initial={}", ctx.pageId(), ctx.initial("probe"));
+        });
+        api.registerDataProvider(page, ctx -> {
+            ctx.provide("probe", "runtime");
+            ctx.add(FLFComponents.card(FLFComponents.label("UI API probe: " + ctx.value("probe"))));
+            LOG.info("[FLF-UIApi] probe provider: {} value={}", ctx.pageId(), ctx.value("probe"));
+        });
+        api.registerExecutor(Identifier.of("flf-ui-api", "probe"), ctx ->
+                LOG.info("[FLF-UIApi] probe executor: {} value={}", ctx.pageId(), ctx.value("probe")));
+        api.onPage(page, node -> LOG.info("[FLF-UIApi] probe page hook: {}", api.pageId(node)));
     }
 }

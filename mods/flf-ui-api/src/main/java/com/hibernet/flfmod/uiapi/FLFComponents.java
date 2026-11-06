@@ -51,13 +51,20 @@ public final class FLFComponents {
         if (reflected != null) {
             return reflected;
         }
-        if (page instanceof SpinnerPane spinnerPane && spinnerPane.getContent() instanceof Pane content) {
-            Pane scrollContent = findScrollContent(content, 0);
-            if (scrollContent != null) {
-                return scrollContent;
+        if (page instanceof SpinnerPane spinnerPane) {
+            Node contentNode = spinnerPane.getContent();
+            if (contentNode instanceof ScrollPane scrollPane
+                    && scrollPane.getContent() instanceof Pane content) {
+                return content;
             }
-            VBox vbox = findFirstVBox(content, 0);
-            return vbox != null ? vbox : content;
+            if (contentNode instanceof Pane content) {
+                Pane scrollContent = findScrollContent(content, 0);
+                if (scrollContent != null) {
+                    return scrollContent;
+                }
+                VBox vbox = findFirstVBox(content, 0);
+                return vbox != null ? vbox : content;
+            }
         }
         if (page instanceof DecoratorAnimatedPage animatedPage) {
             return animatedPage.getCenter();
@@ -138,7 +145,13 @@ public final class FLFComponents {
 
     /// 带帮助提示的分区标题。
     public static Node title(String text, String help) {
-        return ComponentList.createComponentListTitle(text, help);
+        // 3.16 有 (String, String) 重载，3.14/3.15 只有 (String)；反射避免编译期绑定。
+        try {
+            var method = ComponentList.class.getMethod("createComponentListTitle", String.class, String.class);
+            return (Node) method.invoke(null, text, help);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return ComponentList.createComponentListTitle(text);
+        }
     }
 
     /// 一个卡片容器：把多行内容放进同一个圆角卡片。

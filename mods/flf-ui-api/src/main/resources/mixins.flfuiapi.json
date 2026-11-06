@@ -1,5 +1,5 @@
 {
-  "required": true,
+  "required": false,
   "minVersion": "0.8",
   "package": "com.hibernet.flfmod.uiapi.mixin",
   "compatibilityLevel": "JAVA_17",
@@ -9,6 +9,7 @@
     "MixinDecoratorController",
     "MixinSettingsPage",
     "MixinGameSettingsPage",
+    "MixinVersionSettingsPage",
     "MixinMainPage",
     "MixinListPageBase",
     "MixinSpinnerPane",

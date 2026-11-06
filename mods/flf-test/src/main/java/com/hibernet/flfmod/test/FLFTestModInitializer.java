@@ -8,11 +8,13 @@ import com.hibernet.flfmod.api.event.InstanceEvents;
 import com.hibernet.flfmod.api.event.LifecycleEvents;
 import com.hibernet.flfmod.api.launch.LaunchStrategies;
 import com.hibernet.flfmod.api.modpack.ModpackTypes;
+import com.hibernet.flfmod.api.registry.Identifier;
 import com.hibernet.flfmod.uiapi.FLFComponents;
 import com.hibernet.flfmod.uiapi.FLFHMCLUIApi;
 import com.hibernet.flfmod.uiapi.FLFHMCLUIApi.SettingsArea;
 import com.hibernet.flfmod.uiapi.FLFPage;
 import com.hibernet.flfmod.uiapi.UiEvents;
+import com.hibernet.flfmod.uiapi.UiLocations;
 import javafx.application.Platform;
 import javafx.scene.control.Label;
 import net.fabricmc.api.ModInitializer;
@@ -96,6 +98,26 @@ public final class FLFTestModInitializer implements ModInitializer {
 
         // 仅测试用：验证 DOWNLOAD / ABOUT 两个新增区域；正式环境不会默认注入。
         if (Boolean.getBoolean("flf.test.extraAreas")) {
+            Identifier downloadPage = UiLocations.SETTINGS_DOWNLOAD;
+            api.registerInitializer(downloadPage, ctx -> {
+                ctx.initial("probe", "initial");
+                Log.info(LOG, "初始化器触发: %s initial=%s", ctx.pageId(), ctx.initial("probe"));
+            });
+            api.registerDataProvider(downloadPage, ctx -> {
+                ctx.provide("probe", "runtime");
+                ctx.add(FLFComponents.card(
+                        FLFComponents.label("数据提供器: " + ctx.value("probe")),
+                        FLFComponents.button("执行器测试", () -> {
+                            boolean ok = api.execute(Identifier.of("flf-test", "probe"), ctx.page());
+                            Log.info(LOG, "执行器触发: ok=%s", ok);
+                        })));
+                // 自动触发一次，保证无鼠标环境下也能验证执行器链路。
+                api.execute(Identifier.of("flf-test", "probe"), ctx.page());
+                Log.info(LOG, "数据提供器触发: %s value=%s", ctx.pageId(), ctx.value("probe"));
+            });
+            api.registerExecutor(Identifier.of("flf-test", "probe"),
+                    ctx -> Log.info(LOG, "执行器执行: %s value=%s", ctx.pageId(), ctx.value("probe")));
+
             api.registerSettingsSection(SettingsArea.DOWNLOAD, "FLF 下载设置测试",
                     FLFComponents.card(
                             FLFComponents.label("这一行来自 flf-test mod（下载设置页）。"),
@@ -104,6 +126,7 @@ public final class FLFTestModInitializer implements ModInitializer {
                     FLFComponents.card(
                             FLFComponents.label("这一行来自 flf-test mod（关于页）。"),
                             FLFComponents.label("验证 registerSettingsSection(ABOUT, …)。")));
+            api.onPage(downloadPage, page -> Log.info(LOG, "位置钩子触发: %s", api.pageId(page)));
             api.onPageCreated(DownloadSettingsPage.class, page ->
                     Log.info(LOG, "页面钩子触发: DownloadSettingsPage"));
             api.onPageCreated(AboutPage.class, page ->

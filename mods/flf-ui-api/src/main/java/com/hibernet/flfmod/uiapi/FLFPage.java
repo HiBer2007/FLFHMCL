@@ -44,8 +44,9 @@ public class FLFPage extends DecoratorAnimatedPage implements DecoratorPage {
 
     /// 动态修改标题。
     public void setTitle(String title) {
-        State old = state.get();
-        state.set(new State(title, old.titleNode(), old.backable(), old.refreshable(), old.animate(), old.leftPaneWidth()));
+        // 3.16 的 State 是 record（title()/backable()…），3.14/3.15 是普通类
+        // （getTitle()/isBackable()…）；这里不读取旧字段，避免编译期绑定到某一版。
+        state.set(new State(title, null, true, false, true));
     }
 
     private static Node scrolling(Node content) {

@@ -14,7 +14,6 @@ import org.jackhuang.hmcl.ui.SVG;
 import org.jackhuang.hmcl.ui.construct.AdvancedListBox;
 import org.jackhuang.hmcl.ui.construct.AdvancedListItem;
 import org.jackhuang.hmcl.ui.construct.ComponentList;
-import org.jackhuang.hmcl.ui.game.GameSettingsPage;
 import org.jackhuang.hmcl.ui.main.AboutPage;
 import org.jackhuang.hmcl.ui.main.DownloadSettingsPage;
 import org.jackhuang.hmcl.ui.main.HelpPage;
@@ -158,19 +157,50 @@ public final class FLFHMCLUIApi {
         ABOUT(AboutPage.class, "关于"),
         /// 帮助页（{@code HelpPage}）。
         HELP(HelpPage.class, "帮助"),
-        /// 游戏设置（{@code GameSettingsPage}：全局预设与单实例设置共用同一页面类）。
-        GAME(GameSettingsPage.class, "游戏/实例设置");
+        /// 游戏设置：3.16 是 {@code ui.game.GameSettingsPage}，
+        /// 3.14/3.15 是 {@code ui.versions.VersionSettingsPage}；用类名匹配避免
+        /// 编译期引用 3.14 不存在的类。
+        GAME("游戏/实例设置",
+                "org.jackhuang.hmcl.ui.game.GameSettingsPage",
+                "org.jackhuang.hmcl.ui.versions.VersionSettingsPage");
 
-        private final Class<?> pageType;
+        private final List<String> pageClassNames;
         private final String displayName;
 
         SettingsArea(Class<?> pageType, String displayName) {
-            this.pageType = pageType;
+            this.pageClassNames = List.of(pageType.getName());
             this.displayName = displayName;
         }
 
+        SettingsArea(String displayName, String... pageClassNames) {
+            this.pageClassNames = List.of(pageClassNames);
+            this.displayName = displayName;
+        }
+
+        /// 兼容旧调用：返回第一个当前 HMCL 存在的页面类；不存在时返回 null。
         public Class<?> pageType() {
-            return pageType;
+            for (String name : pageClassNames) {
+                try {
+                    return Class.forName(name);
+                } catch (ClassNotFoundException ignored) {
+                }
+            }
+            return null;
+        }
+
+        public boolean matches(Object page) {
+            if (page == null) {
+                return false;
+            }
+            for (Class<?> type = page.getClass(); type != null && type != Object.class;
+                 type = type.getSuperclass()) {
+                for (String name : pageClassNames) {
+                    if (type.getName().equals(name)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         public String displayName() {
@@ -591,6 +621,17 @@ public final class FLFHMCLUIApi {
         dispatchPageCreated(page, contentContainer, 0);
     }
 
+    private boolean hasSettingsSectionsFor(Node page) {
+        synchronized (this) {
+            for (Map.Entry<SettingsArea, List<Section>> entry : settingsSections.entrySet()) {
+                if (!entry.getValue().isEmpty() && entry.getKey().matches(page)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /// 页面创建派发。部分页面（如 AboutPage 的 SpinnerPane）在构造返回时内容还没
     /// 装进 `content`，此时容器为 null；这里在 FX 队列里轮询最多 80 个脉冲，拿到
     /// 容器后再执行设置分组/hook，避免“节点被后续初始化覆盖”或静默丢失。
@@ -608,7 +649,8 @@ public final class FLFHMCLUIApi {
             Pane container = contentContainer != null
                     ? contentContainer
                     : FLFComponents.contentContainer(page);
-            if (container == null && attempt < 80) {
+            int maxAttempts = hasSettingsSectionsFor(page) ? 600 : 80;
+            if (container == null && attempt < maxAttempts) {
                 dispatchPageCreated(page, null, attempt + 1);
                 return;
             }
@@ -694,7 +736,7 @@ public final class FLFHMCLUIApi {
             snapshot = new ArrayList<>(livePages.entrySet());
         }
         for (Map.Entry<Node, Pane> entry : snapshot) {
-            if (area.pageType().isInstance(entry.getKey())) {
+            if (area.matches(entry.getKey())) {
                 applySection(entry.getKey(), entry.getValue(), section);
             }
         }
@@ -707,7 +749,7 @@ public final class FLFHMCLUIApi {
         List<Section> pending = new ArrayList<>();
         synchronized (this) {
             for (Map.Entry<SettingsArea, List<Section>> entry : settingsSections.entrySet()) {
-                if (entry.getKey().pageType().isInstance(page)) {
+                if (entry.getKey().matches(page)) {
                     pending.addAll(entry.getValue());
                 }
             }
