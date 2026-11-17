@@ -51,7 +51,7 @@ val compileLibraries = files(
 )
 
 dependencies {
-    implementation("com.hibernet:mclhr:2.1.0")
+    implementation("com.hibernet:mclhr:2.2.0")
     compileOnly(compileLibraries)
 }
 

@@ -36,9 +36,11 @@ Write-Host "驱动目录: $DriversDir"
 # 外部模组目录（验证「模组可以不放在实例 mods/ 里」）
 $sharedFabricMods = Join-Path $Root "shared-mods"
 $sharedNeoMods = Join-Path $Root "shared-mods-neoforge"
-New-Item -ItemType Directory -Force $sharedFabricMods, $sharedNeoMods | Out-Null
+$sharedForgeMods = Join-Path $Root "shared-mods-forge"
+New-Item -ItemType Directory -Force $sharedFabricMods, $sharedNeoMods, $sharedForgeMods | Out-Null
 Copy-Item (Join-Path $Root "build/test-fabric-mod.jar") $sharedFabricMods -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $Root "build/test-neoforge-mod.jar") $sharedNeoMods -Force -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $Root "build/test-forge-mod.jar") $sharedForgeMods -Force -ErrorAction SilentlyContinue
 
 # 清理上次异常中断留下的服务端进程：
 #  - 命令行里带测试目录的 java 进程（启动器 + 常规服务端）
@@ -96,6 +98,8 @@ function Invoke-Scenario {
         [string[]]$ModDirs = @(),
         [switch]$Agent,
         [switch]$Drivers,
+        [switch]$NoDrivers,
+        [switch]$Materialize,
         [string]$Side = "server"
     )
     $instancePath = Join-Path $Root "installs/$Instance"
@@ -120,6 +124,8 @@ function Invoke-Scenario {
     if ($Version) { $arguments += @("--version", $Version) }
     if ($Agent) { $arguments += @("--agent", $MclhrJar) }
     if ($Drivers) { $arguments += @("--drivers", $DriversDir) }
+    if ($NoDrivers) { $arguments += @("--no-drivers") }
+    if ($Materialize) { $arguments += @("--materialize") }
     foreach ($dir in $ModDirs) { $arguments += @("--mod-dir", $dir) }
 
     $started = Get-Date
@@ -213,6 +219,15 @@ if (-not $SkipNeoForge -and (Test-Path (Join-Path $sharedNeoMods "test-neoforge-
 }
 # 12) Forge 1.20.1：agent 相位 + 驱动（ApplyJvm）
 Invoke-Scenario -Name "forge-1.20.1-agent-driver" -Instance $forgeInstance -Java $Java17 -StopOn "Done (" -Agent -Drivers
+# 13) Forge 1.20.1：外部目录物化进 mods/（Forge 无 fml.modFolders）
+if (Test-Path (Join-Path $sharedForgeMods "test-forge-mod.jar")) {
+    Invoke-Scenario -Name "forge-1.20.1-materialize" -Instance $forgeInstance -Java $Java17 `
+        -StopOn "[MCLHR-TEST] jarjar-nested ok" -Mods @() -ModDirs @($sharedForgeMods) -Materialize
+} else {
+    $results.Add([pscustomobject]@{ Name = "forge-1.20.1-materialize"; Status = "SKIP"; Detail = "缺少 test-forge-mod.jar" })
+}
+# 14) 内置 fallback（--no-drivers）：确认逃生路径仍可用
+Invoke-Scenario -Name "forge-1.20.1-builtin" -Instance $forgeInstance -Java $Java17 -StopOn "Done (" -NoDrivers
 
 Write-Host ""
 Write-Host "================ mclhr Minecraft 无头验证 ================"
