@@ -75,7 +75,9 @@ Minecraft 的启动方式在过去十年换了四代，启动器必须「按代�
   （这是本次实测踩到的第一个坑：占位符没换，Forge 的 agent 计划里出现了字面量 `${classpath}`）；
 - Fabric 的 profile（`https://meta.fabricmc.net/v2/versions/loader/<mc>/<loader>/profile/json`）
   `inheritsFrom` 原版，`mainClass` 是 `net.fabricmc.loader.impl.launch.knot.KnotClient`；
-  服务端则要换成 `KnotServer`，并补 `net.fabricmc:intermediary:<mc>`（26.3 起该 jar 是空映射，见 §5.6）。
+  服务端则要换成 `KnotServer`，并补 `net.fabricmc:intermediary:<mc>`。
+  注意 26.3 的 intermediary jar 只有 25 字节（空 mappings，Fabric meta 报 `0.0.0`），
+  仍然要放进 classpath，但不要指望它做重映射。
 
 实测的 Fabric 26.3 服务端命令行（由 mclhr 生成）：
 

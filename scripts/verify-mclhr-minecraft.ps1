@@ -129,6 +129,13 @@ $ffapi = Get-ChildItem $downloads -Filter "fabric-api-*.jar" | Select-Object -Fi
 $forgeMod = Join-Path $build "test-forge-mod.jar"
 $fabricMod = Join-Path $build "test-fabric-mod.jar"
 
+if (-not (Test-Path $forgeMod) -or -not (Test-Path $fabricMod)) {
+    Write-Host "构建验证用测试模组（Fabric JiJ / Forge JarJar）..."
+    & pwsh -NoProfile -File (Join-Path $PSScriptRoot "build-mclhr-testmods.ps1") `
+        -Root $Root -JavaHome (Split-Path (Split-Path $Java21))
+    if ($LASTEXITCODE -ne 0) { throw "测试模组构建失败" }
+}
+
 $forgeInstance = "forge-1.20.1"
 $connectorMods = @($forgeMod, $fabricMod)
 if ($connector) { $connectorMods += $connector.FullName }
