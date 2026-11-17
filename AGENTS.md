@@ -14,6 +14,10 @@
 - `extensions/` 存放**独立业务模组**（SSO、实例同步等），每个都是独立 git 仓库，**不属于本仓库**：
   不要在这里做改动、不要提交、不要把它们加回 `settings.gradle.kts` 或版本目录；
   本仓库的 `buildAll` / `installMods` 也不负责构建或清理它们。
+- `third_party/mclhr/` 是**独立项目 mclhr** 的子模块检出（同一上游仓库）。
+  它的文档（`README` / `DESIGN` / `PLAN` / `MINECRAFT`）、验证脚本（`scripts/`）与测试模组
+  （`testmods/`）都归它自己维护；本仓库只作为消费方（`agent` 依赖 + 对接文档），
+  不要把 mclhr 的功能代码或测试资产放进本仓库的 `scripts/`、`docs/`。
 
 ## 常用命令
 

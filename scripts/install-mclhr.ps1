@@ -18,7 +18,7 @@ New-Item -ItemType Directory -Force $tools, $drivers | Out-Null
 
 Push-Location $MclhrRepo
 try {
-    # 2.x：构建 core + drivers；不要构建旧 K:\mclhr
+    # 2.x：构建 core + drivers（来源：工作区子模块）
     .\build.ps1
     $jar = Join-Path $MclhrRepo "build\mclhr.jar"
     if (-not (Test-Path $jar)) {
