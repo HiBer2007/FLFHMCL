@@ -1,15 +1,18 @@
 # 构建 mclhr 的无头验证模组（不依赖 ForgeGradle / Fabric Loom）。
 #
 # 产物：
-#   <Root>/build/test-fabric-mod.jar   Fabric 模组 + JiJ 嵌套 mod
-#   <Root>/build/test-forge-mod.jar    Forge 模组 + JarJar 嵌套库
+#   <Root>/build/test-fabric-mod.jar    Fabric 模组 + JiJ 嵌套 mod
+#   <Root>/build/test-forge-mod.jar     Forge 模组 + JarJar 嵌套库
+#   <Root>/build/test-neoforge-mod.jar  NeoForge 模组（需要 JDK 25 编译）
 #
 # 依赖（来自测试目录）：
 #   <Root>/downloads/fabric-libs/fabric-loader-*.jar   （ModInitializer）
 #   <Root>/installs/forge-1.20.1/libraries/.../javafmllanguage-*.jar （@Mod 注解）
+#   <Root>/installs/neoforge-26.3/libraries/net/neoforged/...       （@Mod 注解，Java 25）
 param(
     [string]$Root = "K:\MCLHR-MC-TEST",
-    [string]$JavaHome = $env:JAVA_HOME
+    [string]$JavaHome = $env:JAVA_HOME,
+    [string]$Java25Home = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -75,6 +78,42 @@ Copy-Item (Join-Path $src "forge/META-INF/jarjar/metadata.json") (Join-Path $for
 New-Jar (Join-Path $forgeMain "META-INF/jarjar/nestedforge-1.0.0.jar") $forgeNested
 New-Jar (Join-Path $out "test-forge-mod.jar") $forgeMain
 
+# ---------------- NeoForge（Java 25） ----------------
+$neoforgeLibs = Join-Path $Root "installs/neoforge-26.3/libraries"
+$neoforgeLoader = Get-ChildItem (Join-Path $neoforgeLibs "net/neoforged/fancymodloader/loader") -Recurse -Filter "loader-*.jar" -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+if (-not $neoforgeLoader) {
+    Write-Host "跳过 NeoForge 模组：未安装 NeoForge 26.3"
+} else {
+    if (-not $Java25Home) {
+        $candidate = Get-ChildItem "C:\Program Files\Microsoft" -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like "jdk-25*" } | Sort-Object Name -Descending | Select-Object -First 1
+        if ($candidate) { $Java25Home = $candidate.FullName }
+    }
+    if (-not $Java25Home -or -not (Test-Path (Join-Path $Java25Home "bin\javac.exe"))) {
+        throw "NeoForge 26.3 的类需要 Java 25 编译（-Java25Home）"
+    }
+    $javac25 = Join-Path $Java25Home "bin\javac.exe"
+    $jar25 = Join-Path $Java25Home "bin\jar.exe"
+    $neoforgeUniversal = Get-ChildItem (Join-Path $neoforgeLibs "net/neoforged/neoforge") -Recurse -Filter "*-universal.jar" |
+        Select-Object -First 1
+    $neoforgeApi = Get-ChildItem (Join-Path $neoforgeLibs "net/neoforged/mergetool") -Recurse -Filter "*-api.jar" |
+        Select-Object -First 1
+    $neoforgeMain = Join-Path $tmp "neoforge-main"
+    Remove-Item $neoforgeMain -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force $neoforgeMain | Out-Null
+    & $javac25 --release 25 -encoding UTF-8 `
+        -cp "$($neoforgeLoader.FullName);$($neoforgeUniversal.FullName);$($neoforgeApi.FullName)" `
+        -d $neoforgeMain (Join-Path $src "neoforge/src/mclhrtest/neoforge/NeoForgeTestMod.java")
+    if ($LASTEXITCODE -ne 0) { throw "javac neoforge 失败" }
+    Copy-Item (Join-Path $src "neoforge/resources/*") $neoforgeMain -Recurse -Force
+    New-Jar (Join-Path $out "test-neoforge-mod.jar") $neoforgeMain
+    $neoforgeBuilt = $true
+}
+
 Write-Host "已生成:"
 Write-Host "  $(Join-Path $out 'test-fabric-mod.jar')"
 Write-Host "  $(Join-Path $out 'test-forge-mod.jar')"
+if ($neoforgeBuilt) {
+    Write-Host "  $(Join-Path $out 'test-neoforge-mod.jar')"
+}

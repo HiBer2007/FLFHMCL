@@ -33,6 +33,13 @@ if (-not $DriversDir) {
 }
 Write-Host "驱动目录: $DriversDir"
 
+# 外部模组目录（验证「模组可以不放在实例 mods/ 里」）
+$sharedFabricMods = Join-Path $Root "shared-mods"
+$sharedNeoMods = Join-Path $Root "shared-mods-neoforge"
+New-Item -ItemType Directory -Force $sharedFabricMods, $sharedNeoMods | Out-Null
+Copy-Item (Join-Path $Root "build/test-fabric-mod.jar") $sharedFabricMods -Force -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $Root "build/test-neoforge-mod.jar") $sharedNeoMods -Force -ErrorAction SilentlyContinue
+
 # 清理上次异常中断留下的服务端进程：
 #  - 命令行里带测试目录的 java 进程（启动器 + 常规服务端）
 #  - 占用 25565 的进程（agent-only 模式下的服务端命令行不含测试目录，只能按端口找）
@@ -86,6 +93,7 @@ function Invoke-Scenario {
         [string]$Version,
         [string]$StopOn,
         [string[]]$Mods = @(),
+        [string[]]$ModDirs = @(),
         [switch]$Agent,
         [switch]$Drivers,
         [string]$Side = "server"
@@ -112,6 +120,7 @@ function Invoke-Scenario {
     if ($Version) { $arguments += @("--version", $Version) }
     if ($Agent) { $arguments += @("--agent", $MclhrJar) }
     if ($Drivers) { $arguments += @("--drivers", $DriversDir) }
+    foreach ($dir in $ModDirs) { $arguments += @("--mod-dir", $dir) }
 
     $started = Get-Date
     $output = & $Java21 @arguments 2>&1
@@ -181,10 +190,29 @@ if (Test-Path $DriversDir) {
 if (-not $SkipNeoForge) {
     Invoke-Scenario -Name "neoforge-26.3-boot" -Instance "neoforge-26.3" -Java $Java25 -StopOn "Done ("
 }
-# 8) Forge 26.3：shim jar（-jar）
+# 9) Forge 26.3：shim jar（-jar）
 if (-not $SkipForge26) {
     Invoke-Scenario -Name "forge-26.3-shim" -Instance "forge-26.3" -Java $Java25 -StopOn "Done ("
 }
+
+# 10) Fabric 26.3：模组放在实例外的目录（fabric.addMods）
+if (Test-Path (Join-Path $sharedFabricMods "test-fabric-mod.jar")) {
+    Invoke-Scenario -Name "fabric-26.3-moddir-driver" -Instance "fabric-26.3" -Java $Java25 `
+        -Version "fabric-loader-0.20.1-26.3" -StopOn "[MCLHR-TEST] jij-nested ok" `
+        -Mods @() -ModDirs @($sharedFabricMods) -Drivers
+} else {
+    $results.Add([pscustomobject]@{ Name = "fabric-26.3-moddir-driver"; Status = "SKIP"; Detail = "缺少 test-fabric-mod.jar" })
+}
+# 11) NeoForge 26.3：模组放在实例外的目录（fml.modFolders，驱动展开为 jar）
+if (-not $SkipNeoForge -and (Test-Path (Join-Path $sharedNeoMods "test-neoforge-mod.jar"))) {
+    Invoke-Scenario -Name "neoforge-26.3-moddir-driver" -Instance "neoforge-26.3" -Java $Java25 `
+        -StopOn "[MCLHR-TEST] neoforge-mod loaded from external directory" `
+        -Mods @() -ModDirs @($sharedNeoMods) -Drivers
+} else {
+    $results.Add([pscustomobject]@{ Name = "neoforge-26.3-moddir-driver"; Status = "SKIP"; Detail = "缺少 test-neoforge-mod.jar" })
+}
+# 12) Forge 1.20.1：agent 相位 + 驱动（ApplyJvm）
+Invoke-Scenario -Name "forge-1.20.1-agent-driver" -Instance $forgeInstance -Java $Java17 -StopOn "Done (" -Agent -Drivers
 
 Write-Host ""
 Write-Host "================ mclhr Minecraft 无头验证 ================"
