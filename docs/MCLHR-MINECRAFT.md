@@ -362,9 +362,9 @@ java -jar mclhr.jar mc plan --instance <dir> --side server --print agent --out p
 java -javaagent:mclhr.jar=plan.json -p ... cpw.mods.bootstraplauncher.BootstrapLauncher ...
 ```
 
-### 5.4 加载器驱动（2.0 / 2.1）
+### 5.4 加载器驱动（2.0 / 2.1 / 2.2）
 
-2.0 把「加载器差异」从 core 的 if/else 里抽成独立 jar；2.1 补齐 agent 相位：
+2.0 把「加载器差异」从 core 的 if/else 里抽成独立 jar；2.1 补齐 agent 相位；2.2 内嵌驱动并补齐物化 / 校验：
 
 ```
 mclhr-ld-spi              Driver / MclhrBus / Operation / ComposeLaunch / ApplyJvm / DTO / MclhrLog
@@ -377,21 +377,25 @@ mclhr (core)              DefaultMclhrBus、DriverRegistry、DriverClassLoader�
 - 两相总线：`ComposeLaunch`（启动器进程产命令行）+ `ApplyJvm`（游戏 premain 改 JVM）；
 - 驱动只能「贡献数据 + 抛错」，不能 veto / 替换流程；
 - 驱动隔离：child-first ClassLoader，父加载器只暴露 `com.hibernet.mclhr.ld.*` 与 JDK；
-- 内置路径保留为 fallback：不传 `--drivers` 时自动用 `<instance>/.mclhr/drivers`（若存在），
-  `--no-drivers` 强制内置；
+- 驱动默认：`--drivers` → `<instance>/.mclhr/drivers` → core 内嵌驱动；内置路径只在
+  `--no-drivers` 时作为逃生路径；
 - `mc check`（默认随 plan/run）做制品完整性：缺失 / 重复 / 损坏 / 声明类，
   不做依赖、side、能力、mod id 判定。
 
-**额外 mod 目录**（`--mod-dir`，2.1 实跑验证）：
+**额外 mod 目录**（`--mod-dir`）：
 
 | 加载器 | 机制 | 已验证 |
 | --- | --- | --- |
 | Fabric | `fabric.addMods`（目录） | ✅ 外部目录模组 + JiJ 嵌套 |
 | NeoForge | `fml.modFolders`（jar 列表；驱动把目录展开成 jar） | ✅ 外部目录模组打印标记 |
-| Forge | 无等价属性 | ⚠️ 驱动明确告警，只能物化到 `mods/` |
+| Forge | 无等价属性 → `mc mods sync --materialize` 物化进 `mods/` | ✅ 硬链接 + JarJar 嵌套库解析 |
 
 > NeoForge 注意：`fml.modFolders` 接受的是 **jar 文件路径**（`InDevFolderLocator` 直接按文件处理），
 > 传目录会得到 `is not a valid mod file`；驱动已处理该差异。
+>
+> 物化（2.2）：`mc mods sync --instance <dir> --mod-dir <dir> [--mode link|copy|symlink] [--prune] [--dry-run]`；
+> `--materialize` 让 `plan` / `run` 先同步再启动。状态在 `<instance>/.mclhr/materialized.json`，
+> 只清理 mclhr 自己创建且未被修改的文件。
 
 ---
 
@@ -432,8 +436,10 @@ mclhr (core)              DefaultMclhrBus、DriverRegistry、DriverClassLoader�
 | 10 | Fabric 26.3 + 外部 mod 目录（`fabric.addMods`） | `[MCLHR-TEST] jij-nested ok` | ✅ 9.7s |
 | 11 | NeoForge 26.3 + 外部 mod 目录（`fml.modFolders`） | `[MCLHR-TEST] neoforge-mod loaded from external directory` | ✅ 20.0s |
 | 12 | Forge 1.20.1 + agent + 驱动（`ApplyJvm`） | `Done (` | ✅ 23.0s |
+| 13 | Forge 1.20.1 + 外部目录物化进 `mods/` | `[MCLHR-TEST] jarjar-nested ok` | ✅ 23.9s |
+| 14 | Forge 1.20.1 + 内置 fallback（`--no-drivers`） | `Done (` | ✅ 24.7s |
 
-**12/12 通过**（单场景 10–27s；日志在 `<Root>/logs/<场景>.log`）。
+**14/14 通过**（单场景 10–28s；日志在 `<Root>/logs/<场景>.log`）。
 
 环境：Windows 11、JDK 17.0.4 / 21.0.5 / 25.0.3；Minecraft 1.20.1 / 26.3；
 Forge 47.4.29 / 66.1.8；NeoForge 26.3.0.103；Fabric Loader 0.20.1；Connector 1.0.0-beta.49+1.20.1；
@@ -507,6 +513,20 @@ java -cp mclhr.jar com.hibernet.mclhr.ext.minecraft.McCli run `
 # 7) 完整性预检
 java -cp mclhr.jar com.hibernet.mclhr.ext.minecraft.McCli check `
   --instance <dir> --side server --deep
+
+# 8) 外部 mod 目录物化（Forge）
+java -cp mclhr.jar com.hibernet.mclhr.ext.minecraft.McCli mods sync `
+  --instance <dir> --mod-dir <外部目录> --mode link --prune
+java -cp mclhr.jar com.hibernet.mclhr.ext.minecraft.McCli run `
+  --instance <dir> --side server --mod-dir <外部目录> --materialize `
+  --extra-arg nogui --stop-on "Done (" --timeout 300
+
+# 9) 内嵌驱动与校验
+java -cp mclhr.jar com.hibernet.mclhr.ext.minecraft.McCli drivers --instance <dir>
+java -cp mclhr.jar com.hibernet.mclhr.ext.minecraft.McCli drivers `
+  --instance <dir> --write-hashes drivers.sha256
+java -cp mclhr.jar com.hibernet.mclhr.ext.minecraft.McCli drivers `
+  --instance <dir> --verify drivers.sha256
 ```
 
 ---

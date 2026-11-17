@@ -36,7 +36,7 @@ includeBuild("../third_party/mclhr")
 ```kotlin
 // agent/build.gradle.kts
 dependencies {
-    implementation("com.hibernet:mclhr:2.1.0")
+    implementation("com.hibernet:mclhr:2.2.0")
 }
 ```
 
@@ -90,6 +90,7 @@ java -jar mclhr.jar resolve --library org.example:engine:1.0 --store .flfhmcl/li
 | `mc plan --instance <dir> --side client\|server` | 生成启动计划（`--print command\|argfile\|bat\|desc\|json\|agent`） |
 | `mc run --instance <dir> --side server` | 真正执行计划；命中 `--stop-on` 后发 `stop`（无头验证） |
 | `mc check --instance <dir>` | 制品完整性预检（缺失 / 重复 / 损坏 / 声明类），默认随 plan/run 执行 |
+| `mc mods sync --instance <dir> --mod-dir <dir>` | 把外部 mod 目录物化到 `mods/`（link/copy/symlink） |
 | `mc drivers --drivers <dir>` | 列出已加载的加载器驱动 |
 | `mc mods --instance <dir>` | 扫描 `mods/`：fabric.mod.json / mods.toml / JarJar / JiJ |
 | `mc doctor --instance <dir>` | 信雅互联（Connector）与 FFAPI 的诊断 |
@@ -103,24 +104,26 @@ java -jar mclhr.jar resolve --library org.example:engine:1.0 --store .flfhmcl/li
 - **模组**：只读扫描，不把模组或嵌套 jar 塞进 classpath（JarJar / JiJ 由加载器自己处理）；
 - **agent**：`-javaagent:mclhr.jar=plan.json` 在 premain 应用 classpath / 属性 / opens。
 
-### 加载器驱动（2.0 / 2.1）
+### 加载器驱动（2.0 / 2.1 / 2.2）
 
 ```
 mclhr-ld-spi            驱动契约 + 类型化操作总线 + DTO + 日志（独立版本）
 mclhr-driver-fabric     Knot / intermediary / fabric.addMods
 mclhr-driver-forge      libraryDirectory（Forge 无额外 mod 目录属性）
 mclhr-driver-neoforge   libraryDirectory / fml.modFolders
-mclhr (core)            总线实现、隔离加载、完整性检查、内置 fallback
+mclhr (core)            总线实现、隔离加载、完整性检查、内嵌驱动、内置 fallback
 ```
 
 - 两相总线：`ComposeLaunch`（启动器进程产命令行）与 `ApplyJvm`（premain 改 JVM）；
 - 驱动只能「贡献 + 抛错」，不能替换流程；
 - 每个驱动独立 ClassLoader（child-first），父加载器只暴露 `com.hibernet.mclhr.ld.*`；
-- 用法：`mc plan --drivers build/drivers`；不传时自动用 `<instance>/.mclhr/drivers`，
-  `--no-drivers` 强制内置 fallback；
+- 驱动默认：`--drivers` → `<instance>/.mclhr/drivers` → **core 内嵌驱动**；
+  `--no-drivers` 才走内置 fallback；
 - 额外 mod 目录：`--mod-dir <dir>`。Fabric → `fabric.addMods`（目录）；
-  NeoForge → `fml.modFolders`（驱动展开为 jar）；Forge 无等价属性（驱动显式告警）；
-- agent 相位：`-Dmclhr.drivers=<dirs>`，premain 加载驱动并派发 `ApplyJvm`。
+  NeoForge → `fml.modFolders`（驱动展开为 jar）；Forge 无等价属性 →
+  用 `mc mods sync --materialize` 物化进 `mods/`；
+- agent 相位：`-Dmclhr.drivers=<dirs>`；未指定时 agent 也用内嵌驱动；
+- 驱动校验：`mc drivers --write-hashes <file>` / `--verify <file>`（SHA-256）。
 
 日志：`MclhrLog` 统一出口，宿主可 `setSink` 桥接 log4j；无 SLF4J 时退化 stderr；
 `-Dmclhr.log.level=DEBUG` 打开明细（扫描逐 jar、驱动挂载、预检进度）。
@@ -132,7 +135,7 @@ pwsh -NoProfile -File scripts\verify-mclhr-minecraft.ps1
 ```
 
 覆盖 Forge 1.20.1（args 文件 + JarJar）、信雅互联（Connector + FFAPI + Fabric JiJ，含 agent 模式）、
-Fabric 26.3（内置 / agent-only / 驱动 / 外部 mod 目录）、NeoForge 26.3（含外部 mod 目录）、Forge 26.3（shim）、Forge 1.20.1（agent + 驱动）。详见
+Fabric 26.3（内置 / agent-only / 驱动 / 外部 mod 目录）、NeoForge 26.3（含外部 mod 目录）、Forge 26.3（shim）、Forge 1.20.1（agent + 驱动 / 物化 / 内置 fallback）。详见
 [MCLHR-MINECRAFT.md](MCLHR-MINECRAFT.md)。
 
 ## 实测

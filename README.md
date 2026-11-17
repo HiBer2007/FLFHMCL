@@ -21,7 +21,7 @@ HMCL（无扩展接口）
 | **FLF API** | HMCL 的 **Fabric API 式扩展层**：事件总线、注册表、UI/账号/下载/整合包接口。它让 mod 不必直接依赖 HMCL 内部类，从而能跨 HMCL 版本为 HMCL 提供服务。 |
 | **跨版本兼容** | **维护手段，不是目的。** 目的是让 HMCL 上的 Fabric 生态可持续维护，而不是为了兼容而兼容。 |
 | **FLFHMCLauncher** | **外壳 / 高阶入口**：环境配置、快速启动、版本隔离、缓存等。不是 FLFHMCL 的核心。 |
-| **mclhr** | **底层技术手段之一**：共享库解析、按需加载 JavaFX / Fabric 依赖；2.1 起提供 Minecraft 启动计划（版本 JSON / 安装器 args）、制品完整性预检、`-javaagent` 补齐层、两相 **loader-driver** 总线（`ComposeLaunch` / `ApplyJvm`）与独立驱动 jar（Fabric / Forge / NeoForge，支持外部 mod 目录）。 |
+| **mclhr** | **底层技术手段之一**：共享库解析、按需加载 JavaFX / Fabric 依赖；2.2 起提供 Minecraft 启动计划（版本 JSON / 安装器 args）、制品完整性预检、`-javaagent` 补齐层、两相 **loader-driver** 总线（`ComposeLaunch` / `ApplyJvm`，内嵌 Fabric / Forge / NeoForge 驱动）、mod 目录物化（`mc mods sync`）与驱动 SHA-256 校验。 |
 
 > FLFHMCL 不是“另一个启动器”，也不是“跨版本兼容框架”；它首先是一个 **Fabric 运行时加载器**。
 > 跨版本能力来自 FLF API 的抽象层和运行时的兼容维护。
