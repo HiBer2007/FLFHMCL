@@ -362,6 +362,22 @@ java -jar mclhr.jar mc plan --instance <dir> --side server --print agent --out p
 java -javaagent:mclhr.jar=plan.json -p ... cpw.mods.bootstraplauncher.BootstrapLauncher ...
 ```
 
+### 5.4 加载器驱动（2.0）
+
+2.0 把「加载器差异」从 core 的 if/else 里抽成独立 jar：
+
+```
+mclhr-ld-spi              Driver / MclhrBus / Operation / ComposeLaunch / DTO / MclhrLog
+mclhr-driver-fabric       subscribe(ComposeLaunch) → KnotServer / intermediary / gameJarPath
+mclhr (core)              DefaultMclhrBus、DriverRegistry、DriverClassLoader、IntegrityChecker
+```
+
+- 驱动只能「贡献数据 + 抛错」，不能 veto / 替换流程；
+- 驱动隔离：child-first ClassLoader，父加载器只暴露 `com.hibernet.mclhr.ld.*` 与 JDK；
+- 内置路径保留为 fallback，`--drivers` 显式启用驱动模式；
+- `mc check`（默认随 plan/run）做制品完整性：缺失 / 重复 / 损坏 / 声明类，
+  不做依赖、side、能力、mod id 判定。
+
 ---
 
 ## 6. 与 FLFHMCL 的接入建议
@@ -395,10 +411,11 @@ java -javaagent:mclhr.jar=plan.json -p ... cpw.mods.bootstraplauncher.BootstrapL
 | 4 | 同上，但用 agent 应用 classpath / 属性 / opens | 同上 | ✅ 25.8s |
 | 5 | Fabric 26.3（版本 JSON + Maven 布局 + JiJ） | `[MCLHR-TEST] jij-nested ok` | ✅ 10.3s |
 | 6 | Fabric 26.3，agent-only（命令行无 `-cp`） | 同上 | ✅ 10.6s |
-| 7 | NeoForge 26.3（FancyModLoader + `startup.Server`） | `Done (` | ✅ 13.5s |
-| 8 | Forge 26.3（shim jar） | `Done (` | ✅ 15.8s |
+| 7 | Fabric 26.3，驱动模式（`mclhr-driver-fabric` 独立 jar） | 同上 | ✅ 10.7s |
+| 8 | NeoForge 26.3（FancyModLoader + `startup.Server`） | `Done (` | ✅ 13.5s |
+| 9 | Forge 26.3（shim jar） | `Done (` | ✅ 15.8s |
 
-**8/8 通过**（单场景 10–27s；日志在 `<Root>/logs/<场景>.log`）。
+**9/9 通过**（单场景 10–27s；日志在 `<Root>/logs/<场景>.log`）。
 
 环境：Windows 11、JDK 17.0.4 / 21.0.5 / 25.0.3；Minecraft 1.20.1 / 26.3；
 Forge 47.4.29 / 66.1.8；NeoForge 26.3.0.103；Fabric Loader 0.20.1；Connector 1.0.0-beta.49+1.20.1；

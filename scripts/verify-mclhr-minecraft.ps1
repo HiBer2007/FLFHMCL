@@ -18,6 +18,7 @@ param(
     [string]$Java17 = "C:\Program Files\Microsoft\jdk-17.0.4.101-hotspot\bin\java.exe",
     [string]$Java21 = "C:\Program Files\Microsoft\jdk-21.0.5.11-hotspot\bin\java.exe",
     [string]$Java25 = "C:\Program Files\Microsoft\jdk-25.0.3.9-hotspot\bin\java.exe",
+    [string]$DriversDir = "",
     [switch]$SkipNeoForge,
     [switch]$SkipForge26
 )
@@ -25,6 +26,12 @@ param(
 $ErrorActionPreference = "Stop"
 $logDir = Join-Path $Root "logs"
 New-Item -ItemType Directory -Force $logDir | Out-Null
+
+# 驱动目录默认取 mclhr 的 build/drivers
+if (-not $DriversDir) {
+    $DriversDir = Join-Path (Split-Path (Split-Path $MclhrJar)) "build/drivers"
+}
+Write-Host "驱动目录: $DriversDir"
 
 # 清理上次异常中断留下的服务端进程：
 #  - 命令行里带测试目录的 java 进程（启动器 + 常规服务端）
@@ -80,6 +87,7 @@ function Invoke-Scenario {
         [string]$StopOn,
         [string[]]$Mods = @(),
         [switch]$Agent,
+        [switch]$Drivers,
         [string]$Side = "server"
     )
     $instancePath = Join-Path $Root "installs/$Instance"
@@ -103,6 +111,7 @@ function Invoke-Scenario {
     )
     if ($Version) { $arguments += @("--version", $Version) }
     if ($Agent) { $arguments += @("--agent", $MclhrJar) }
+    if ($Drivers) { $arguments += @("--drivers", $DriversDir) }
 
     $started = Get-Date
     $output = & $Java21 @arguments 2>&1
@@ -160,8 +169,15 @@ Invoke-Scenario -Name "fabric-26.3-jij" -Instance "fabric-26.3" -Java $Java25 `
 # 6) Fabric 26.3：agent 模式（命令行没有 -cp）
 Invoke-Scenario -Name "fabric-26.3-jij-agent" -Instance "fabric-26.3" -Java $Java25 `
     -Version "fabric-loader-0.20.1-26.3" -StopOn "[MCLHR-TEST] jij-nested ok" -Mods @($fabricMod) -Agent
+# 7) Fabric 26.3：驱动模式（mclhr-ld-spi + mclhr-driver-fabric 独立 jar）
+if (Test-Path $DriversDir) {
+    Invoke-Scenario -Name "fabric-26.3-jij-driver" -Instance "fabric-26.3" -Java $Java25 `
+        -Version "fabric-loader-0.20.1-26.3" -StopOn "[MCLHR-TEST] jij-nested ok" -Mods @($fabricMod) -Drivers
+} else {
+    $results.Add([pscustomobject]@{ Name = "fabric-26.3-jij-driver"; Status = "SKIP"; Detail = "缺少驱动目录: $DriversDir" })
+}
 
-# 7) NeoForge 26.3：FancyModLoader + startup 主类
+# 8) NeoForge 26.3：FancyModLoader + startup 主类
 if (-not $SkipNeoForge) {
     Invoke-Scenario -Name "neoforge-26.3-boot" -Instance "neoforge-26.3" -Java $Java25 -StopOn "Done ("
 }

@@ -6,7 +6,7 @@
 mclhr 是 FLFHMCL / FLFHMCLauncher **底层的库解析技术手段**，不是产品核心：
 它把「库坐标 → 文件路径」独立出来，让 Agent 和启动器可以共享库、按需加载 JavaFX / Fabric 依赖。
 
-> 0.3.0 起 mclhr 还提供 **Minecraft 兼容层**（版本 JSON / 安装器 args 文件 / 启动计划 / 模组扫描）
+> 2.0 起 mclhr 还提供 **Minecraft 兼容层**（版本 JSON / 安装器 args 文件 / 启动计划 / 模组扫描）
 > 与 **Java Agent**（premain 应用 classpath、系统属性、JPMS opens）。完整的可行性结论、
 > 四代启动契约与无头验证矩阵见 [MCLHR-MINECRAFT.md](MCLHR-MINECRAFT.md)。
 
@@ -36,7 +36,7 @@ includeBuild("../third_party/mclhr")
 ```kotlin
 // agent/build.gradle.kts
 dependencies {
-    implementation("com.hibernet:mclhr:0.3.0")
+    implementation("com.hibernet:mclhr:2.0.0")
 }
 ```
 
@@ -80,7 +80,7 @@ java -jar mclhr.jar resolve --manifest mclhr.json --store .flfhmcl/libraries
 java -jar mclhr.jar resolve --library org.example:engine:1.0 --store .flfhmcl/libraries
 ```
 
-## Minecraft 兼容层（0.3.0）
+## Minecraft 兼容层（2.0）
 
 包 `com.hibernet.mclhr.ext.minecraft`，无 Minecraft 依赖：
 
@@ -89,6 +89,8 @@ java -jar mclhr.jar resolve --library org.example:engine:1.0 --store .flfhmcl/li
 | `mc info --instance <dir>` | 版本、加载器族、主类、库数量 |
 | `mc plan --instance <dir> --side client\|server` | 生成启动计划（`--print command\|argfile\|bat\|desc\|json\|agent`） |
 | `mc run --instance <dir> --side server` | 真正执行计划；命中 `--stop-on` 后发 `stop`（无头验证） |
+| `mc check --instance <dir>` | 制品完整性预检（缺失 / 重复 / 损坏 / 声明类），默认随 plan/run 执行 |
+| `mc drivers --drivers <dir>` | 列出已加载的加载器驱动 |
 | `mc mods --instance <dir>` | 扫描 `mods/`：fabric.mod.json / mods.toml / JarJar / JiJ |
 | `mc doctor --instance <dir>` | 信雅互联（Connector）与 FFAPI 的诊断 |
 
@@ -101,6 +103,22 @@ java -jar mclhr.jar resolve --library org.example:engine:1.0 --store .flfhmcl/li
 - **模组**：只读扫描，不把模组或嵌套 jar 塞进 classpath（JarJar / JiJ 由加载器自己处理）；
 - **agent**：`-javaagent:mclhr.jar=plan.json` 在 premain 应用 classpath / 属性 / opens。
 
+### 加载器驱动（2.0）
+
+```
+mclhr-ld-spi            驱动契约 + 类型化操作总线 + DTO + 日志（独立版本）
+mclhr-driver-fabric     每个加载器家族一个独立 jar
+mclhr (core)            总线实现、隔离加载、完整性检查、内置 fallback
+```
+
+- 驱动实现 `Driver`，在 `mount(MclhrBus)` 时订阅 `ComposeLaunch` 等操作；
+- 驱动只能「贡献 + 抛错」，不能替换流程；
+- 每个驱动独立 ClassLoader（child-first），父加载器只暴露 `com.hibernet.mclhr.ld.*`；
+- 用法：`mc plan --drivers build/drivers`；不传则走内置 fallback。
+
+日志：`MclhrLog` 统一出口，宿主可 `setSink` 桥接 log4j；无 SLF4J 时退化 stderr；
+`-Dmclhr.log.level=DEBUG` 打开明细（扫描逐 jar、驱动挂载、预检进度）。
+
 无头验证：
 
 ```powershell
@@ -108,7 +126,7 @@ pwsh -NoProfile -File scripts\verify-mclhr-minecraft.ps1
 ```
 
 覆盖 Forge 1.20.1（args 文件 + JarJar）、信雅互联（Connector + FFAPI + Fabric JiJ，含 agent 模式）、
-Fabric 26.3（含 agent-only）、NeoForge 26.3、Forge 26.3（shim）。详见
+Fabric 26.3（内置 / agent-only / 驱动模式）、NeoForge 26.3、Forge 26.3（shim）。详见
 [MCLHR-MINECRAFT.md](MCLHR-MINECRAFT.md)。
 
 ## 实测
