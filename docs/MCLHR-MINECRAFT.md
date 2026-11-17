@@ -342,7 +342,7 @@ Rule / RuleContext / ArgEntry / LibraryEntry / VersionMeta / VersionProvider
 DirectoryVersionProvider / Placeholders / LaunchPlan / LaunchRequest / PlanResult
 LaunchPlanner / ArgsFile / NativeExtraction / NativeExtractor / LoaderKind
 ModInfo / ModScanner / JarJarDependency / Toml / ConnectorSupport
-McCli                      info | plan | run | mods | doctor
+McCli                      info | plan | run | check | drivers | mods | doctor
 ```
 
 `McCli run` 同时是「无头验证器」：读子进程输出，命中 `--stop-on` 标记后向 stdin 写 `stop`，
@@ -362,21 +362,36 @@ java -jar mclhr.jar mc plan --instance <dir> --side server --print agent --out p
 java -javaagent:mclhr.jar=plan.json -p ... cpw.mods.bootstraplauncher.BootstrapLauncher ...
 ```
 
-### 5.4 加载器驱动（2.0）
+### 5.4 加载器驱动（2.0 / 2.1）
 
-2.0 把「加载器差异」从 core 的 if/else 里抽成独立 jar：
+2.0 把「加载器差异」从 core 的 if/else 里抽成独立 jar；2.1 补齐 agent 相位：
 
 ```
-mclhr-ld-spi              Driver / MclhrBus / Operation / ComposeLaunch / DTO / MclhrLog
-mclhr-driver-fabric       subscribe(ComposeLaunch) → KnotServer / intermediary / gameJarPath
+mclhr-ld-spi              Driver / MclhrBus / Operation / ComposeLaunch / ApplyJvm / DTO / MclhrLog
+mclhr-driver-fabric       KnotServer / intermediary / gameJarPath / fabric.addMods
+mclhr-driver-forge        libraryDirectory（无额外 mod 目录属性）
+mclhr-driver-neoforge     libraryDirectory / fml.modFolders
 mclhr (core)              DefaultMclhrBus、DriverRegistry、DriverClassLoader、IntegrityChecker
 ```
 
+- 两相总线：`ComposeLaunch`（启动器进程产命令行）+ `ApplyJvm`（游戏 premain 改 JVM）；
 - 驱动只能「贡献数据 + 抛错」，不能 veto / 替换流程；
 - 驱动隔离：child-first ClassLoader，父加载器只暴露 `com.hibernet.mclhr.ld.*` 与 JDK；
-- 内置路径保留为 fallback，`--drivers` 显式启用驱动模式；
+- 内置路径保留为 fallback：不传 `--drivers` 时自动用 `<instance>/.mclhr/drivers`（若存在），
+  `--no-drivers` 强制内置；
 - `mc check`（默认随 plan/run）做制品完整性：缺失 / 重复 / 损坏 / 声明类，
   不做依赖、side、能力、mod id 判定。
+
+**额外 mod 目录**（`--mod-dir`，2.1 实跑验证）：
+
+| 加载器 | 机制 | 已验证 |
+| --- | --- | --- |
+| Fabric | `fabric.addMods`（目录） | ✅ 外部目录模组 + JiJ 嵌套 |
+| NeoForge | `fml.modFolders`（jar 列表；驱动把目录展开成 jar） | ✅ 外部目录模组打印标记 |
+| Forge | 无等价属性 | ⚠️ 驱动明确告警，只能物化到 `mods/` |
+
+> NeoForge 注意：`fml.modFolders` 接受的是 **jar 文件路径**（`InDevFolderLocator` 直接按文件处理），
+> 传目录会得到 `is not a valid mod file`；驱动已处理该差异。
 
 ---
 
@@ -414,8 +429,11 @@ mclhr (core)              DefaultMclhrBus、DriverRegistry、DriverClassLoader�
 | 7 | Fabric 26.3，驱动模式（`mclhr-driver-fabric` 独立 jar） | 同上 | ✅ 10.7s |
 | 8 | NeoForge 26.3（FancyModLoader + `startup.Server`） | `Done (` | ✅ 13.5s |
 | 9 | Forge 26.3（shim jar） | `Done (` | ✅ 15.8s |
+| 10 | Fabric 26.3 + 外部 mod 目录（`fabric.addMods`） | `[MCLHR-TEST] jij-nested ok` | ✅ 9.7s |
+| 11 | NeoForge 26.3 + 外部 mod 目录（`fml.modFolders`） | `[MCLHR-TEST] neoforge-mod loaded from external directory` | ✅ 20.0s |
+| 12 | Forge 1.20.1 + agent + 驱动（`ApplyJvm`） | `Done (` | ✅ 23.0s |
 
-**9/9 通过**（单场景 10–27s；日志在 `<Root>/logs/<场景>.log`）。
+**12/12 通过**（单场景 10–27s；日志在 `<Root>/logs/<场景>.log`）。
 
 环境：Windows 11、JDK 17.0.4 / 21.0.5 / 25.0.3；Minecraft 1.20.1 / 26.3；
 Forge 47.4.29 / 66.1.8；NeoForge 26.3.0.103；Fabric Loader 0.20.1；Connector 1.0.0-beta.49+1.20.1；
@@ -425,7 +443,8 @@ FFAPI 0.92.6+1.11.15+1.20.1。
 不依赖 ForgeGradle / Fabric Loom）：
 
 - `test-fabric-mod.jar`：`fabric.mod.json` + `ModInitializer`，JiJ 嵌套 `mclhrtest-nested`；
-- `test-forge-mod.jar`：`mods.toml` + `@Mod`，JarJar 嵌套 `nestedforge-1.0.0.jar`。
+- `test-forge-mod.jar`：`mods.toml` + `@Mod`，JarJar 嵌套 `nestedforge-1.0.0.jar`；
+- `test-neoforge-mod.jar`：`neoforge.mods.toml` + `@Mod`，用于外部目录验证（JDK 25 编译）。
 
 > 说明：本次没有实测 Forge 1.12（需要 Java 8）与 Quilt；两者的契约分别接近「LaunchWrapper」与「Fabric」。
 
@@ -467,6 +486,27 @@ java -cp mclhr.jar com.hibernet.mclhr.ext.minecraft.McCli run `
 # 4) 模组体检 / 信雅互联诊断
 java -cp mclhr.jar com.hibernet.mclhr.ext.minecraft.McCli mods   --instance <dir>
 java -cp mclhr.jar com.hibernet.mclhr.ext.minecraft.McCli doctor --instance <dir>
+
+# 5) 驱动模式 + 外部 mod 目录（Fabric）
+java -cp mclhr.jar com.hibernet.mclhr.ext.minecraft.McCli run `
+  --instance K:\MCLHR-MC-TEST\installs\fabric-26.3 --side server `
+  --version fabric-loader-0.20.1-26.3 `
+  --drivers K:\FLFHMCL\third_party\mclhr\build\drivers `
+  --mod-dir K:\MCLHR-MC-TEST\shared-mods `
+  --java "C:\Program Files\Microsoft\jdk-25.0.3.9-hotspot\bin\java.exe" `
+  --extra-arg nogui --stop-on "[MCLHR-TEST] jij-nested ok" --timeout 240
+
+# 6) 驱动模式 + agent 相位（Forge）
+java -cp mclhr.jar com.hibernet.mclhr.ext.minecraft.McCli run `
+  --instance K:\MCLHR-MC-TEST\installs\forge-1.20.1 --side server `
+  --agent K:\FLFHMCL\third_party\mclhr\build\mclhr.jar `
+  --drivers K:\FLFHMCL\third_party\mclhr\build\drivers `
+  --java "C:\Program Files\Microsoft\jdk-17.0.4.101-hotspot\bin\java.exe" `
+  --extra-arg nogui --stop-on "Done (" --timeout 300
+
+# 7) 完整性预检
+java -cp mclhr.jar com.hibernet.mclhr.ext.minecraft.McCli check `
+  --instance <dir> --side server --deep
 ```
 
 ---
