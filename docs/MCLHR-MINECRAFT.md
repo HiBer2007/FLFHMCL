@@ -387,20 +387,23 @@ java -javaagent:mclhr.jar=plan.json -p ... cpw.mods.bootstraplauncher.BootstrapL
 
 | # | 场景 | 期望标记 | 结果 |
 | --- | --- | --- | --- |
-| 1 | Forge 1.20.1（args 文件 + 模块路径） | `Done (` | ✅ |
-| 2 | Forge 1.20.1 + JarJar 嵌套库 | `[MCLHR-TEST] jarjar-nested ok` | ✅ |
-| 3 | Forge 1.20.1 + Connector + FFAPI + Fabric 模组 | `[MCLHR-TEST] jij-nested ok` | ✅ |
-| 4 | 同上，但用 agent 应用 classpath / 属性 / opens | 同上 | ✅ |
-| 5 | Fabric 26.3（版本 JSON + Maven 布局 + JiJ） | `[MCLHR-TEST] jij-nested ok` | ✅ |
-| 6 | Fabric 26.3，agent-only（命令行无 `-cp`） | 同上 | ✅ |
-| 7 | NeoForge 26.3（FancyModLoader + `startup.Server`） | `Done (` | ✅ |
-| 8 | Forge 26.3（shim jar） | `Done (` | ✅ |
+| 1 | Forge 1.20.1（args 文件 + 模块路径） | `Done (` | ✅ 24.1s |
+| 2 | Forge 1.20.1 + JarJar 嵌套库 | `[MCLHR-TEST] jarjar-nested ok` | ✅ 23.5s |
+| 3 | Forge 1.20.1 + Connector + FFAPI + Fabric 模组 | `[MCLHR-TEST] jij-nested ok` | ✅ 27.0s |
+| 4 | 同上，但用 agent 应用 classpath / 属性 / opens | 同上 | ✅ 25.8s |
+| 5 | Fabric 26.3（版本 JSON + Maven 布局 + JiJ） | `[MCLHR-TEST] jij-nested ok` | ✅ 10.3s |
+| 6 | Fabric 26.3，agent-only（命令行无 `-cp`） | 同上 | ✅ 10.6s |
+| 7 | NeoForge 26.3（FancyModLoader + `startup.Server`） | `Done (` | ✅ 13.5s |
+| 8 | Forge 26.3（shim jar） | `Done (` | ✅ 15.8s |
+
+**8/8 通过**（单场景 10–27s；日志在 `<Root>/logs/<场景>.log`）。
 
 环境：Windows 11、JDK 17.0.4 / 21.0.5 / 25.0.3；Minecraft 1.20.1 / 26.3；
 Forge 47.4.29 / 66.1.8；NeoForge 26.3.0.103；Fabric Loader 0.20.1；Connector 1.0.0-beta.49+1.20.1；
 FFAPI 0.92.6+1.11.15+1.20.1。
 
-测试模组（`K:\MCLHR-MC-TEST\src`，用 `javac + jar` 直接构建，不依赖 ForgeGradle）：
+测试模组（`scripts/mclhr-testmods/`，由 `scripts/build-mclhr-testmods.ps1` 用 `javac + jar` 直接构建，
+不依赖 ForgeGradle / Fabric Loom）：
 
 - `test-fabric-mod.jar`：`fabric.mod.json` + `ModInitializer`，JiJ 嵌套 `mclhrtest-nested`；
 - `test-forge-mod.jar`：`mods.toml` + `@Mod`，JarJar 嵌套 `nestedforge-1.0.0.jar`。
