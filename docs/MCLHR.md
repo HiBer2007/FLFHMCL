@@ -6,6 +6,10 @@
 mclhr 是 FLFHMCL / FLFHMCLauncher **底层的库解析技术手段**，不是产品核心：
 它把「库坐标 → 文件路径」独立出来，让 Agent 和启动器可以共享库、按需加载 JavaFX / Fabric 依赖。
 
+> 0.3.0 起 mclhr 还提供 **Minecraft 兼容层**（版本 JSON / 安装器 args 文件 / 启动计划 / 模组扫描）
+> 与 **Java Agent**（premain 应用 classpath、系统属性、JPMS opens）。完整的可行性结论、
+> 四代启动契约与无头验证矩阵见 [MCLHR-MINECRAFT.md](MCLHR-MINECRAFT.md)。
+
 ## 为什么
 
 之前 JavaFX 的加载方式是 Agent 里写死扫描 `%APPDATA%\.hmcl\dependencies\*\openjfx\javafx-*.jar`，
@@ -32,7 +36,7 @@ includeBuild("../third_party/mclhr")
 ```kotlin
 // agent/build.gradle.kts
 dependencies {
-    implementation("com.hibernet:mclhr:0.2.0")
+    implementation("com.hibernet:mclhr:0.3.0")
 }
 ```
 
@@ -75,6 +79,37 @@ java -jar mclhr.jar javafx --store .flfhmcl/libraries --hmcl-home %APPDATA%\.hmc
 java -jar mclhr.jar resolve --manifest mclhr.json --store .flfhmcl/libraries
 java -jar mclhr.jar resolve --library org.example:engine:1.0 --store .flfhmcl/libraries
 ```
+
+## Minecraft 兼容层（0.3.0）
+
+包 `com.hibernet.mclhr.ext.minecraft`，无 Minecraft 依赖：
+
+| 命令 | 说明 |
+|------|------|
+| `mc info --instance <dir>` | 版本、加载器族、主类、库数量 |
+| `mc plan --instance <dir> --side client\|server` | 生成启动计划（`--print command\|argfile\|bat\|desc\|json\|agent`） |
+| `mc run --instance <dir> --side server` | 真正执行计划；命中 `--stop-on` 后发 `stop`（无头验证） |
+| `mc mods --instance <dir>` | 扫描 `mods/`：fabric.mod.json / mods.toml / JarJar / JiJ |
+| `mc doctor --instance <dir>` | 信雅互联（Connector）与 FFAPI 的诊断 |
+
+对应能力：
+
+- **库仓**：`MavenStore` 读取 Minecraft `libraries/`，可与扁平共享仓混排；
+- **版本 JSON**：`rules`、`natives`、`downloads.artifact.path`、`arguments`、`inheritsFrom`；
+- **安装器 args**：`win_args.txt` / `unix_args.txt` 的 `-p`、`-DlegacyClassPath`、`-DignoreList`，
+  相对路径全部绝对化；
+- **模组**：只读扫描，不把模组或嵌套 jar 塞进 classpath（JarJar / JiJ 由加载器自己处理）；
+- **agent**：`-javaagent:mclhr.jar=plan.json` 在 premain 应用 classpath / 属性 / opens。
+
+无头验证：
+
+```powershell
+pwsh -NoProfile -File scripts\verify-mclhr-minecraft.ps1
+```
+
+覆盖 Forge 1.20.1（args 文件 + JarJar）、信雅互联（Connector + FFAPI + Fabric JiJ，含 agent 模式）、
+Fabric 26.3（含 agent-only）、NeoForge 26.3、Forge 26.3（shim）。详见
+[MCLHR-MINECRAFT.md](MCLHR-MINECRAFT.md)。
 
 ## 实测
 

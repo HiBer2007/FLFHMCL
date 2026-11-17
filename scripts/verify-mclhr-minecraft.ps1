@@ -1,0 +1,173 @@
+# 无头验证 mclhr 的 Minecraft 兼容层。
+#
+# 前提：本机已有一个测试目录，包含安装好的服务端（由 installers 生成）：
+#   <Root>/installs/forge-1.20.1     Forge 1.20.1（Bootstraplauncher + args 文件）
+#   <Root>/installs/forge-26.3       Forge 26.3（shim jar）
+#   <Root>/installs/neoforge-26.3    NeoForge 26.3（FancyModLoader + startup 主类）
+#   <Root>/installs/fabric-26.3      Fabric 26.3（versions/ + maven 布局 libraries/）
+#   <Root>/build/test-forge-mod.jar  带 JarJar 嵌套库的 Forge 测试模组
+#   <Root>/build/test-fabric-mod.jar 带 JiJ 嵌套库的 Fabric 测试模组
+#   <Root>/downloads/Connector-*.jar、fabric-api-*.jar（信雅互联 + FFAPI）
+#
+# 用法：
+#   pwsh -NoProfile -File scripts\verify-mclhr-minecraft.ps1
+#   pwsh -NoProfile -File scripts\verify-mclhr-minecraft.ps1 -SkipNeoForge
+param(
+    [string]$Root = "K:\MCLHR-MC-TEST",
+    [string]$MclhrJar = "K:\FLFHMCL\third_party\mclhr\build\mclhr.jar",
+    [string]$Java17 = "C:\Program Files\Microsoft\jdk-17.0.4.101-hotspot\bin\java.exe",
+    [string]$Java21 = "C:\Program Files\Microsoft\jdk-21.0.5.11-hotspot\bin\java.exe",
+    [string]$Java25 = "C:\Program Files\Microsoft\jdk-25.0.3.9-hotspot\bin\java.exe",
+    [switch]$SkipNeoForge,
+    [switch]$SkipForge26
+)
+
+$ErrorActionPreference = "Stop"
+$logDir = Join-Path $Root "logs"
+New-Item -ItemType Directory -Force $logDir | Out-Null
+
+# 清理上次异常中断留下的服务端进程：
+#  - 命令行里带测试目录的 java 进程（启动器 + 常规服务端）
+#  - 占用 25565 的进程（agent-only 模式下的服务端命令行不含测试目录，只能按端口找）
+function Stop-StrayServers {
+    $killed = @()
+    Get-CimInstance Win32_Process -Filter "Name='java.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine.Contains($Root) } |
+        ForEach-Object { $killed += $_.ProcessId }
+    Get-NetTCPConnection -LocalPort 25565 -ErrorAction SilentlyContinue |
+        Select-Object -ExpandProperty OwningProcess -Unique |
+        ForEach-Object { $killed += $_ }
+    foreach ($id in ($killed | Select-Object -Unique)) {
+        if ($id -and (Get-Process -Id $id -ErrorAction SilentlyContinue)) {
+            Write-Host "清理残留服务端进程 PID=$id"
+            Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+        }
+    }
+    for ($i = 0; $i -lt 30; $i++) {
+        if (-not (Get-NetTCPConnection -LocalPort 25565 -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 500
+    }
+}
+
+function Clear-Mods([string]$instance) {
+    $mods = Join-Path $instance "mods"
+    New-Item -ItemType Directory -Force $mods | Out-Null
+    for ($attempt = 0; $attempt -lt 5; $attempt++) {
+        $files = Get-ChildItem $mods -File -Filter *.jar -ErrorAction SilentlyContinue
+        if (-not $files) { break }
+        $files | ForEach-Object { Remove-Item $_.FullName -Force -ErrorAction SilentlyContinue }
+        Start-Sleep -Milliseconds 500
+    }
+    return $mods
+}
+
+function Add-Mods([string]$instance, [string[]]$jars) {
+    $mods = Clear-Mods $instance
+    foreach ($jar in $jars) {
+        if (-not (Test-Path $jar)) { throw "缺少模组: $jar" }
+        Copy-Item $jar $mods -Force
+    }
+}
+
+$results = New-Object System.Collections.Generic.List[object]
+
+function Invoke-Scenario {
+    param(
+        [string]$Name,
+        [string]$Instance,
+        [string]$Java,
+        [string]$Version,
+        [string]$StopOn,
+        [string[]]$Mods = @(),
+        [switch]$Agent,
+        [string]$Side = "server"
+    )
+    $instancePath = Join-Path $Root "installs/$Instance"
+    if (-not (Test-Path $instancePath)) {
+        $results.Add([pscustomobject]@{ Name = $Name; Status = "SKIP"; Detail = "安装目录不存在: $instancePath" })
+        return
+    }
+    Add-Mods $instancePath $Mods
+
+    Stop-StrayServers
+    $log = Join-Path $logDir ("$Name.log")
+    $arguments = @(
+        "-cp", $MclhrJar,
+        "com.hibernet.mclhr.ext.minecraft.McCli", "run",
+        "--instance", $instancePath,
+        "--side", $Side,
+        "--java", $Java,
+        "--extra-arg", "nogui",
+        "--stop-on", $StopOn,
+        "--timeout", "300"
+    )
+    if ($Version) { $arguments += @("--version", $Version) }
+    if ($Agent) { $arguments += @("--agent", $MclhrJar) }
+
+    $started = Get-Date
+    $output = & $Java21 @arguments 2>&1
+    $exit = $LASTEXITCODE
+    $output | Set-Content -Path $log -Encoding UTF8
+
+    $text = ($output | Out-String)
+    $ok = ($exit -eq 0) -and ($text -match [regex]::Escape($StopOn))
+    $seconds = [math]::Round(((Get-Date) - $started).TotalSeconds, 1)
+    $status = if ($ok) { "PASS" } else { "FAIL" }
+    $detail = if ($ok) { "${seconds}s，命中 '$StopOn'" } else { "exit=$exit，未命中 '$StopOn'（见 $log）" }
+    $results.Add([pscustomobject]@{ Name = $Name; Status = $status; Detail = $detail })
+    if (-not $ok) {
+        Write-Host "--- $Name 输出尾部 ---"
+        $output | Select-Object -Last 15
+    }
+}
+
+$build = Join-Path $Root "build"
+$downloads = Join-Path $Root "downloads"
+$connector = Get-ChildItem $downloads -Filter "Connector-*.jar" | Select-Object -First 1
+$ffapi = Get-ChildItem $downloads -Filter "fabric-api-*.jar" | Select-Object -First 1
+
+$forgeMod = Join-Path $build "test-forge-mod.jar"
+$fabricMod = Join-Path $build "test-fabric-mod.jar"
+
+$forgeInstance = "forge-1.20.1"
+$connectorMods = @($forgeMod, $fabricMod)
+if ($connector) { $connectorMods += $connector.FullName }
+if ($ffapi) { $connectorMods += $ffapi.FullName }
+
+# 1) Forge 1.20.1：纯加载器（args 文件 + 模块路径）
+Invoke-Scenario -Name "forge-1.20.1-boot" -Instance $forgeInstance -Java $Java17 -StopOn "Done ("
+# 2) Forge 1.20.1 + JarJar 嵌套库
+Invoke-Scenario -Name "forge-1.20.1-jarjar" -Instance $forgeInstance -Java $Java17 -StopOn "[MCLHR-TEST] jarjar-nested ok" -Mods @($forgeMod)
+# 3) 信雅互联：Connector + FFAPI + Fabric 模组（JiJ）
+if ($connector -and $ffapi) {
+    Invoke-Scenario -Name "forge-1.20.1-connector" -Instance $forgeInstance -Java $Java17 -StopOn "[MCLHR-TEST] jij-nested ok" -Mods $connectorMods
+    # 4) 同样的组合，但用 agent 应用 classpath / 属性 / opens（命令行只留模块路径）
+    Invoke-Scenario -Name "forge-1.20.1-connector-agent" -Instance $forgeInstance -Java $Java17 -StopOn "[MCLHR-TEST] jij-nested ok" -Mods $connectorMods -Agent
+} else {
+    $results.Add([pscustomobject]@{ Name = "forge-1.20.1-connector"; Status = "SKIP"; Detail = "缺少 Connector 或 FFAPI jar" })
+}
+
+# 5) Fabric 26.3：版本 JSON + maven 布局库 + JiJ
+Invoke-Scenario -Name "fabric-26.3-jij" -Instance "fabric-26.3" -Java $Java25 `
+    -Version "fabric-loader-0.20.1-26.3" -StopOn "[MCLHR-TEST] jij-nested ok" -Mods @($fabricMod)
+# 6) Fabric 26.3：agent 模式（命令行没有 -cp）
+Invoke-Scenario -Name "fabric-26.3-jij-agent" -Instance "fabric-26.3" -Java $Java25 `
+    -Version "fabric-loader-0.20.1-26.3" -StopOn "[MCLHR-TEST] jij-nested ok" -Mods @($fabricMod) -Agent
+
+# 7) NeoForge 26.3：FancyModLoader + startup 主类
+if (-not $SkipNeoForge) {
+    Invoke-Scenario -Name "neoforge-26.3-boot" -Instance "neoforge-26.3" -Java $Java25 -StopOn "Done ("
+}
+# 8) Forge 26.3：shim jar（-jar）
+if (-not $SkipForge26) {
+    Invoke-Scenario -Name "forge-26.3-shim" -Instance "forge-26.3" -Java $Java25 -StopOn "Done ("
+}
+
+Write-Host ""
+Write-Host "================ mclhr Minecraft 无头验证 ================"
+$results | Format-Table -AutoSize | Out-String | Write-Host
+$failed = @($results | Where-Object { $_.Status -eq "FAIL" })
+$passed = @($results | Where-Object { $_.Status -eq "PASS" })
+Write-Host ("通过 {0} / 失败 {1} / 跳过 {2}" -f $passed.Count, $failed.Count, ($results.Count - $passed.Count - $failed.Count))
+Write-Host "日志目录: $logDir"
+if ($failed.Count -gt 0) { exit 1 }
