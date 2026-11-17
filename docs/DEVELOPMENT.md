@@ -13,6 +13,7 @@
 | Git | 2.40+ | 组合构建 + submodule |
 | HMCL 测试 jar | `testbed/runtime/hmcl/` | 3.4.202–3.17 已测；2.5/2.7 由 legacy provider 接管 |
 | Fabric Loader | `testbed/libraries/` | 0.19.3，与运行时一致 |
+| mclhr | `third_party/mclhr` **2.2+** | 扁平 + Maven store；构建时同时产出 core 与 3 个 loader driver |
 | CMake / Qt（仅 Launcher） | Qt 6.11 static | 见 `FLFHMCLauncher/README.md` |
 
 ## 2. 常用命令
@@ -37,6 +38,9 @@ pwsh -NoProfile -File scripts\run-testbed.ps1 -Channel dev
 
 # 仓库卫生检查（禁止 extensions / 测试 jar 被跟踪）
 pwsh -NoProfile -File scripts\verify-repo.ps1
+
+# 构建/安装 mclhr 2.2 core + drivers 到 testbed/runtime/tools
+pwsh -NoProfile -File scripts\install-mclhr.ps1
 ```
 
 ## 3. 目录职责

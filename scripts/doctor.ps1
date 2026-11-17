@@ -15,6 +15,17 @@ Check "testbed/libraries" (Test-Path "testbed/libraries")
 Check "testbed/runtime/hmcl" (Test-Path "testbed/runtime/hmcl")
 Check "testbed/runtime/agents" (Test-Path "testbed/runtime/agents")
 Check "mclhr submodule" (Test-Path "third_party/mclhr")
+$mclhrGradle = "third_party/mclhr/build.gradle.kts"
+$mclhrVersion = if (Test-Path $mclhrGradle) {
+    (Select-String -Path $mclhrGradle -Pattern '^version\s*=\s*"([^"]+)"' |
+            Select-Object -First 1).Matches.Groups[1].Value
+} else { "" }
+Check "mclhr source" (-not [string]::IsNullOrWhiteSpace($mclhrVersion)) "($mclhrVersion)"
+$mclhrInstalled = "testbed/runtime/tools/mclhr.version"
+$installedVersion = if (Test-Path $mclhrInstalled) { (Get-Content $mclhrInstalled -Raw).Trim() } else { "" }
+Check "mclhr installed" ($installedVersion -eq $mclhrVersion) "($installedVersion)"
+$driverCount = @(Get-ChildItem "testbed/runtime/tools/drivers" -Filter "mclhr-driver-*.jar" -ErrorAction SilentlyContinue).Count
+Check "mclhr drivers" ($driverCount -ge 3) "($driverCount)"
 
 $hmclCount = @(Get-ChildItem "testbed/runtime/hmcl" -Filter "HMCL-*.jar" -ErrorAction SilentlyContinue).Count
 Check "HMCL jars" ($hmclCount -gt 0) "($hmclCount)"

@@ -1,7 +1,7 @@
 package com.hibernet.flfhmcl.agent;
 
 import com.hibernet.flfhmcl.util.FLFLogger;
-import com.hibernet.mclhr.MclhrLoader;
+
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -132,7 +132,7 @@ public final class FLFAgent {
         Path manifest = instanceManifest();
         if (manifest != null && Files.isRegularFile(manifest)) {
             try {
-                int count = MclhrLoader.loadManifest(manifest, stores,
+                int count = MclhrBridge.loadManifest(manifest, stores,
                         jar -> inst.appendToSystemClassLoaderSearch(new JarFile(jar.toFile())),
                         (message, percent) -> {
                             if (meter != null) {

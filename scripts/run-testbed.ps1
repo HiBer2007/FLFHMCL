@@ -102,10 +102,22 @@ function Resolve-AgentJar {
 
 function Ensure-Mclhr {
     $mclhrJar = Join-Path $mclhrDir 'mclhr.jar'
-    if (Test-Path $mclhrJar) { return $mclhrJar }
+    $versionFile = Join-Path $mclhrDir 'mclhr.version'
+    $repo = Join-Path $workspace 'third_party\mclhr'
+    $expected = $null
+    $gradle = Join-Path $repo 'build.gradle.kts'
+    if (Test-Path $gradle) {
+        $expected = (Select-String -Path $gradle -Pattern '^version\s*=\s*"([^"]+)"' |
+                Select-Object -First 1).Matches.Groups[1].Value
+    }
+    $installed = if (Test-Path $versionFile) { (Get-Content $versionFile -Raw).Trim() } else { '' }
+    $drivers = Join-Path $mclhrDir 'drivers'
+    if ((Test-Path $mclhrJar) -and $expected -and $installed -eq $expected -and (Test-Path $drivers)) {
+        return $mclhrJar
+    }
     $installer = Join-Path $workspace 'scripts\install-mclhr.ps1'
     if (Test-Path $installer) {
-        Write-Host '安装 mclhr ...'
+        Write-Host "安装/更新 mclhr ${expected} ..."
         & $installer
     }
     if (-not (Test-Path $mclhrJar)) {

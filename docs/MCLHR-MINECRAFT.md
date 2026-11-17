@@ -1,5 +1,12 @@
 # mclhr 用于 Minecraft 的可行性研究
 
+> 本文是 FLFHMCL 侧的接入记录；mclhr 仓库自己维护的权威版本是
+> [third_party/mclhr/MINECRAFT.md](../third_party/mclhr/MINECRAFT.md)。
+
+> **2026-11 适配**：Agent 已使用 mclhr 2.2 的 `Mclhr` / `MclhrStore`，
+> 同时注册扁平仓与 Maven 仓；`scripts/install-mclhr.ps1` 改为从
+> `third_party/mclhr` 构建 core + drivers，不再使用旧的 `K:\mclhr`。
+
 > 研究对象：`mclhr`（multiver class loader handle runtime，`third_party/mclhr`）
 > 目标场景：用 mclhr 承担 Minecraft 启动链路里的「库解析 + classpath / 启动计划组装」，
 > 覆盖 Fabric、Forge（旧版与 1.17+ 模块化）、NeoForge、JarJar / Fabric JiJ 嵌套 jar，
@@ -445,7 +452,7 @@ mclhr (core)              DefaultMclhrBus、DriverRegistry、DriverClassLoader�
 Forge 47.4.29 / 66.1.8；NeoForge 26.3.0.103；Fabric Loader 0.20.1；Connector 1.0.0-beta.49+1.20.1；
 FFAPI 0.92.6+1.11.15+1.20.1。
 
-测试模组（`scripts/mclhr-testmods/`，由 `scripts/build-mclhr-testmods.ps1` 用 `javac + jar` 直接构建，
+测试模组（`third_party/mclhr/testmods/`，由 `third_party/mclhr/scripts/build-testmods.ps1` 用 `javac + jar` 直接构建，
 不依赖 ForgeGradle / Fabric Loom）：
 
 - `test-fabric-mod.jar`：`fabric.mod.json` + `ModInitializer`，JiJ 嵌套 `mclhrtest-nested`；
