@@ -61,7 +61,10 @@ public abstract class MixinDefaultLauncher {
             if (environment.environment().isEmpty()) {
                 return;
             }
-            Map<String, String> merged = new LinkedHashMap<>(cir.getReturnValue());
+            Map<String, String> merged = new LinkedHashMap<>();
+            if (cir.getReturnValue() != null) {
+                merged.putAll(cir.getReturnValue());
+            }
             merged.putAll(environment.environment());
             cir.setReturnValue(merged);
         } catch (Throwable ignored) {
