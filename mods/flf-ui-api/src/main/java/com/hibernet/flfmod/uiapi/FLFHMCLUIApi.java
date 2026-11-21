@@ -313,6 +313,11 @@ public final class FLFHMCLUIApi {
         return addEntry(categoryId, new Entry(buttonId, title, icon, null, null, null, requireNamespaced(pageId)));
     }
 
+    /// 注册无图标页面按钮（由 API 统一提供默认图标）。
+    public Entry registerPageButton(String categoryId, String buttonId, String title, String pageId) {
+        return registerPageButton(categoryId, buttonId, title, SVG.PUBLIC, pageId);
+    }
+
     /// 直接挂一个自定义节点（例如自己配置过的 {@link AdvancedListItem}）。
     public Entry registerItem(String categoryId, Node node) {
         return addEntry(categoryId, new Entry(null, null, null, null, node, null, null));

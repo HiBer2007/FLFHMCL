@@ -93,6 +93,34 @@ public final class FLFDialogs {
         });
     }
 
+    /// 把自定义 JavaFX 组件交给 HMCL 标准对话框容器。
+    public static void showNode(javafx.scene.Node node) {
+        if (node == null) {
+            return;
+        }
+        onFx(() -> {
+            try {
+                Class<?> controllers = Class.forName("org.jackhuang.hmcl.ui.Controllers");
+                Class<?> regionClass = Class.forName("javafx.scene.layout.Region");
+                controllers.getMethod("dialog", regionClass).invoke(null, node);
+            } catch (Throwable ignored) {
+                // ignore
+            }
+        });
+    }
+
+    /// 显示 HMCL 的轻量 toast。
+    public static void toast(String message) {
+        onFx(() -> {
+            try {
+                Class<?> controllers = Class.forName("org.jackhuang.hmcl.ui.Controllers");
+                controllers.getMethod("showToast", String.class).invoke(null, message);
+            } catch (Throwable ignored) {
+                // ignore
+            }
+        });
+    }
+
     private static void onFx(Runnable action) {
         if (Platform.isFxApplicationThread()) {
             action.run();
