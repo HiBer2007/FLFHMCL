@@ -43,11 +43,11 @@ HMCL 3.17.x 的第四段为 `17`；4.1.x 为 `1`。Fabric 版本检测只比较�
 - `MixinUpdateChecker` 关闭 HMCL 内置更新检查；
 - `hmcl-parallel-download` 改用 3.17 `downloadHttp(WebURL,...)`；
 - 测试模组迁移到新 Modpack/DownloadProvider API；
+- `flf-api-download` 改为组合 Provider，在 HMCL 3.17 原生候选后追加 FLF 候选；
 - 在 HMCL 3.17.2 实测 `Loading Done`。
 
 ## 仍需处理
 
-- `flf-api-download` 的“追加下载候选”机制在 3.17 已无对应入口，需要重新设计；
 - SSO / SSO Bridge / modern-syn 等扩展仓库尚未完成 3.17 Mixin 迁移；
 - 直接使用快速启动器时，更新检查仍需要回到启动器入口才能执行；
-- 元数据站发布新 FLF API/Title 资产后需要同步更新 SHA-256。
+- 元数据站新 FLF API/Title 资产已发布并同步 SHA-256；后续改包需再次同步。
