@@ -1,6 +1,7 @@
 package com.hibernet.flfmod.test2;
 
 import com.hibernet.flfmod.api.launch.LaunchContext;
+import com.hibernet.flfmod.api.launch.LaunchEnvironment;
 import com.hibernet.flfmod.api.launch.LaunchStrategy;
 import net.fabricmc.loader.impl.util.log.Log;
 import net.fabricmc.loader.impl.util.log.LogCategory;
@@ -24,6 +25,11 @@ public final class SecondLaunchStrategy implements LaunchStrategy {
     @Override
     public boolean handles(LaunchContext context) {
         return Boolean.getBoolean("flf.test.launchStrategy2");
+    }
+
+    @Override
+    public void inject(LaunchEnvironment environment) {
+        // 演示用，不注入额外参数
     }
 
     @Override
