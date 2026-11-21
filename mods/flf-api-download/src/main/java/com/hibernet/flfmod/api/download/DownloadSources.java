@@ -47,6 +47,28 @@ public final class DownloadSources {
         return REGISTRY.size();
     }
 
+    /// HMCL 3.17 只有一个 DownloadProvider；把注册的额外源组合到原生 Provider 之后。
+    public static DownloadProvider compose(DownloadProvider primary) {
+        List<DownloadProvider> extras = new ArrayList<>();
+        for (DownloadProviderFactory factory : all()) {
+            try {
+                if (!factory.supports(DownloadSource.DEFAULT)) {
+                    continue;
+                }
+                DownloadProvider provider = factory.create();
+                if (provider != null) {
+                    extras.add(provider);
+                }
+            } catch (Throwable t) {
+                LOG.error("[FLF] 创建下载源失败: {}", factory.name(), t);
+            }
+        }
+        if (extras.isEmpty()) {
+            return primary;
+        }
+        return new CompositeDownloadProvider(primary, extras);
+    }
+
     /// 在 HMCL 原有候选之后追加注册的下载源。
     public static List<DownloadProvider> candidates(DownloadSource source, List<DownloadProvider> baseline) {
         List<DownloadProviderFactory> extra = new ArrayList<>();
