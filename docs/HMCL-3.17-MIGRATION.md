@@ -41,10 +41,11 @@ HMCL 3.17.x 的第四段为 `17`；4.1.x 为 `1`。Fabric 版本检测只比较�
 - `ModpackHelper`、`CompressUtils` 调用签名迁移；
 - UI Mixin 迁移到 `Decorator` / `RootPage` / 新构造函数；
 - `MixinUpdateChecker` 关闭 HMCL 内置更新检查；
-- `hmcl-parallel-download` 改用 3.17 `downloadHttp(WebURL,...)`；
+- `hmcl-parallel-download` 通过 legacy/3.17 两套 Mixin 覆盖 3.14–3.17，并增加任务卡片式主进度 + 分片进度；
 - 测试模组迁移到新 Modpack/DownloadProvider API；
 - `flf-api-download` 改为组合 Provider，在 HMCL 3.17 原生候选后追加 FLF 候选；
-- 在 HMCL 3.17.2 实测 `Loading Done`。
+- FLF API 2.1 增加 `FLFTasks` / `TaskHandle` 任务列表 API；
+- 在 HMCL 3.17.2 与 3.16.4 实测 `Loading Done`。
 
 ## 仍需处理
 
