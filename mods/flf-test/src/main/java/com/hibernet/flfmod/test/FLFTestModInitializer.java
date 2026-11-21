@@ -155,16 +155,12 @@ public final class FLFTestModInitializer implements ModInitializer {
                 Log.warn(LOG, "注册表冻结检查异常: %s", t);
             }
 
-            // 所有 mod 注册完成后再看一次下载候选（两个演示源都在时应为 3）
+            // 3.17 只有一个 DownloadProvider；确认组合入口可用。
             try {
-                Class<?> providers = Class.forName("org.jackhuang.hmcl.setting.DownloadProviders");
-                var method = providers.getDeclaredMethod("getCandidates",
-                        org.jackhuang.hmcl.setting.DownloadSource.class);
-                method.setAccessible(true);
-                Object result = method.invoke(null, org.jackhuang.hmcl.setting.DownloadSource.OFFICIAL);
-                Log.info(LOG, "UI 就绪后下载候选数量: %d", ((java.util.List<?>) result).size());
+                var provider = org.jackhuang.hmcl.setting.DownloadProviders.getDownloadProvider();
+                Log.info(LOG, "UI 就绪后下载 Provider: %s", provider.getClass().getName());
             } catch (Throwable t) {
-                Log.warn(LOG, "下载候选复查失败: %s", t);
+                Log.warn(LOG, "下载 Provider 复查失败: %s", t);
             }
         });
 
@@ -219,16 +215,13 @@ public final class FLFTestModInitializer implements ModInitializer {
             Log.warn(LOG, "账户往返失败: %s", t);
         }
 
-        // 下载候选：确认注册的下载源会被追加
+        // 下载 Provider：3.17 只有一个入口
         try {
-            Class<?> providers = Class.forName("org.jackhuang.hmcl.setting.DownloadProviders");
-            var method = providers.getDeclaredMethod("getCandidates",
-                    org.jackhuang.hmcl.setting.DownloadSource.class);
-            method.setAccessible(true);
-            Object result = method.invoke(null, org.jackhuang.hmcl.setting.DownloadSource.OFFICIAL);
-            Log.info(LOG, "下载候选数量: %d", ((java.util.List<?>) result).size());
+            Log.info(LOG, "下载 Provider: %s",
+                    org.jackhuang.hmcl.setting.DownloadProviders.getDownloadProvider()
+                            .getClass().getName());
         } catch (Throwable t) {
-            Log.warn(LOG, "下载候选检查失败: %s", t);
+            Log.warn(LOG, "下载 Provider 检查失败: %s", t);
         }
 
         // 自检：确认 live 视图已经能看到新类型
