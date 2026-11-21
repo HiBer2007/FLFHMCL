@@ -30,6 +30,13 @@ public interface EarlyDisplay extends AutoCloseable {
         }
     }
 
+    /**
+     * 可继续的警告页：默认退化为 showDetails；Swing 实现显示深黄色警告和继续按钮。
+     */
+    default void showWarning(String title, java.util.List<String> lines, Runnable onContinue) {
+        showDetails(title, lines, false);
+    }
+
     /** 关闭窗口。 */
     @Override
     void close();

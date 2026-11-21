@@ -39,7 +39,7 @@ public abstract class MixinDefaultLauncher {
 
         FLF_IN_STRATEGY.set(Boolean.TRUE);
         try {
-            cir.setReturnValue(strategy.launch(context));
+            cir.setReturnValue((ManagedProcess) strategy.launch(context));
         } finally {
             FLF_IN_STRATEGY.set(Boolean.FALSE);
         }

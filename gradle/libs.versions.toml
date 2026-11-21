@@ -20,8 +20,8 @@ flfTestTwo       = "1.0.2.17"
 flfUiApi         = "2.4.2.17"
 flfApi           = "2.2.2.17"   # 核心 API：任务端点 + 3.14–3.17 兼容对话层
 flfApiAccount    = "1.0.2.17"   # 账户类型标准接口
-flfApiModpack    = "1.0.2.17"   # 整合包类型
-flfApiLaunch     = "1.0.2.17"   # 启动方式
+flfApiModpack    = "1.1.2.17"   # 整合包类型（稳定 FLFModpack 接口）
+flfApiLaunch     = "1.1.2.17"   # 启动方式（稳定 LaunchContext 接口）
 flfApiDownload   = "1.0.2.17"   # 下载源
 
 # ---- 编译目标：HMCL 启动器 ----

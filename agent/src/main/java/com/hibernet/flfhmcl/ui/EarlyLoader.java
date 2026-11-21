@@ -114,6 +114,29 @@ public final class EarlyLoader {
         showDetails(com.hibernet.flfhmcl.earlydisplay.EarlyText.errorTitle(), issues, true);
     }
 
+    /// 非致命 Mixin / 模组警告：深黄色页面，可继续进入 HMCL。
+    public static synchronized void showWarning(String title, List<String> lines, Runnable onContinue) {
+        if (completed) {
+            return;
+        }
+        diagnosticVisible = true;
+        if (display instanceof SwingEarlyDisplay swing) {
+            swing.showWarning(title, lines, onContinue);
+            return;
+        }
+        try {
+            SwingEarlyDisplay warning = new SwingEarlyDisplay();
+            warning.start();
+            warning.showWarning(title, lines, onContinue);
+            display = warning;
+        } catch (Throwable t) {
+            LOG.warning("无法打开警告窗口: %s", t.getMessage());
+            if (onContinue != null) {
+                onContinue.run();
+            }
+        }
+    }
+
     /// 阻塞启动线程，让诊断窗口保持可见；用户通过窗口的退出/关闭按钮结束进程。
     /// 只应在确定无法继续启动时调用，正常启动不要调用。
     public static void holdForDiagnostics() {

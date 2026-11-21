@@ -114,6 +114,89 @@ public final class SwingEarlyDisplay implements EarlyDisplay {
         });
     }
 
+    @Override
+    public void showWarning(String title, List<String> lines, Runnable onContinue) {
+        detailTitle = title == null ? "" : title;
+        detailLines = lines == null ? List.of() : List.copyOf(lines);
+        detailError = false;
+        expanded = true;
+        SwingUtilities.invokeLater(() -> {
+            if (frame == null) {
+                return;
+            }
+            frame.setTitle("FLFHMCL - " + detailTitle);
+            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            JPanel warning = warningPane(onContinue);
+            frame.setContentPane(warning);
+            frame.setSize(Math.max(900, WIDTH), Math.max(560, Math.min(860, 180 + detailLines.size() * 22)));
+            frame.setLocationRelativeTo(null);
+            frame.setVisible(true);
+            frame.toFront();
+            frame.requestFocus();
+            frame.revalidate();
+            frame.repaint();
+        });
+    }
+
+    private JPanel warningPane(Runnable onContinue) {
+        Color background = new Color(30, 24, 8);
+        Color panel = new Color(18, 16, 10);
+        Color yellow = new Color(250, 204, 21);
+
+        JPanel content = new JPanel(new BorderLayout(0, 10));
+        content.setBackground(background);
+        content.setBorder(javax.swing.BorderFactory.createEmptyBorder(5, 6, 6, 6));
+
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        JPanel brandRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
+        brandRow.setOpaque(false);
+        JLabel brand = new JLabel("FLFHMCL");
+        brand.setForeground(new Color(180, 160, 110));
+        brand.setFont(new Font("Microsoft YaHei", Font.BOLD, 13));
+        brandRow.add(brand);
+        header.add(brandRow, BorderLayout.NORTH);
+
+        JPanel titles = new JPanel();
+        titles.setOpaque(false);
+        titles.setLayout(new javax.swing.BoxLayout(titles, javax.swing.BoxLayout.Y_AXIS));
+        JLabel heading = new JLabel(detailTitle);
+        heading.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
+        heading.setForeground(yellow);
+        heading.setFont(new Font("Microsoft YaHei", Font.BOLD, 20));
+        titles.add(heading);
+        titles.add(javax.swing.Box.createVerticalStrut(8));
+        JLabel count = new JLabel(EarlyText.warningCount(detailLines.size()));
+        count.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
+        count.setForeground(new Color(220, 210, 190));
+        count.setFont(new Font("Microsoft YaHei", Font.PLAIN, 13));
+        titles.add(count);
+        header.add(titles, BorderLayout.CENTER);
+        content.add(header, BorderLayout.NORTH);
+
+        JTextArea text = new JTextArea(String.join("\n\n", detailLines));
+        text.setEditable(false);
+        text.setLineWrap(true);
+        text.setWrapStyleWord(true);
+        text.setBackground(panel);
+        text.setForeground(new Color(230, 220, 190));
+        text.setCaretColor(new Color(230, 220, 190));
+        text.setFont(new Font("Microsoft YaHei", Font.PLAIN, 12));
+        text.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        JScrollPane scroll = new JScrollPane(text);
+        scroll.setBorder(null);
+        scroll.getVerticalScrollBar().setUnitIncrement(18);
+        content.add(scroll, BorderLayout.CENTER);
+
+        JPanel actions = new JPanel(new GridLayout(1, 3, 8, 8));
+        actions.setOpaque(false);
+        actions.add(button(EarlyText.continueToHmcl(), onContinue));
+        actions.add(button(EarlyText.openLog(), () -> open(logFile())));
+        actions.add(button(EarlyText.exit(), () -> System.exit(1)));
+        content.add(actions, BorderLayout.SOUTH);
+        return content;
+    }
+
     private JPanel detailPane() {
         Color background = new Color(26, 8, 11);
         Color panel = new Color(12, 12, 14);

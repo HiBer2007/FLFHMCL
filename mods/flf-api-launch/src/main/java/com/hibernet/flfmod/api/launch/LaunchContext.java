@@ -1,19 +1,19 @@
 package com.hibernet.flfmod.api.launch;
 
-import org.jackhuang.hmcl.auth.AuthInfo;
-import org.jackhuang.hmcl.game.GameInstance;
-import org.jackhuang.hmcl.game.GameInstanceManifest;
-import org.jackhuang.hmcl.game.LaunchOptions;
-import org.jackhuang.hmcl.launch.Launcher;
+import com.hibernet.flfmod.api.game.FLFGameRepository;
 
-/// 一次启动的上下文。
+import java.nio.file.Path;
+
+/// 一次启动的稳定上下文。
 ///
-/// HMCL 3.17 用 {@link GameInstance} / {@link GameInstanceManifest} 取代了
-/// 旧的 `Version`；manifest 是本次启动实际使用的解析后清单。
+/// <p>不含 HMCL 的 `GameInstance` / `Version` 类型；版本差异由 FLF API
+/// 的 Mixin 适配层处理。</p>
 public record LaunchContext(
-        GameInstance instance,
-        GameInstanceManifest manifest,
-        AuthInfo authInfo,
-        LaunchOptions launchOptions,
-        Launcher launcher) {
+        String instanceId,
+        Path instanceRoot,
+        String gameVersion,
+        FLFGameRepository repository,
+        FLFGameLauncher launcher,
+        Object authInfo,
+        Object launchOptions) {
 }

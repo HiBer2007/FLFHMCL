@@ -41,6 +41,21 @@ public final class EarlyText {
         return chinese() ? "模组加载失败" : "Error loading mods";
     }
 
+    public static String warningTitle() {
+        return chinese() ? "模组加载警告" : "Mod loading warnings";
+    }
+
+    public static String warningCount(int count) {
+        return chinese()
+                ? "检测到 " + count + " 条加载警告，可继续进入 HMCL"
+                : count + (count == 1 ? " warning was reported; you can continue"
+                        : " warnings were reported; you can continue");
+    }
+
+    public static String continueToHmcl() {
+        return chinese() ? "继续进入 HMCL" : "Continue to HMCL";
+    }
+
     public static String errorCount(int count) {
         return chinese()
                 ? "加载过程中发生了 " + count + " 个错误"

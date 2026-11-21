@@ -187,6 +187,7 @@ public final class HMCLGameProvider implements GameProvider {
         // 初始化 Log4jLogHandler 桥接，将 Fabric Loader 的日志路由到 Log4j
         Log.init(new Log4jLogHandler());
         Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: Log4jLogHandler 已初始化");
+        com.hibernet.flfhmcl.ui.MixinWarningWatcher.install();
         Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: 开始定位 HMCL...");
 
         // 从命令行参数中提取 gameDir
@@ -347,6 +348,8 @@ public final class HMCLGameProvider implements GameProvider {
 
         Thread.currentThread().setContextClassLoader(loader);
 
+        // Mixin 版本不匹配是可恢复警告：先让用户确认，避免静默失效或直接闪退。
+        com.hibernet.flfhmcl.ui.MixinWarningWatcher.awaitContinue();
 
         // Fabric 的 main 入口点（ModInitializer#onInitialize）需要 game provider 主动触发：
         // Minecraft 由 MinecraftGameProvider 调用 prepareModInit + invokeEntrypoints，

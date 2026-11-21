@@ -28,7 +28,7 @@ public final class SecondLaunchStrategy implements LaunchStrategy {
 
     @Override
     public ManagedProcess launch(LaunchContext context) throws Exception {
-        Log.info(LOG, "第二个启动策略接管: %s", context.instance().getId());
-        return context.launcher().launch();
+        Log.info(LOG, "第二个启动策略接管: %s", context.instanceId());
+        return (ManagedProcess) context.launcher().launch();
     }
 }

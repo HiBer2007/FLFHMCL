@@ -1,9 +1,7 @@
 package com.hibernet.flfmod.api.launch;
 
-import org.jackhuang.hmcl.auth.AuthInfo;
+import com.hibernet.flfmod.api.game.FLFGames;
 import org.jackhuang.hmcl.game.GameInstance;
-import org.jackhuang.hmcl.game.GameInstanceManifest;
-import org.jackhuang.hmcl.game.LaunchOptions;
 import org.jackhuang.hmcl.launch.Launcher;
 
 import java.lang.reflect.Field;
@@ -20,11 +18,16 @@ public final class LaunchContexts {
     public static LaunchContext from(Launcher launcher) {
         try {
             GameInstance instance = (GameInstance) field("instance").get(launcher);
-            GameInstanceManifest manifest =
-                    (GameInstanceManifest) field("manifest").get(launcher);
-            AuthInfo authInfo = (AuthInfo) field("authInfo").get(launcher);
-            LaunchOptions options = (LaunchOptions) field("options").get(launcher);
-            return new LaunchContext(instance, manifest, authInfo, options, launcher);
+            Object authInfo = field("authInfo").get(launcher);
+            Object options = field("options").get(launcher);
+            return new LaunchContext(
+                    instance.getId().id(),
+                    instance.getInstanceRoot(),
+                    instance.getVersion() == null ? "" : instance.getVersion().toString(),
+                    FLFGames.wrap(instance.getRepository()),
+                    () -> launcher.launch(),
+                    authInfo,
+                    options);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("无法读取 Launcher 上下文", e);
         }

@@ -22,6 +22,15 @@ public final class ModpackTypes {
     private ModpackTypes() {
     }
 
+    /// 注册版本无关的 FLF 整合包提供者；内部自动适配 HMCL ModpackProvider。
+    public static ModpackProvider register(FLFModpackProvider provider) {
+        return register(new FLFModpackProviderAdapter(provider));
+    }
+
+    public static ModpackProvider register(Identifier id, FLFModpackProvider provider) {
+        return register(id, new FLFModpackProviderAdapter(provider));
+    }
+
     /// 以 `flf:<provider.getName()>` 为 id 注册。
     public static ModpackProvider register(ModpackProvider provider) {
         return register(Identifier.of(ModIds.current(), provider.getName()), provider);
