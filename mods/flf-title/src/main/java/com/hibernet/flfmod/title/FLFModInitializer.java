@@ -24,7 +24,7 @@ public class FLFModInitializer implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        Log.info(LogCategory.create("FLF-Title"), "FLF Title Mod v1.2.1 start.");
+        Log.info(LogCategory.create("FLF-Title"), "FLF Title Mod v1.2.2.17 start.");
         new Thread(this::pollAndInject, "FLF-TitlePoller").start();
     }
 

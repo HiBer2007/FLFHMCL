@@ -63,7 +63,7 @@ public final class FLFTestModInitializer implements ModInitializer {
         api.registerButton("flf-test", "test-info", "显示测试信息", SVG.INFO, () ->
                 Controllers.dialog(
                         "=== FLFHMCL 测试信息 ===\n\n"
-                                + "标题: " + Metadata.FULL_TITLE + "\n"
+                                + "标题: " + Metadata.FULL_NAME + "\n"
                                 + "版本: " + Metadata.VERSION + "\n"
                                 + "构建通道: " + Metadata.BUILD_CHANNEL,
                         "FLF 测试", MessageDialogPane.MessageType.INFO));
@@ -254,7 +254,7 @@ public final class FLFTestModInitializer implements ModInitializer {
                 out.closeEntry();
             }
             org.jackhuang.hmcl.modpack.Modpack modpack =
-                    org.jackhuang.hmcl.game.ModpackHelper.readModpackManifest(zip, java.nio.charset.StandardCharsets.UTF_8);
+                    org.jackhuang.hmcl.game.ModpackHelper.readModpackManifest(zip);
             Log.info(LOG, "整合包自动识别成功: %s", modpack.getName());
             java.nio.file.Files.deleteIfExists(zip);
         } catch (Throwable t) {

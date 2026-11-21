@@ -29,7 +29,7 @@ public final class DemoLaunchStrategy implements LaunchStrategy {
 
     @Override
     public ManagedProcess launch(LaunchContext context) throws Exception {
-        Log.info(LOG, "启动策略接管: %s", context.version().getId());
+        Log.info(LOG, "启动策略接管: %s", context.instance().getId());
         return context.launcher().launch();
     }
 }

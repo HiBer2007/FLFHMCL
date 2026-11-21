@@ -67,7 +67,7 @@ public final class FLFComponents {
             }
         }
         if (page instanceof DecoratorAnimatedPage animatedPage) {
-            return animatedPage.getCenter();
+            return animatedPage.getCenter() instanceof Pane pane ? pane : null;
         }
         if (page instanceof Pane pane) {
             // DownloadSettingsPage / AboutPage 这类页面是 StackPane/SpinnerPane，

@@ -1,10 +1,8 @@
 package com.hibernet.flfmod.api.event;
 
-import org.jackhuang.hmcl.event.JVMLaunchFailedEvent;
-import org.jackhuang.hmcl.event.ProcessExitedAbnormallyEvent;
-import org.jackhuang.hmcl.event.ProcessStoppedEvent;
-
-/// 游戏进程相关事件（桥接 HMCL 的 `EventBus`）。
+/// 游戏进程相关事件。
+///
+/// HMCL 3.17 移除了旧的全局 EventBus，事件桥改由 Agent/Mixin 在具体调用点触发。
 public interface GameEvents {
 
     /// JVM 启动失败。
@@ -17,14 +15,23 @@ public interface GameEvents {
     FLFEvent<Stopped> PROCESS_STOPPED = FLFEvents.create(Stopped.class);
 
     interface JvmFailed {
-        void onFailed(JVMLaunchFailedEvent event);
+        void onFailed(JvmFailedEvent event);
     }
 
     interface AbnormalExit {
-        void onExited(ProcessExitedAbnormallyEvent event);
+        void onExited(AbnormalExitEvent event);
     }
 
     interface Stopped {
-        void onStopped(ProcessStoppedEvent event);
+        void onStopped(StoppedEvent event);
+    }
+
+    record JvmFailedEvent(String instanceId, String message) {
+    }
+
+    record AbnormalExitEvent(String instanceId, int exitCode) {
+    }
+
+    record StoppedEvent(String instanceId, int exitCode) {
     }
 }

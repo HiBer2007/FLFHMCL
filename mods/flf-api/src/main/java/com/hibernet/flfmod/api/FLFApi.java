@@ -11,7 +11,7 @@ import org.apache.logging.log4j.Logger;
 /// UI 就绪由 {@code RootPage$Skin} 的 Mixin 触发。</p>
 public final class FLFApi {
 
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = "2.0.2.17";
 
     private static final Logger LOG = LogManager.getLogger(FLFApi.class);
 

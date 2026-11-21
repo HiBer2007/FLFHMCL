@@ -1,12 +1,9 @@
 package com.hibernet.flfmod.api.event;
 
-import org.jackhuang.hmcl.event.LoadedOneVersionEvent;
-import org.jackhuang.hmcl.event.RefreshedVersionsEvent;
-import org.jackhuang.hmcl.event.RefreshingVersionsEvent;
-import org.jackhuang.hmcl.event.RemoveVersionEvent;
-import org.jackhuang.hmcl.event.RenameVersionEvent;
-
-/// 实例 / 版本列表相关事件（桥接 HMCL 的 `EventBus`）。
+/// 实例 / 版本列表相关事件。
+///
+/// HMCL 3.17 移除了旧的全局 EventBus；事件由 Agent/Mixin 在
+/// GameRepository 的 refresh/rename/remove 等具体入口触发。
 public interface InstanceEvents {
 
     /// 重命名实例之前；返回 {@link EventResult#DENY} 可阻止。
@@ -25,22 +22,45 @@ public interface InstanceEvents {
     FLFEvent<Refreshed> REFRESHED = FLFEvents.create(Refreshed.class);
 
     interface Rename {
-        EventResult before(RenameVersionEvent event);
+        EventResult before(RenameEvent event);
     }
 
     interface Remove {
-        EventResult before(RemoveVersionEvent event);
+        EventResult before(RemoveEvent event);
     }
 
     interface Loaded {
-        void onLoaded(LoadedOneVersionEvent event);
+        void onLoaded(LoadedEvent event);
     }
 
     interface Refreshing {
-        EventResult before(RefreshingVersionsEvent event);
+        EventResult before(RefreshingEvent event);
     }
 
     interface Refreshed {
-        void onRefreshed(RefreshedVersionsEvent event);
+        void onRefreshed(RefreshedEvent event);
+    }
+
+    /// 保持旧调用点可用的 getter 名称。
+    record RenameEvent(String fromVersion, String toVersion) {
+        public String getFromVersion() {
+            return fromVersion;
+        }
+
+        public String getToVersion() {
+            return toVersion;
+        }
+    }
+
+    record RemoveEvent(String version) {
+    }
+
+    record LoadedEvent(String version) {
+    }
+
+    record RefreshingEvent() {
+    }
+
+    record RefreshedEvent() {
     }
 }

@@ -30,7 +30,9 @@ public class FLFPage extends DecoratorAnimatedPage implements DecoratorPage {
     /// @param scrollable 内容超出可视区域时是否滚动
     public FLFPage(String title, Node content, boolean backable, boolean scrollable) {
         this.state = new ReadOnlyObjectWrapper<>(new State(title, null, backable, false, true));
-        getCenter().getChildren().setAll(scrollable ? scrolling(content) : content);
+        if (getCenter() instanceof javafx.scene.layout.Pane center) {
+            center.getChildren().setAll(scrollable ? scrolling(content) : content);
+        }
     }
 
     public static FLFPage of(String title, Node content) {

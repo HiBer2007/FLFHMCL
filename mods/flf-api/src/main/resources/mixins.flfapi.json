@@ -5,7 +5,8 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "MixinRootPage",
-    "MixinUpdateChecker"
+    "MixinUpdateChecker",
+    "MixinDefaultGameRepository"
   ],
   "injectors": {
     "defaultRequire": 1

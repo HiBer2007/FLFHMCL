@@ -11,19 +11,21 @@
 lwjgl = "3.3.6"
 
 # ---- 本工作区模块版本 ----
-flfhmcl          = "2.1.6"   # FLFHMCL Agent（-javaagent 入口）
-flfTitle         = "1.2.1"
-flfTest          = "1.0.0"
-flfTestTwo       = "1.0.0"
-flfUiApi         = "2.3.0"
-flfApi           = "1.1"   # 核心：事件总线 + 注册表 + HMCL EventBus 桥
-flfApiAccount    = "0.1.0"   # 账户类型标准接口
-flfApiModpack    = "0.1.0"   # 整合包类型
-flfApiLaunch     = "0.1.0"   # 启动方式
-flfApiDownload   = "0.1.0"   # 下载源
+# 新命名：FLFAPI主.次.FLFHMCL大.HMCL次级
+# HMCL 3.17 -> 17；HMCL 4.1 -> 1（Fabric 只比较前两段）
+flfhmcl          = "2.1.6"   # FLFHMCL Agent（-javaagent 入口，非 FLFAPI）
+flfTitle         = "1.2.2.17"
+flfTest          = "1.0.2.17"
+flfTestTwo       = "1.0.2.17"
+flfUiApi         = "2.3.2.17"
+flfApi           = "2.0.2.17"   # 核心 API：HMCL 3.17 破坏性迁移
+flfApiAccount    = "1.0.2.17"   # 账户类型标准接口
+flfApiModpack    = "1.0.2.17"   # 整合包类型
+flfApiLaunch     = "1.0.2.17"   # 启动方式
+flfApiDownload   = "1.0.2.17"   # 下载源
 
 # ---- 编译目标：HMCL 启动器 ----
-hmcl             = "3.16.4"
+hmcl             = "3.17.2"
 
 # ---- Fabric / Mixin 运行时 ----
 fabricLoader     = "0.19.3"

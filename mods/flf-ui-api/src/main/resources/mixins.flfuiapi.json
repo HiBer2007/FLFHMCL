@@ -9,7 +9,6 @@
     "MixinDecoratorController",
     "MixinSettingsPage",
     "MixinGameSettingsPage",
-    "MixinVersionSettingsPage",
     "MixinMainPage",
     "MixinListPageBase",
     "MixinSpinnerPane",

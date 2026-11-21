@@ -19,7 +19,8 @@ public abstract class MixinGameSettingsPage {
     @Shadow(remap = false)
     private VBox rootPane;
 
-    @Inject(method = "<init>(Ljava/lang/Class;)V", at = @At("RETURN"), remap = false)
+    @Inject(method = "<init>(Ljava/lang/Class;Ljavafx/beans/value/ObservableValue;)V",
+            at = @At("RETURN"), remap = false)
     private void flf$onGameSettingsPageCreated(CallbackInfo ci) {
         FLFHMCLUIApi.instance().dispatchPageCreated((Node) (Object) this, rootPane);
     }

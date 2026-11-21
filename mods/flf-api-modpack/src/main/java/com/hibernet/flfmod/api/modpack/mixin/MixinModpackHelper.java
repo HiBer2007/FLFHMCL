@@ -42,10 +42,10 @@ public abstract class MixinModpackHelper {
     }
 
     @Inject(method = "readModpackManifest", at = @At("HEAD"), cancellable = true, remap = false)
-    private static void flf$detect(Path file, Charset charset, CallbackInfoReturnable<Modpack> cir) {
+    private static void flf$detect(Path file, CallbackInfoReturnable<Modpack> cir) {
         for (ModpackProvider provider : ModpackTypes.all()) {
-            try (ZipArchiveReader zip = CompressingUtils.openZipFile(file, charset)) {
-                Modpack modpack = provider.readManifest(zip, file, charset);
+            try (ZipArchiveReader zip = CompressingUtils.openZipFile(file)) {
+                Modpack modpack = provider.readManifest(zip, file);
                 if (modpack != null) {
                     cir.setReturnValue(modpack);
                     return;
