@@ -16,13 +16,22 @@ public final class TaskHandle {
     private final TaskExecutor executor;
     private volatile CompletableFuture<Boolean> completion;
 
-    TaskHandle(TaskExecutorDialogPane pane, TaskExecutor executor) {
+    TaskHandle(TaskExecutorDialogPane pane, TaskExecutor executor, CompletableFuture<Boolean> completion) {
         this.pane = pane;
         this.executor = executor;
+        this.completion = completion;
     }
 
+    TaskHandle(TaskExecutorDialogPane pane, TaskExecutor executor) {
+        this(pane, executor, null);
+    }
+
+    /// HMCL 3.17 的 `TaskExecutorDialogPane` 自己启动执行；
+    /// 3.16 由 `Controllers.taskDialog` 启动，因此这里只处理新版。
     void start() {
-        completion = pane.startExecutor();
+        if (completion == null) {
+            completion = pane.startExecutor();
+        }
     }
 
     /// 完成信号：任务执行和清理监听器都结束后完成，值为是否成功。

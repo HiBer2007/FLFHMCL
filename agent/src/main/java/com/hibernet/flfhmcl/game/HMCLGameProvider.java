@@ -244,6 +244,22 @@ public final class HMCLGameProvider implements GameProvider {
         System.setProperty("flfhmcl.hmclVersion", hmclVersion);
         Log.info(LogCategory.GAME_PROVIDER, "HMCLGameProvider: 设置 flfhmcl.hmclVersion=%s", hmclVersion);
 
+        // 在 Fabric 正式解析依赖前，把模组声明的 HMCL / FLF API 编译依赖画到早期窗口。
+        // Fabric Loader 仍然是最终裁决者；这里只负责让用户提前看到具体不兼容原因。
+        try {
+            java.util.List<String> issues =
+                    com.hibernet.flfhmcl.ui.ModCompatibility.scan(hmclVersion);
+            if (!issues.isEmpty()) {
+                com.hibernet.flfhmcl.ui.EarlyLoader.incompatible(issues);
+                // 不把控制权交回 Fabric 的解析/闪退路径：诊断窗口保持可见，
+                // 用户点击“退出游戏”或关闭窗口后再结束进程。
+                com.hibernet.flfhmcl.ui.EarlyLoader.holdForDiagnostics();
+            }
+        } catch (Throwable t) {
+            Log.warn(LogCategory.GAME_PROVIDER,
+                    "HMCLGameProvider: 早期模组兼容性预检查失败: %s", t.getMessage());
+        }
+
         Log.info(LogCategory.GAME_PROVIDER,
             "HMCLGameProvider: game located, main class = %s, jars = %d, gameDir = %s",
             hmclMainClass, hmclJars.size(), gameDirectory);
@@ -360,8 +376,25 @@ public final class HMCLGameProvider implements GameProvider {
         } catch (Exception e) {
             Log.error(LogCategory.GAME_PROVIDER,
                 "HMCLGameProvider: failed to launch HMCL", e);
+            EarlyLoader.fail("HMCL 启动失败", stackSummary(e));
+            EarlyLoader.holdForDiagnostics();
             throw new RuntimeException("Failed to launch HMCL", e);
         }
+    }
+
+    private static java.util.List<String> stackSummary(Throwable error) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        for (Throwable current = error; current != null; current = current.getCause()) {
+            lines.add(current.toString());
+            StackTraceElement[] trace = current.getStackTrace();
+            for (int i = 0; i < Math.min(8, trace.length); i++) {
+                lines.add("  at " + trace[i]);
+            }
+            if (current.getCause() != null) {
+                lines.add("Caused by:");
+            }
+        }
+        return lines;
     }
 
     /// 调用所有 mod 的 `main` 入口点（`ModInitializer#onInitialize`）。
@@ -412,6 +445,7 @@ public final class HMCLGameProvider implements GameProvider {
     private void runModEntrypoints(ClassLoader modLoader) {
         int modCount = 0;
         int failures = 0;
+        java.util.List<String> failureDetails = new java.util.ArrayList<>();
         try {
             List<EntrypointContainer<ModInitializer>> containers =
                 FabricLoaderImpl.INSTANCE.getEntrypointContainers("main", ModInitializer.class);
@@ -428,6 +462,7 @@ public final class HMCLGameProvider implements GameProvider {
                     Log.error(LogCategory.GAME_PROVIDER,
                         "HMCLGameProvider: 检测到重复 mod id，已跳过: " + modId);
                     EarlyLoader.message("重复 mod id，已跳过: " + modId);
+                    failureDetails.add("重复 mod id：" + modId);
                     continue;
                 }
                 EarlyLoader.message("加载 mod: " + modId);
@@ -439,6 +474,10 @@ public final class HMCLGameProvider implements GameProvider {
                     Log.error(LogCategory.GAME_PROVIDER,
                         "HMCLGameProvider: mod 初始化失败: " + modId, t);
                     EarlyLoader.message("mod 初始化失败: " + modId);
+                    failureDetails.add("模组 " + modId + " 初始化失败：" + t);
+                    for (StackTraceElement element : t.getStackTrace()) {
+                        failureDetails.add("  at " + element);
+                    }
                 } finally {
                     popModIdContext();
                 }
@@ -454,11 +493,13 @@ public final class HMCLGameProvider implements GameProvider {
                 "HMCLGameProvider: mod 主入口点已执行（%d 个，失败 %d 个）", modCount, failures);
             if (failures > 0) {
                 EarlyLoader.message(failures + " 个 mod 初始化失败（详见日志）");
+                EarlyLoader.fail("部分模组初始化失败", failureDetails);
             }
         } catch (Throwable t) {
             Log.error(LogCategory.GAME_PROVIDER,
                 "HMCLGameProvider: 执行 mod 主入口点失败", t);
             EarlyLoader.message("mod 入口点执行失败");
+            EarlyLoader.fail("模组入口点执行失败", stackSummary(t));
         } finally {
             notifyModsInitialized(modLoader);
             EarlyLoader.message("扩展注册表已冻结");

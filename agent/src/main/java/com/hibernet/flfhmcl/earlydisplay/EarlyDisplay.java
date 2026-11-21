@@ -15,6 +15,21 @@ public interface EarlyDisplay extends AutoCloseable {
     /** 左下角消息。 */
     void message(String text);
 
+    /**
+     * 显示诊断详情；实现应扩展窗口并在列表区域绘制。
+     * 默认实现退化为逐行消息，供无窗口后端使用。
+     */
+    default void showDetails(String title, java.util.List<String> lines, boolean error) {
+        if (title != null && !title.isBlank()) {
+            message(title);
+        }
+        if (lines != null) {
+            for (String line : lines) {
+                message(line);
+            }
+        }
+    }
+
     /** 关闭窗口。 */
     @Override
     void close();

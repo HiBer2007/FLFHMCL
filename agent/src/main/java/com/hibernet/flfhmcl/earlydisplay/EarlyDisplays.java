@@ -15,7 +15,7 @@ public final class EarlyDisplays {
     }
 
     public static EarlyDisplay create() {
-        String mode = System.getProperty("flf.earlyDisplay", "auto").toLowerCase();
+        String mode = EarlyText.displayMode().toLowerCase(java.util.Locale.ROOT);
         if (mode.equals("none") || mode.equals("off")) {
             return new NoopEarlyDisplay();
         }
@@ -25,7 +25,9 @@ public final class EarlyDisplays {
 
         boolean headless = GraphicsEnvironment.isHeadless();
         if (!headless) {
-            if (mode.equals("lwjgl") || mode.equals("glfw") || mode.equals("sdl") || mode.equals("auto")) {
+            // 诊断页需要可扩展窗口、原生滚动条和可靠关闭；Swing 在这些场景下比
+            // GLFW 无边框窗口稳定。需要 GLFW 时可显式 -Dflf.earlyDisplay=lwjgl。
+            if (mode.equals("lwjgl") || mode.equals("glfw") || mode.equals("sdl")) {
                 try {
                     if (lwjglAvailable()) {
                         if (mode.equals("sdl")) {
@@ -37,8 +39,6 @@ public final class EarlyDisplays {
                     LOG.warning("LWJGL 不可用: %s", t.getMessage());
                 }
             }
-        }
-        if (!headless) {
             return new SwingEarlyDisplay();
         }
         return new NoopEarlyDisplay();

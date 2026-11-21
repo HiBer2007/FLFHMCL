@@ -47,17 +47,90 @@ public final class FLFTasks {
         requireFxThread();
 
         TaskExecutor executor = task.executor();
-        TaskExecutorDialogPane pane = new TaskExecutorDialogPane(TaskCancellationAction.NORMAL);
-        pane.setTitle(title != null ? title : task.getName());
-        pane.setExecutor(executor);
+        java.util.concurrent.CompletableFuture<Boolean> completion = new java.util.concurrent.CompletableFuture<>();
+        executor.addTaskListener(new TaskListener() {
+            @Override
+            public void onStop(boolean success, TaskExecutor taskExecutor) {
+                completion.complete(success);
+            }
+        });
         if (listener != null) {
             executor.addTaskListener(listener);
         }
 
-        TaskHandle handle = new TaskHandle(pane, executor);
-        Controllers.dialog(pane);
-        handle.start();
-        return handle;
+        String actualTitle = title != null ? title : task.getName();
+        try {
+            if (hasClass("org.jackhuang.hmcl.util.TaskManager")) {
+                // HMCL 3.17：手工创建任务面板，先安装监听器，再启动全局 TaskManager。
+                TaskExecutorDialogPane pane = new TaskExecutorDialogPane(TaskCancellationAction.NORMAL);
+                pane.setTitle(actualTitle);
+                pane.setExecutor(executor);
+                TaskHandle handle = new TaskHandle(pane, executor, completion);
+                Controllers.dialog(pane);
+                invoke(pane, "startExecutor");
+                return handle;
+            }
+
+            // HMCL 3.14–3.16：没有全局任务列表，退回 HMCL 提供的任务对话框。
+            // 这里走反射，避免在旧版加载 TaskManager / TaskManagerPage 相关类。
+            Object pane = Controllers.class
+                    .getMethod("taskDialog", TaskExecutor.class, String.class, TaskCancellationAction.class)
+                    .invoke(null, executor, actualTitle, TaskCancellationAction.NORMAL);
+            return new TaskHandle((TaskExecutorDialogPane) pane, executor, completion);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("无法创建 HMCL 任务对话框", e);
+        }
+    }
+
+    private static boolean hasClass(String name) {
+        try {
+            Class.forName(name, false, FLFTasks.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    private static Object invoke(Object target, String method) throws ReflectiveOperationException {
+        try {
+            return target.getClass().getMethod(method).invoke(target);
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
+    }
+
+    /// 在调用线程同步执行 HMCL 任务链（供安装器等后台流程使用，不打开任务面板）。
+    ///
+    /// @return `true` 表示任务成功，`false` 表示失败
+    public static boolean runBlocking(Task<?> task, long timeout, java.util.concurrent.TimeUnit unit)
+            throws Exception {
+        Objects.requireNonNull(task, "task");
+        java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        TaskExecutor executor = task.executor(new TaskListener() {
+            @Override
+            public void onFailed(Task<?> failedTask, Throwable throwable) {
+                failure.compareAndSet(null, throwable);
+            }
+
+            @Override
+            public void onStop(boolean success, TaskExecutor taskExecutor) {
+                if (!success && failure.get() == null) {
+                    failure.set(new IllegalStateException("任务未成功完成"));
+                }
+                latch.countDown();
+            }
+        });
+        executor.start();
+        if (!latch.await(timeout, unit)) {
+            executor.cancel();
+            throw new java.util.concurrent.TimeoutException("任务超时");
+        }
+        if (failure.get() != null) {
+            throw new IllegalStateException(failure.get().getMessage(), failure.get());
+        }
+        return true;
     }
 
     /// 当前任务列表的只读视图（运行中、排队中、等待用户操作的任务）。

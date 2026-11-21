@@ -40,11 +40,22 @@ TaskHandle handle = FLFTasks.submit(task, "安装 NSUM Runtime");
 4. 支持隐藏到后台、恢复、取消；
 5. 返回可等待的 `TaskHandle`。
 
+### 3.14–3.17 兼容
+
+`FLFTasks.submit` 不直接绑定 HMCL 3.17 的 `TaskManager` 方法：
+
+- HMCL 3.17：手工创建 `TaskExecutorDialogPane`，再启动全局任务管理器；
+- HMCL 3.14–3.16：通过反射调用 HMCL 自带的 `Controllers.taskDialog(TaskExecutor, ...)`；
+- 旧版没有任务列表，因此 `tasks()` / 状态指示只在新版有实际语义，但提交、进度和取消仍然工作。
+
+这样 FLF 模组不再直接调用 `Controllers.taskDialog`，版本差异由 FLF API 承担。
+
 ### API 一览
 
 ```java
 FLFTasks.submit(Task<?> task, String title)
 FLFTasks.submit(Task<?> task, String title, TaskListener listener)
+FLFTasks.runBlocking(Task<?> task, long timeout, TimeUnit unit)
 FLFTasks.tasks()             // ObservableList<TaskExecutorDialogPane>
 FLFTasks.status()            // IDLE / RUNNING / PENDING
 FLFTasks.statusProperty()    // 可绑定到自定义标题栏
@@ -74,8 +85,8 @@ TaskListener listener = new TaskListener() {
     public void onStop(boolean success, TaskExecutor executor) {
         if (success) return;
         Throwable error = executor.getException();
-        Platform.runLater(() -> Controllers.dialog(
-                "安装失败：" + (error == null ? "未知错误" : error.getMessage())));
+        Platform.runLater(() -> FLFDialogs.error("安装失败",
+                error == null ? "未知错误" : error.getMessage()));
     }
 };
 
@@ -84,3 +95,20 @@ FLFTasks.submit(task, "安装 NSUM Runtime", listener);
 
 这同时修复了 HMCL 3.17 中 `Controllers.taskDialog(TaskExecutor, ...)`
 已不存在导致的 `NoSuchMethodError`。
+
+## FLF 对话框 API
+
+FLF 模组也不应直接调用 `Controllers.dialog` / `Controllers.confirm` /
+`MessageDialogPane`。使用 `com.hibernet.flfmod.api.FLFDialogs`：
+
+```java
+FLFDialogs.info("NSUM", "已安装");
+FLFDialogs.warning("NSUM", "目录不存在");
+FLFDialogs.error("NSUM", "安装失败：" + message);
+FLFDialogs.confirm("NSUM", "是否继续？", onYes, onNo);
+FLFDialogs.openFolder(path);
+```
+
+`FLFDialogs` 内部通过反射调用 HMCL `Controllers`，兼容 3.14–3.17 的
+`MessageDialogPane.MessageType` 与 `dialog` / `confirm` 签名，业务模组不再
+绑定 HMCL 内部 UI 方法。

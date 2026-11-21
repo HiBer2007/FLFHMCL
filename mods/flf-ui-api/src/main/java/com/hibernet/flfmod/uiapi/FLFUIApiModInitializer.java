@@ -1,5 +1,6 @@
 package com.hibernet.flfmod.uiapi;
 
+import com.hibernet.flfmod.api.event.LifecycleEvents;
 import com.hibernet.flfmod.api.registry.Identifier;
 import net.fabricmc.api.ModInitializer;
 import org.jackhuang.hmcl.ui.SVG;
@@ -24,6 +25,9 @@ public final class FLFUIApiModInitializer implements ModInitializer {
         if (Boolean.getBoolean("flf.ui.probe")) {
             installProbe();
         }
+
+        // FLFHMCL 自身的启动配置（早期加载语言 / 窗口）也通过 UI API 注册。
+        LifecycleEvents.UI_READY.register(FLFHMCLSettingsSection::register);
     }
 
     /// 跨版本自检探针：不依赖 flf-test / 扩展模组，适合 3.14/3.15/3.16 单独验证。

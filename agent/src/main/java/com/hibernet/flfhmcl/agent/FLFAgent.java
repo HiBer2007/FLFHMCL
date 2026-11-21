@@ -324,6 +324,7 @@ public final class FLFAgent {
                         showErrorDialog("FLFHMCL 启动失败",
                                 "Fabric Loader 引导时发生错误，HMCL 无法启动。",
                                 e);
+                        com.hibernet.flfhmcl.ui.EarlyLoader.holdForDiagnostics();
                         System.exit(1);
                     }
 
@@ -380,6 +381,19 @@ public final class FLFAgent {
 
     /// 使用 Swing 显示原生错误对话框（不依赖 JavaFX）。
     private static void showErrorDialog(String title, String message, Throwable cause) {
+        try {
+            java.util.List<String> details = new java.util.ArrayList<>();
+            details.add(message == null ? "未知错误" : message);
+            if (cause != null) {
+                details.add(Interceptor.messageWithCause(cause));
+                for (StackTraceElement element : cause.getStackTrace()) {
+                    details.add("  at " + element);
+                }
+            }
+            com.hibernet.flfhmcl.ui.EarlyLoader.fail(title, details);
+        } catch (Throwable ignored) {
+            // Early Display 不可用时继续走下面的 Swing 兜底
+        }
         try {
             // 使用反射加载 javax.swing 以避免编译时依赖
             Class<?> jopClass = Class.forName("javax.swing.JOptionPane");
