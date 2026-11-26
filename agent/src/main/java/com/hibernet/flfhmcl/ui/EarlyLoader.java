@@ -7,11 +7,13 @@ import com.hibernet.flfhmcl.earlydisplay.SwingEarlyDisplay;
 import com.hibernet.flfhmcl.util.FLFLogger;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /// Early Display 门面：FML 风格根条（indeterminate）+ 子进度条。
 public final class EarlyLoader {
 
     private static final FLFLogger LOG = FLFLogger.forClass(EarlyLoader.class);
+    private static final AtomicBoolean exiting = new AtomicBoolean();
 
     private static EarlyDisplay display;
     private static volatile boolean started;
@@ -33,6 +35,10 @@ public final class EarlyLoader {
             display.start();
             LOG.info("Early Display: %s", display.getClass().getSimpleName());
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                if (exiting.get()) {
+                    // 显式退出：不再用诊断滞留拖慢进程退出
+                    return;
+                }
                 if (diagnosticVisible && !completed) {
                     try {
                         // Fabric 解析失败会立即 System.exit；给诊断窗口留出可读时间。
@@ -199,6 +205,33 @@ public final class EarlyLoader {
         completed = true;
         if (display != null) {
             display.close();
+        }
+    }
+
+    /// 彻底结束 FLFHMCL 的 JVM。
+    ///
+    /// <p>诊断页存在时普通 `System.exit` 会被 shutdown hook 的 8 秒滞留拖住；
+    /// 这里先标记显式退出，失败时由非 daemon 看门狗强制 `halt`。</p>
+    public static void exitProcess(int code) {
+        if (!exiting.compareAndSet(false, true)) {
+            return;
+        }
+        completed = true;
+        diagnosticVisible = false;
+        Thread halt = new Thread(() -> {
+            try {
+                Thread.sleep(400);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            Runtime.getRuntime().halt(code);
+        }, "FLF-Exit-Halt");
+        halt.setDaemon(false);
+        halt.start();
+        try {
+            System.exit(code);
+        } catch (Throwable ignored) {
+            Runtime.getRuntime().halt(code);
         }
     }
 

@@ -1,5 +1,7 @@
 package com.hibernet.flfhmcl.earlydisplay;
 
+import com.hibernet.flfhmcl.ui.EarlyLoader;
+
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -16,6 +18,8 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -98,8 +102,8 @@ public final class SwingEarlyDisplay implements EarlyDisplay {
                 return;
             }
             frame.setTitle("FLFHMCL - " + detailTitle);
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.getRootPane().registerKeyboardAction(event -> System.exit(1),
+            installExitOnClose(frame);
+            frame.getRootPane().registerKeyboardAction(event -> exitNow(),
                     javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
                     javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
 
@@ -125,7 +129,7 @@ public final class SwingEarlyDisplay implements EarlyDisplay {
                 return;
             }
             frame.setTitle("FLFHMCL - " + detailTitle);
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            installExitOnClose(frame);
             JPanel warning = warningPane(onContinue);
             frame.setContentPane(warning);
             frame.setSize(Math.max(900, WIDTH), Math.max(560, Math.min(860, 180 + detailLines.size() * 22)));
@@ -192,7 +196,7 @@ public final class SwingEarlyDisplay implements EarlyDisplay {
         actions.setOpaque(false);
         actions.add(button(EarlyText.continueToHmcl(), onContinue));
         actions.add(button(EarlyText.openLog(), () -> open(logFile())));
-        actions.add(button(EarlyText.exit(), () -> System.exit(1)));
+        actions.add(button(EarlyText.exit(), SwingEarlyDisplay::exitNow));
         content.add(actions, BorderLayout.SOUTH);
         return content;
     }
@@ -255,13 +259,27 @@ public final class SwingEarlyDisplay implements EarlyDisplay {
         JButton mods = button(EarlyText.openMods(), () -> open(modsDirectory()));
         JButton logs = button(EarlyText.openLog(), () -> open(logFile()));
         JButton crash = button(EarlyText.openCrash(), () -> open(crashDirectory()));
-        JButton exit = button(EarlyText.exit(), () -> System.exit(1));
+        JButton exit = button(EarlyText.exit(), SwingEarlyDisplay::exitNow);
         actions.add(mods);
         actions.add(logs);
         actions.add(crash);
         actions.add(exit);
         content.add(actions, BorderLayout.SOUTH);
         return content;
+    }
+
+    private static void installExitOnClose(JFrame frame) {
+        frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        frame.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent event) {
+                exitNow();
+            }
+        });
+    }
+
+    private static void exitNow() {
+        EarlyLoader.exitProcess(1);
     }
 
     private static JButton button(String text, Runnable action) {
