@@ -133,6 +133,35 @@ public final class FLFTasks {
         return true;
     }
 
+    /// 查询任务是否已被取消。
+    ///
+    /// <p>HMCL 的 `Task#isCancelled()` 是 protected；业务模组不直接访问它，
+    /// 统一通过本方法判断。</p>
+    public static boolean isCancelled(Task<?> task) {
+        if (task == null) {
+            return false;
+        }
+        try {
+            java.lang.reflect.Method method = Task.class.getDeclaredMethod("isCancelled");
+            method.setAccessible(true);
+            return Boolean.TRUE.equals(method.invoke(task));
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /// 已取消时抛出 `CancellationException`，供安装器在阶段之间主动终止。
+    public static void checkCancelled(Task<?> task) {
+        if (isCancelled(task)) {
+            throw new java.util.concurrent.CancellationException("任务已取消");
+        }
+    }
+
+    /// 取消信号；可直接交给阻塞式安装器轮询。
+    public static java.util.function.BooleanSupplier cancellation(Task<?> task) {
+        return () -> isCancelled(task);
+    }
+
     /// 当前任务列表的只读视图（运行中、排队中、等待用户操作的任务）。
     ///
     /// <p>必须在 JavaFX Application Thread 调用。</p>
