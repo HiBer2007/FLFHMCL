@@ -60,3 +60,214 @@ Multiple instances should use independent `.flfhmcl` and `.minecraft`. Shared li
 | Chinese path issue | Use the current version and check encoding |
 
 > 📷 Suggested image: mod directory next to the "Loading N mods" log line. (image pending)
+
+## 6. The complete instance directory tree
+
+Here is every path FLFHMCL actually reads or writes. Align a manual deployment with this tree:
+
+```text
+<instance root>/
+├─ .flfhmcl/                     # -Dflf.home: private workspace of the Agent and the launcher
+│  ├─ agents/                    # Agent jar: FLFHMCL-<version>.jar
+│  ├─ hmcl/                      # HMCL itself: HMCL-<version>.jar
+│  ├─ libraries/                 # shared library store, flat names, matches -Dflf.libraries.dir
+│  ├─ mods/<instance id>/        # FLF mods of this instance
+│  ├─ mods/general/              # FLF mods in shared mode
+│  ├─ profile/<instance id>/     # instance.json, launch.json, mclhr.json
+│  ├─ config/                    # launcher.json, instances.json, flfhmcl.json
+│  ├─ instances/<instance id>/   # legacy manifest location, read for compatibility only
+│  ├─ logs/launcher.log          # the launcher's own log
+│  └─ crash-report/              # launcher-side crash reports
+├─ .minecraft/                   # -Dflfhmcl.gameDir: game data directory
+│  ├─ mods/                      # game mods
+│  ├─ versions/<version>/        # version JSON and game jar
+│  ├─ libraries/                 # game libraries; the Agent falls back here when no store is found
+│  ├─ saves/  config/  resourcepacks/  shaderpacks/
+│  ├─ logs/latest.log            # line-based log shared by the game and the Agent
+│  └─ crash-reports/
+├─ .hmcl/                        # HMCL global configuration and JavaFX dependency cache
+└─ .launcher/<instance id>/      # .minecraft and .hmcl owned by an isolated instance
+```
+
+> 📷 Suggested image: an Explorer screenshot of the instance root with `.flfhmcl/mods/<instance id>` and `.minecraft/mods` circled. (image pending)
+
+Two things are easy to misread. First, `.flfhmcl` sits wherever `-Dflf.home` says: with a launcher install it may be in the launcher root rather than the instance root, so do not assume the instance folder must contain one. Second, an isolated instance keeps its game directory under `.launcher/<instance id>/`, and that `.minecraft` is the value of `--gameDir`. The `<instance id>` in this tree is the directory name: the instance UUID when it has one, otherwise the instance ID itself.
+
+## 7. Who reads each file
+
+The table groups paths by reader; the last column is what actually happens when you delete one.
+
+| Path | Reader | Required | Consequence of deleting it |
+|---|---|---|---|
+| `.flfhmcl/agents/FLFHMCL-<version>.jar` | `-javaagent` for the JVM, `fabric.addMods` for Fabric | yes | the launch command points at a missing file and FLFHMCL never loads |
+| `.flfhmcl/libraries/` | the Agent's `premain`, redirectable with `-Dflf.libraries.dir` | yes | the log reports `libraries/ NOT FOUND` and Fabric Loader does not exist |
+| `.flfhmcl/hmcl/HMCL-<version>.jar` | whatever `-Dflf.hmcl.jar` points at | yes | the GameProvider cannot find HMCL and startup stops |
+| `.flfhmcl/mods/<instance id>/` | the launcher writes it into `fabric.addMods` | recommended | every FLF feature of that instance disappears, the game itself is unaffected |
+| `.flfhmcl/mods/general/` | `fabric.addMods` of shared instances | optional | all shared instances lose features at once |
+| `.flfhmcl/profile/<instance id>/mclhr.json` | the Agent's `instanceManifest()` | optional | the Agent falls back to scanning `libraries/`, so library versions may drift from the pinned manifest |
+| `.flfhmcl/profile/<instance id>/instance.json`, `launch.json` | the launcher | optional | the launcher loses the instance arguments and configuration; a manual deployment never had them |
+| `.flfhmcl/config/instances.json` | the launcher | optional | the instance list is empty while the directories remain, so it can be rebuilt |
+| `.minecraft/mods/` | the Fabric Loader inside the game process | optional | every game mod stops working, HMCL still starts |
+| `.minecraft/logs/latest.log` | people, and the "Open log file" button of the diagnostics window | generated | only history is lost; the next start recreates it |
+| `.hmcl/` | HMCL | yes | HMCL regenerates its configuration and accounts plus global settings are gone |
+
+Three hard rules: `libraries/` must sit next to the Agent jar; one directory may hold exactly one Agent version, otherwise the same mod ID shows up twice; `mods/<instance id>` is bound to the instance id, so renaming it makes every mod of that instance disappear.
+
+## 8. FLF mods versus game mods
+
+Both kinds of jar are called "mods", but the loader, the timing, and the scope differ.
+
+| Dimension | FLF mod | Game mod |
+|---|---|---|
+| Directory | `.flfhmcl/mods/<instance id>/`, or `.flfhmcl/mods/general/` in shared mode | `.minecraft/mods/`, or the `mods/` of the version directory under version isolation |
+| Loaded by | the Agent-bootstrapped Fabric Loader, list taken from `fabric.addMods` | the Fabric Loader inside the game process |
+| Takes effect | during HMCL startup, before the main window appears | after you press "Launch game" |
+| Dependency | `depends` contains `hmcl`, `flfhmcl`, `flf-api`, or `flf-ui-api` | `depends` contains `minecraft`, `fabricloader`, or `fabric-api` |
+| What it changes | HMCL's windows and behaviour | gameplay in one game instance |
+| Symptom when misplaced | it never appears in the log and the `Loading N mods` count is off | the game reports a missing class or a missing Mixin target, HMCL starts fine |
+
+To tell which kind a jar is, unzip it and read `fabric.mod.json`: `depends` with `hmcl` or `flf-api` means an FLF mod, `depends` with `minecraft` or `fabricloader` means a game mod, and a jar with neither is usually a library that does not belong in a mod directory at all.
+
+The most common mistake is dropping an FLF mod into `.minecraft/mods`: nothing changes in HMCL and the game then fails with `ClassNotFoundException` or a missing Mixin target. The reverse case, a game mod in the FLF directory, fails early during HMCL startup instead.
+
+> 📷 Suggested image: two Explorer windows side by side, `.flfhmcl/mods/<instance id>` on the left and `.minecraft/mods` on the right, with the same `depends` snippet from `fabric.mod.json` between them. (image pending)
+
+## 9. Adding a mod: steps and verification
+
+1. Confirm the version line first: check `depends.hmcl` and `depends.flf-api` in the mod against the HMCL and FLF API you run.
+2. Close HMCL and every running instance; a live process does not read a new jar and may also lock the file.
+3. Put the jar into `.flfhmcl/mods/<instance id>/`, or into `.flfhmcl/mods/general/` in shared mode, with one copy per mod ID.
+4. Check the directory contents and the jar metadata with the commands below: ID, version, and dependencies must match what you expect.
+5. Start once. The early window should report the mod, and the `Loading N mods` count should increase by one.
+6. Verify the entry in the main window, then note the version and date in your change log.
+
+```powershell
+# which jars are in the directory, and is there more than one version of a name
+Get-ChildItem ".flfhmcl\mods\<instance id>" -Filter *.jar | Select-Object Name, Length
+
+# read fabric.mod.json inside the jar (a jar is a zip)
+$jar = ".flfhmcl\mods\<instance id>\my-mod-1.0.0.jar"
+Add-Type -AssemblyName System.IO.Compression
+$zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $jar))
+$entry = $zip.GetEntry("fabric.mod.json")
+if (-not $entry) { "no fabric.mod.json: $jar" } else {
+  $reader = [System.IO.StreamReader]::new($entry.Open())
+  $reader.ReadToEnd() | ConvertFrom-Json | Select-Object id, version, depends
+  $reader.Close()
+}
+$zip.Dispose()
+
+# log evidence after a start
+Select-String -Path ".minecraft\logs\latest.log" -Pattern "Loading \d+ mods|HMCLGameProvider|NoSuchMethodError|ERROR"
+```
+
+Three conditions must hold at once: the jar count equals the count in the log, every jar ID appears once and only once in the load list, and the entry the mod provides is visible in the main window. Two out of three usually means the mod loaded but its initializer failed, so read the first ERROR in the log.
+
+## 10. Removing and replacing: steps and verification
+
+1. Close HMCL and copy `.flfhmcl/mods/<instance id>/` plus `.flfhmcl/profile/<instance id>/` somewhere outside the instance.
+2. Move the jar out of the mod directory instead of renaming it in place: a renamed jar is skipped anyway, and unexplained leftovers slow down the next debugging session.
+3. When replacing, delete the old jar first and then drop in the new one; the other order leaves two copies of one ID, which is exactly the conflict in section 11.
+4. Check dependencies together: replacing a domain jar without the FLF API core, or replacing only the UI side, leaves a half-upgraded state that loads but does not work.
+5. Start again and confirm the old ID is gone from the load list, the new version appears, and the entry still exists.
+6. If an entry vanished while the log looks clean, suspect over-deletion: removing the UI side while keeping the core makes the entry disappear silently.
+
+```powershell
+# more than one copy of a mod ID: group by the name without the version
+Get-ChildItem ".flfhmcl\mods\<instance id>" -Filter *.jar |
+  Group-Object { $_.Name -replace '-\d+(\.\d+)*.*$', '' } |
+  Where-Object Count -gt 1 | Select-Object Name, Count
+
+# after the swap, confirm the log shows the new version
+Select-String -Path ".minecraft\logs\latest.log" -Pattern "HMCLGameProvider" | Select-Object -Last 20
+```
+
+## 11. Duplicate mod IDs and dependency conflicts
+
+A duplicate ID has two sources: two versions of the same mod sitting in one directory, and one jar present both in the instance directory and in the shared directory. Fabric Loader already warns about two candidates while resolving; FLFHMCL checks again while running initializers, runs each ID once, and logs a line starting with `HMCLGameProvider` that names the skipped ID (the sentence around it is written in Chinese, so match the ASCII prefix and the ID). The skipped copy behaves as if it were not installed while the other one keeps working, which is why the symptom is often "the feature works sometimes".
+
+Dependency conflicts are quieter. Before startup the Agent scans the jars listed in `fabric.addMods`, reads `depends.hmcl`, `depends.flf-api`, and `depends.flf-ui-api`, and compares them with the installed versions. The requirement syntax accepts `>=`, `<=`, `>`, `<`, `=`, `~`, wildcards such as `3.16.x`, a space for AND, `||` for alternatives, and `*` for anything. On a hit the early window prints one of two sentences in the UI language, for example `My Mod 1.2.0 requires FLF API >=2.2.2.17, currently 2.2.2.16` or `My Mod 1.2.0 requires FLF API >=2.2.2.17, but it is not installed`. This is a pre-check only; Fabric Loader's own resolution runs afterwards.
+
+| Conflict | Log signature | Action |
+|---|---|---|
+| two versions of one ID | a `HMCLGameProvider` line naming the skipped ID, two similar jars in the directory | delete the old one, one jar per ID |
+| one copy in the instance directory and one in the shared directory | the same line, but the copies sit in different directories | delete the instance copy or switch the instance to shared mode |
+| FLF API too old | `requires FLF API >=2.2.2.17, currently 2.2.2.16` | install a domain jar with the matching fourth segment |
+| FLF API missing entirely | `requires FLF API ..., but it is not installed` | put the `flf-api` jar into the same mod directory |
+| HMCL version not accepted | `requires HMCL >=3.17.2, currently 3.16.4` | change the HMCL jar or use a mod built for the older line |
+| domain jars on different fourth segments | a missing UI entry, or `NoSuchMethodError` | replace them as a set for one HMCL minor version |
+
+The order of work is fixed: read the last early-window message, then the first ERROR in `latest.log`, and change one variable at a time. Upgrading FLF API, HMCL, and several mods together means you will not know which step actually fixed it.
+
+## 12. Private, shared, and group
+
+Whether instances share mods depends on how you use the machine. The FLFHMCLauncher instance configuration records a `mode` per instance with the values `private`, `shared`, and `group`; a manual deployment follows the same directory convention.
+
+| Mode | FLF mod directory | Game data and environment | Good for | Main risk |
+|---|---|---|---|---|
+| `private` | `.flfhmcl/mods/<instance id>/` | each instance has its own `.minecraft` and `.hmcl`; an isolated instance lives under `.launcher/<instance id>/` | tests, a main instance, changes that must not leak | every instance needs its own install |
+| `shared` | `.flfhmcl/mods/general/` | the same as above, game data still per instance | several instances needing the same FLF features | one deletion hits every shared instance, one upgrade needs a full regression |
+| `group` | stored in the `group` field of `instances.json` | the same as above | reserved group sharing | the current version resolves by instance directory, so do not rely on it yet |
+
+Only two rules decide the real paths. For mods, `mode` decides: `shared` maps to `mods/general`, and every other value, including `group`, maps to `mods/<instance id>`. For game data, `isolated` decides: an isolated instance lives under `.launcher/<instance id>/`, while a non-isolated one shares the `.minecraft` and `.hmcl` of the instance root. Confirm the launcher version before you depend on group sharing.
+
+Only the library layer is worth sharing unconditionally: `.flfhmcl/libraries/` holds flat-named jars that are independent of any instance, and deleting it only triggers a new resolution. The Agent and HMCL can also be shared, but each of their directories must keep a single version.
+
+> 📷 Suggested image: three instances side by side with their private directories, the shared `mods/general`, and an isolated instance under `.launcher/<instance id>`. (image pending)
+
+## 13. Multiple instances in practice
+
+Most people end up with two or three instances for the reasons below, and each one asks something different of the directories.
+
+| Scenario | Instance setup | What matters |
+|---|---|---|
+| verifying a new HMCL version first | keep the old instance and create one pointing at the new HMCL | the new instance uses a private mod directory, the old one stays untouched, and you can switch back |
+| mod development apart from daily use | one development instance and one daily instance | the development instance holds only the jar under work, so two copies of one ID never compete |
+| several players on one machine | one instance per player, all private | saves, accounts, and mods stay separate, never share one `.minecraft` |
+| importing a modpack | the import forces isolation under `.launcher/<instance id>/` | layer settings from the pack do not apply, so put FLF mods into the instance directory |
+| testing several saves in one instance | one instance, switching saves | do not copy a whole instance for a save; a missing save is a path problem, not a mod problem |
+
+Two habits help: when switching instances, confirm that `--gameDir` and `-Dflf.home` point at the instance you mean, and name instances so you can tell them apart, because locating by name beats reinstalling.
+
+## 14. Ten-row troubleshooting table
+
+| Symptom | Evidence | Action |
+|---|---|---|
+| no FLF output at all | neither `premain()` nor the `FLF:` prefix appears in the log | check the `-javaagent` path and the Agent jar file name |
+| the early window flashes past | no message reports an error | normal, startup was fast enough to skip it |
+| the log reports `libraries/ NOT FOUND` | it shows up in the first lines of the start | put `libraries/` next to the Agent jar or pass `-Dflf.libraries.dir` |
+| a mod sits in the directory but does nothing | the `Loading N mods` count is lower than the jar count and no load message appears | make sure the directory is the one in `fabric.addMods` and the jar kept its `.jar` suffix |
+| a duplicate mod ID is reported | a `HMCLGameProvider` line names the skipped ID | delete the old version, one jar per ID |
+| FLF API is reported missing | `requires FLF API ..., but it is not installed` | put the `flf-api` jar into the mod directory of that instance |
+| a version requirement is not met | `requires HMCL >=3.17.2, currently 3.16.4` | align HMCL with the fourth segment of the mods |
+| the main window works but a feature does nothing | the stack points into `org.jackhuang.hmcl.*`, or `NoSuchMethodError` is reported | the domain jars and HMCL are on different versions, replace them as a set |
+| `UnsupportedClassVersionError` on startup | the Java version is below 17 | switch to JDK 17 or newer, do not just edit the arguments |
+| the old version still loads after a swap | the version in the log disagrees with the directory | close HMCL before replacing, and check whether `fabric.addMods` still points at the old path |
+
+For anything outside these rows, re-check the environment with the items on "Install FLFHMCL", then collect evidence in the stage order of "Diagnostics and logs"; avoid changing a jar and a path at the same time.
+
+## 15. Backup and migration checklist
+
+A backup is not one big archive of the folder; it separates "lost means reinstall" from "lost means redo":
+
+- Must back up: `.flfhmcl/mods/<instance id>/`, the `instance.json`, `launch.json`, and `mclhr.json` inside `.flfhmcl/profile/<instance id>/`, and `.flfhmcl/config/instances.json`.
+- Should back up: `.minecraft/mods/`, `.minecraft/versions/<version>/`, `.minecraft/saves/`, and `.hmcl/`. The `.hmcl/` folder holds accounts and global settings and may still contain login tokens, so never put that backup in a public repository or on a shared drive.
+- Do not bother: `.flfhmcl/libraries/`, `.flfhmcl/agents/`, `.flfhmcl/hmcl/`, `logs/`, and `crash-report/`. They are large and can be obtained again.
+
+Migrate in this order; a different order produces "all directories present, startup does not recognise them":
+
+1. Close every instance and confirm no java process still holds these directories.
+2. Archive according to the lists and keep the relative paths, do not flatten the directory levels.
+3. On the new machine prepare, in order: JDK 17 or newer, the Agent and HMCL, `libraries/`, and only then the instance directories.
+4. Start once and compare the `Loading N mods` count and the mod versions with the old machine.
+5. Verify one small feature, such as a sidebar entry or the title suffix, and migrate daily saves afterwards.
+
+```powershell
+# run once before and once after the migration and compare the file lists
+Get-ChildItem ".flfhmcl\mods\<instance id>" -Filter *.jar | Sort-Object Name | Select-Object Name
+
+# after the migration, confirm the mod count and versions
+Select-String -Path ".minecraft\logs\latest.log" -Pattern "Loading \d+ mods|HMCLGameProvider"
+```
+
+Three things are missed most often: absolute paths in the launch arguments (`-javaagent`, `-Dflf.home`, `-Dflf.libraries.dir`) must change with the machine; paths containing spaces or non-ASCII characters must be quoted as a whole; and an old `-javaagent` that still names the previous file looks like FLFHMCL not loading at all, even though the directory seems perfectly fine.

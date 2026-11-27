@@ -103,3 +103,304 @@ testbed 用于实际启动验证。
 > 📷 配图建议：Agent 启动日志与 Early Display 关闭时机的对照截图。（待补图）
 
 > FLF API 是独立项目；NSum/SSO 等外部组件不在本文范围。
+
+## 十、完整启动时序：从 premain 到进程退出
+
+第二节给出的是八步概览；排错时还需要知道每一步由哪个类负责、失败时进程停在哪个阶段。下面的时序对应 Agent 2.1.8 的实际执行顺序：`premain` 先注册依赖并拉起 Early Display，然后拦截 HMCL 入口类把控制权交给 Knot；`HMCLGameProvider` 负责发现 HMCL、解析版本、等 JavaFX 就绪并执行 mod 入口点；主窗口出现后 Early Display 关闭，进程由 HMCL 结束。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant J as JVM
+    participant A as FLFAgent premain
+    participant D as Early Display
+    participant K as Fabric Knot
+    participant P as HMCLGameProvider
+    participant H as HMCL 主类
+    participant W as 主窗口监视
+
+    J->>A: -javaagent FLFHMCL jar
+    A->>D: 注册 LWJGL 后立即 start()
+    A->>A: 注册 libraries 与 JavaFX
+    A->>A: addTransformer 拦截 HMCL 入口
+    J->>A: 加载 org.jackhuang.hmcl.Main
+    A->>K: KnotClient.main(gameDir, hmclMainClass)
+    K->>P: ServiceLoader 发现 GameProvider
+    P->>P: locateGame 扫描 classpath
+    P->>D: 写入 flfhmcl.hmclVersion 并推进子进度
+    K->>K: 解析 mods 并应用 Mixin
+    K->>P: unlockClassPath 与 launch
+    P->>W: 等 JavaFX 就绪后执行 mod 入口点
+    P->>H: 反射调用 Launcher.main
+    H->>W: 主 Stage 显示
+    W->>D: complete() 并打印 Loading Done
+    A->>A: Knot 返回后把原 main 改为空方法
+    D-->>J: 关闭窗口，进程结束
+```
+
+| 阶段 | 代码入口 | 成功标志 | 常见失败表现 |
+|---|---|---|---|
+| premain | `FLFAgent.premain` | `premain() done. Awaiting class load...` | `libraries/ NOT FOUND — Fabric Loader won't be available!` |
+| Early Display | `EarlyLoader.start` | 出现无边框窗口 | 仅 WARN，不阻断启动 |
+| HMCL 发现 | `HMCLGameProvider.locateGame` | `game located, main class = ...` | `HMCL not found in classpath!` |
+| Knot 装载 | Interceptor 转入 `KnotClient.main` | `Intercepted ... bootstrapping Fabric Loader...` | 主类不匹配，Knot 一直等类加载 |
+| 模组初始化 | `HMCLGameProvider.launch` | `mod 主入口点已执行（N 个，失败 0 个）` | 等待 JavaFX 超时、入口点抛异常 |
+| 主窗口 | `EarlyLoader.awaitMainWindow` | `Loading Done! (0 min, 3 s)` | 主窗口不出现，窗口停留 120 秒 |
+| 关闭 | `EarlyLoader.complete` | Early Display 消失 | 进程残留，见第十三节 |
+
+两条容易忽略的顺序约束：
+
+- `EarlyLoader.start()` 早于 Fabric 依赖注册，所以依赖解析阶段再慢，用户至少能看到窗口；如果窗口都没出现，问题在 GUI 环境或 `-Dflf.earlyDisplay=none`；
+- 原 `main` 的替换发生在 Knot 返回（即 HMCL 退出）之后，因此同一进程不会二次启动 HMCL；若日志里出现两次 `Launcher.main`，说明 `-Dflf.knot.direct=true` 与拦截路径被同时触发。
+
+关闭阶段有三个分支，行为完全不同：
+
+- 正常关闭主窗口：HMCL 返回后 Knot 返回，被替换成空方法的 `main` 直接返回，JVM 以 0 退出；
+- 从诊断页退出：先置退出标记，再 `System.exit(1)`，400 毫秒内没退成就由 `halt(1)` 强制结束；
+- 未捕获崩溃：`CrashBridge` 写好报告后 `System.exit(1)`，此时不会再走主窗口检测，也不会再显示 Early Display。
+
+> 📷 配图建议：一次完整启动的日志截图，按阶段标出 premain、找到 HMCL、Early Display、Loading Done。（待补图）
+
+## 十一、类加载与 classpath：三层边界
+
+排查类加载问题之前，先确认某个类应该由哪一层加载。FLFHMCL 环境里固定有三层：
+
+| 层 | 内容 | 何时注册 | 注意事项 |
+|---|---|---|---|
+| Bootstrap / Platform | JDK 17+ 的 `java.base` 等模块 | JVM 启动 | agent 字节码是 Java 17（major 61），JDK 8 无法加载 |
+| System ClassLoader | agent jar、已打进 agent 的 mclhr、`libraries/*.jar`、JavaFX jar | `premain` 中 `appendToSystemClassLoaderSearch` | Fabric Loader、Mixin、ASM、Log4j、Gson、Guava、LWJGL 都在这层 |
+| KnotClassLoader | HMCL jar、`mods/` 与 `fabric.addMods` 中的 mod、被 Mixin 转换的类 | `unlockClassPath` 之后、`launch` 之前 | 只有这层里的 HMCL 类才能被 Mixin 注入 |
+
+- `libraries/` 的定位顺序是：`-Dflf.libraries.dir`、agent jar 同级的 `libraries/`、当前工作目录、`build/libraries`；`installAgent` 只把 agent 复制到 `testbed/runtime/agents`，不会复制依赖目录。
+- JavaFX 优先由 mclhr 从共享库仓解析，失败后回退扫描 `%APPDATA%\.hmcl\dependencies` 下各平台的 `openjfx`；只保留文件名含当前 JVM feature 的 jar，避免多版本混载。
+- 缺 `javafx-fxml` 时，3.1 到 3.4 会在 `FXUtils.loadFXML` 处抛 `NoClassDefFoundError`，这是 testbed 依赖缺口（补 `testbed/libraries/javafx-fxml-17.0.13-win.jar`），不是 agent 缺陷。
+- 内置 mod 只有 `hmcl`；`flfhmcl` 通过 `fabric.addMods` 以普通 mod 身份加载，版本来自 jar 内被 Gradle 展开的 `fabric.mod.json`，所以模组列表显示的版本与 jar 文件名一致。
+- HMCL 内部类只有进 Knot 类路径后才可加载；在 `preLaunch` 这类早期入口点里不要 `Class.forName` 去碰 `org.jackhuang.hmcl.*`。
+- mod 对 HMCL、JavaFX、Fabric 的依赖必须写成 `compileOnly`，打成瘦包；把 HMCL 类打进 mod jar 会得到 `LinkageError` 或 `ClassNotFoundException`。
+
+一个最小目录布局可以对照上面的三层表：
+
+```text
+<工作目录>/
+├─ FLFHMCL-2.1.8.jar        -javaagent，进入系统层
+├─ libraries/               追加到系统层（Fabric、Mixin、ASM、Log4j、JavaFX）
+├─ runtime/hmcl/HMCL-3.17.2.jar   解锁后进入 Knot 层
+├─ mods/                    mods 目录与 fabric.addMods 指向的 jar
+└─ .hmcl/crash-report/      崩溃报告
+```
+
+`libraries/` 里的 jar 在系统层，HMCL jar 与 `mods/` 在 Knot 层；这也是为什么 mod 能直接 `import javafx.*`，却只有在 HMCL 类进入 Knot 层之后才能被 Mixin 注入。
+
+重复 mod 的处理分三层：
+
+1. Fabric Loader 在发现阶段就拒绝同一个 mod id 的两份 mod；
+2. agent 在 `runModEntrypoints` 里再用 `Set` 兜底，重复时记录 `检测到重复 mod id，已跳过: <id>`、在 Early Display 显示同一行，并计入失败汇总，最后打开错误页；
+3. 构建侧 `installMods` 在同步前删除 `testbed/mods` 里本仓库模块的旧 jar 和 `build/libs` 里的其它版本，只复制版本目录中的当前产物。
+
+手工部署时最容易踩的是同一个 mod 的两个版本并存，例如 `flf-title-1.2.1.jar` 和 `flf-title-1.2.2.17.jar` 同时在 `testbed/mods`。`testbed/runtime/agents` 可以保留多个 agent（脚本按版本挑一个），但不要把两个都写进同一条 `-javaagent`：第二个 agent 的 `premain` 会被 `initialized` 守卫直接返回，只剩一句 `Already initialized.`，会造成“换了 jar 却没生效”的假象。
+
+## 十二、HMCL 2.x 与 3.14–3.17 的 Provider 差异
+
+HMCL 2.x 与 3.x 是两个不同的代码库。Agent 提供两个 `GameProvider` 实现，由 `META-INF/services` 的声明顺序依次尝试：先 `HMCLGameProvider`（3.x），再 `HMCL2GameProvider`（2.x）；谁先返回 `true` 就由谁接管。
+
+| 维度 | HMCL 2.5 / 2.7 | HMCL 3.4 到 3.17 |
+|---|---|---|
+| Provider | `HMCL2GameProvider` | `HMCLGameProvider` |
+| Fabric game id | `hmcl2` | `hmcl` |
+| 识别特征 | 存在 2.x 入口类，且 3.x 三个特征类都不存在 | `Launcher.class`、`Metadata.class`、`ui/Controllers.class` 任一存在 |
+| 主类 | `org.jackhuang.hmcl.Main`（2.7）、`org.jackhuang.hellominecraft.launcher.Main`（2.5） | `--hmclMainClass`、manifest `Main-Class`、`org.jackhuang.hmcl.Launcher` |
+| 版本来源 | jar 文件名 `HMCL-<ver>.jar` 优先，其次 pom、manifest | `pom.properties`、manifest `Implementation-Version` |
+| 界面 | Swing / AWT | JavaFX |
+| 内置转换 | 仅 `STRIP_ENVIRONMENT` | `STRIP_ENVIRONMENT` 加 `CLASS_TWEAKS` |
+| mod 入口点 | 默认跳过，`flfhmcl.legacy.initMods` 目前不启用 | JavaFX 就绪后在 FX 线程执行 |
+| Early Display 关闭 | `complete()` 直接关，打印 `Loading Done! (legacy HMCL 2.x)` | 轮询主窗口后关闭 |
+| 标题标记 | AWT 轮询 Frame/Dialog，可被 `-Dflfhmcl.legacy.title=false` 关闭 | 交给 mod（如 flf-title）注入 |
+| 输出属性 | `flfhmcl.hmcl.generation=2`、`flfhmcl.ui=swing` | `flfhmcl.hmclVersion` |
+
+3.14 到 3.17 共用一个 Provider，但 API 与 Mixin 目标不同：
+
+| 版本 | 启动结论 | 适配方式 | 备注 |
+|---|---|---|---|
+| 3.14.x | 通过 | Knot 直启，按 3.14 编译 | 3.14.0.341 到 344、3.14.1 |
+| 3.15.x | 通过 | Knot 直启，按 3.15 编译 | 3.15.0.345/346、3.15.1 到 3.15.3 |
+| 3.16.x | 通过 | Knot 直启，按 3.16 编译 | 含 3.16.SNAPSHOT |
+| 3.17.x | 通过（开发版适配中） | Knot 直启，禁用 3.16 API 模组 | 3.17 标题没有 `v` 前缀，flf-title 仍能匹配 |
+
+3.17 的破坏性变更是跨版本 mod 失败的主因：事件从 `EventBus` 改为 `EventManager`，`Version` 让位给 `GameInstance`，仓库事件刷新改为 `GameRepositorySnapshot`/`Draft`，`DecoratorController` 改为 `Decorator`，`RootPage$Skin` 改为 `RootPage` 构造，`GameSettingsPage` 增加参数，`ModpackProvider.readManifest` 去掉 charset。要么按 `hmclVersion` 重新编译，要么在 `depends.hmcl` 里声明版本区间。
+
+版本探测与派发规则：
+
+- `locateGame` 只扫两处：`-Dflf.hmcl.jar` 或 `-Dfabric.gameJarPath` 显式指定，以及 Fabric launcher 的 classpath；
+- 2.x 的判定更严格，必须“有 2.x 入口且没有 3.x 特征类”，避免 2.7.9.55 这类只有 `Main.class` 的 jar 被 3.x Provider 抢走；
+- 版本探测 3.x 读 `META-INF/maven/org.jackhuang.hmcl/*/pom.properties`，再退到 `Implementation-Version`；2.x 先信 jar 文件名，因为旧 jar 里的 pom 可能属于打包的第三方库；
+- 3.1.81 及更早的 jar 没有上述元数据，只会得到 `unknown`，不影响启动，但会让 `depends.hmcl` 判断失效；
+- `flfhmcl.hmclVersion` 保存原始版本（可能带 SNAPSHOT），内置 mod `hmcl` 使用规范化版本（去预发布后缀并补齐三段），mod 依赖应针对后者写区间。
+
+从启动到确定 Provider，实际发生的是这五步：
+
+1. Fabric Loader 用 `ServiceLoader` 读取 `META-INF/services` 中的两个类，按声明顺序调用；
+2. 对每个 Provider 先调 `getGameId` 与 `isEnabled`，再调 `locateGame`；
+3. `locateGame` 解析 `--gameDir`、`--hmclMainClass`，扫描显式 jar 与 classpath，命中特征类后记录 jar 列表；
+4. 命中后探测主类与版本，写 `flfhmcl.hmclVersion`，安装 Mixin 警告监听并做 mod 兼容性预检查；
+5. 全部 Provider 都返回 `false` 时，Fabric 抛出“没有一个 Provider 能定位游戏”，此时日志里一定同时出现两行失败原因。
+
+## 十三、Early Display：状态机、错误页与退出陷阱
+
+Early Display 是 `premain` 阶段唯一的可见反馈，它同时承担进度、诊断和退出入口。后端由 `-Dflf.earlyDisplay` 或 `.flfhmcl/config/flfhmcl.json` 的 `earlyDisplay` 选择：`auto`、`swing`、`lwjgl`、`glfw`、`sdl`、`none`。`auto` 在非 headless 环境下默认用 Swing，因为诊断页需要可扩展窗口、原生滚动条和可靠关闭；`lwjgl`/`glfw` 需要显式指定且 LWJGL 可用；`sdl` 尚未实现，会回退 GLFW；headless 或不支持时退化为无窗口实现。
+
+```mermaid
+stateDiagram-v2
+    state "未启动" as Idle
+    state "进度页" as Booting
+    state "错误页" as ErrorPage
+    state "警告页" as WarningPage
+    state "滞留等待用户" as Holding
+    state "关闭窗口" as Closing
+    state "进程退出" as Exiting
+
+    [*] --> Idle
+    Idle --> Booting: EarlyLoader.start()
+    Idle --> Closing: none 或 headless
+    Booting --> WarningPage: Mixin 注入失败
+    WarningPage --> Booting: 继续进入 HMCL
+    Booting --> ErrorPage: 预检查不兼容 / 启动异常
+    ErrorPage --> Holding: holdForDiagnostics()
+    Holding --> Exiting: 退出 / 关窗 / ESC
+    Booting --> Closing: 主窗口出现
+    WarningPage --> Exiting: 退出
+    Closing --> [*]
+    Exiting --> [*]
+```
+
+| 界面 | 进入方式 | 内容与按钮 | 离开方式 |
+|---|---|---|---|
+| 进度页 | `EarlyLoader.start()` 后 | 根标签、最多 4 条子进度、最多 4 行消息 | 主窗口出现或 `complete()` |
+| 错误页（深红） | `fail()`、`incompatible()` | 错误标题、错误条数、打开模组/日志/崩溃报告、退出 | 关闭窗口、ESC 或退出按钮 |
+| 警告页（深黄） | `MixinWarningWatcher` 捕获到注入失败 | 警告条数、继续进入 HMCL、打开日志、退出 | 继续按钮放行启动 |
+| 诊断滞留 | `holdForDiagnostics()` | 保持当前页面，循环睡眠 | 用户退出后 `exitProcess(1)` |
+
+- 错误页和警告页的语言由 `-Dflf.language=zh|en` 或配置里的 `language` 决定，未设置时跟随系统语言。
+- 重新绘制用的是 50 毫秒的 Swing `Timer`；`close()` 里先 `stop()` 再 `dispose()`。如果只 `dispose()` 不 `stop()`，Timer 线程会让 JVM 残留，这是早期实现踩过的坑，改代码时不要绕过 `close()`。
+- 非 Swing 后端需要弹诊断页时，`EarlyLoader` 会新起一个 Swing 窗口，把旧后端的关闭交给 daemon 线程，避免在旧后端线程里 `close`/`join` 造成 GLFW 清理阻塞；不要把它改成同步关闭。
+- `FLF-Diagnostic-Hold` 是额外注册的 shutdown hook：诊断页可见且未 `complete()` 时，它会在 JVM 退出前睡 8 秒，给用户读错误的时间。因此普通 `System.exit` 可能延迟 8 秒；`exitProcess` 会先置退出标记跳过它，再用 400 毫秒后的非 daemon `halt` 兜底。
+- 2.x 路径不经过主窗口轮询：`HMCL2GameProvider.launch` 在调用旧主类前就 `complete()`，所以 2.x 看不到进度页收尾，这是预期行为。
+- 错误页才注册 ESC 退出快捷键，进度页按 ESC 没有反应是正常的；同样，`completed` 之后到达的 `showDetails` 会被直接忽略，不会重新弹窗。
+- 进度页最多绘制 4 条子进度和 4 行消息，多出来的仍在更新但不显示。`push` 在无窗口后端上返回 `null`，调用方必须判空，否则会直接抛空指针。
+- 根进度条始终是不确定态动画，子进度条才是真实百分比；如果子进度一直不动，先确认对应阶段的 `meter.setAbsolute` 是否被调用，而不是怀疑绘制。
+
+> 📷 配图建议：Early Display 红色错误页与深黄色警告页并排对照，标出四个按钮。（待补图）
+
+## 十四、日志、崩溃报告与退出码
+
+日志分两套，取决于 Fabric 是否已经接管：
+
+| 来源 | 格式或位置 | 说明 |
+|---|---|---|
+| `FLFLogger` | `[HH:mm:ss] [LEVEL] [FLF:类名] message` | agent 阶段使用，走 stdout（SEVERE 走 stderr），同时写 JDK Logger |
+| `FLFLogger.debug` | 同上 | 只在 `-Dflfhmcl.debug=true` 时输出 |
+| Log4j 2 | `agent` jar 内 `log4j2.xml` | `net.fabricmc` INFO、`com.hibernet` DEBUG、根 INFO，仅控制台 |
+| 日志桥 | Fabric `LogCategory` 到 Log4j 2 | `Log4jLogHandler` 负责，SLF4J 走 `log4j-slf4j2-impl` |
+| 日志文件 | `logs/latest.log`、`.hmcl/logs/latest.log` | agent 不写文件，Early Display 只打开已存在的文件 |
+
+崩溃报告由 `CrashReporterMixin` 注入 HMCL 的 `CrashReporter` 后产生：
+
+| 项 | 值 |
+|---|---|
+| 文件名 | `flfhmcl-crash-yyyyMMdd-HHmmss.txt` |
+| 目录 | `-Dhmcl.home` 下的 `crash-report`，否则 `~/.hmcl/crash-report` |
+| 内容 | 时间、FLFHMCL 版本、实例、profile、gameDir、线程、Java 与操作系统、堆栈、全部系统属性 |
+| 行为 | 写报告、调用注册的 `FLFCrashHandler`、`System.exit(1)` |
+| 注意 | 接管后不再显示 HMCL 原生崩溃窗口；系统属性可能含路径与用户名，外发前先脱敏 |
+
+退出码约定：
+
+| 场景 | 退出码 | 触发路径 |
+|---|---|---|
+| 关闭 HMCL 主窗口正常退出 | 0 | HMCL 与 JavaFX 自行结束 |
+| 诊断页退出、关窗或 ESC | 1 | `EarlyLoader.exitProcess(1)`，必要时 `halt` 兜底 |
+| 拦截后 Knot 引导失败 | 1 | 错误对话框加诊断滞留，用户关闭后以 1 退出 |
+| `HMCLGameProvider.launch` 失败 | 非 0 | `EarlyLoader.fail` 加诊断滞留，随后抛运行时异常 |
+| 未捕获异常 | 1 | `CrashBridge.handle` 写报告后 `System.exit(1)` |
+| 任务管理器强制结束 | 平台相关 | 没有 FLFHMCL 语义 |
+
+读日志建议按固定顺序：先确认有没有 `Loading Done!`，再搜 `flfhmcl.hmclVersion` 确认版本探测结果，然后按 `FabricLoader/GameProvider` 过滤出定位与启动阶段，最后看 `FLF-Title` 之类的 mod 日志。每行都带时间和 Logger 名，跨进程对照时以时间戳为准。
+
+## 十五、组合构建与 testbed 启动验证
+
+工作区是 Gradle 组合构建：根 `settings.gradle.kts` 用 `includeBuild` 接入 `agent` 与 `mods/*`，根 `build.gradle.kts` 只做任务编排，版本唯一来源是 `gradle/libs.versions.toml`。
+
+| 命令 | 作用 |
+|---|---|
+| `.\gradlew.bat buildAll` | 构建 agent 与全部 mods |
+| `.\gradlew.bat buildAgent` / `buildMods` | 只构建 agent 或 mods |
+| `.\gradlew.bat cleanAll` | 清理全部模块 |
+| `.\gradlew.bat installAgent` | agent 复制到 `testbed/runtime/agents` |
+| `.\gradlew.bat installMods` | 构建并按当前版本同步到 `testbed/mods`，先删旧 jar |
+| `.\gradlew.bat installAll` | 上两步合并 |
+| `.\gradlew.bat -p agent build` | 单模块构建 |
+| `.\gradlew.bat -PflfLibrariesDir=<dir> buildAll` | 指定编译依赖目录 |
+
+启动验证按顺序执行：
+
+```powershell
+.\gradlew.bat cleanAll buildAll
+.\gradlew.bat installAll
+pwsh -NoProfile -File scripts\doctor.ps1
+pwsh -NoProfile -File scripts\run-testbed.ps1 -Channel stable
+```
+
+- `scripts/doctor.ps1` 检查 JDK、wrapper、testbed、mclhr 版本与驱动、HMCL 和 agent jar 数量，最后跑仓库卫生检查。
+- `scripts/run-testbed.ps1` 支持 `-Channel stable|dev`、`-HmclJar`、`-AgentJar`、`-DebugMode`、`-DryRun`；`dev` 会追加 `-Dfabric.debug.disableModIds`，禁用按 3.16 编译的 API 模组，只留 `flfhmcl` 与 `flf-title`。
+- agent 2.1.6 起使用 Knot 直启（`-Dflf.knot.direct=true`、`-cp` agent jar、主类 `KnotClient`），更早版本回退 `-jar`。
+- 成功判据：日志出现 `Loading Done! (0 min, 3 s)`、`FLF-Title ... start.`、`[FLF-Title] [N] label: ... - FLFHMCL已修改`、`Done at attempt 0.`，且没有 `Exception` 或 `Error`。
+- 失败先看三行：`libraries/ NOT FOUND`、`HMCL not found in classpath!`、`NoClassDefFoundError: javafx/fxml/FXMLLoader`。
+- 收尾只结束本次启动的 java 子进程，不要动 Gradle 守护进程；结束另一端进程后 Early Display 的关闭日志可能缺失，这不代表启动失败。
+- 提交前执行 `pwsh -NoProfile -File scripts\verify-repo.ps1`，确认没有把 `extensions/`、`testbed` 二进制或根目录 dist jar 纳入版本控制。
+
+构建失败常见三类：
+
+- `checkCompileLibraries` 列出缺失文件：说明 `testbed/libraries` 不完整，先跑 `scripts/bootstrap.ps1` 或用 `-PflfLibrariesDir` 指向完整目录；
+- 编译报 `class file major version 61` 相关问题：JDK 版本低于 17，agent 与全部模块都要求 Java 17；
+- 组合构建里出现旧版本依赖：多半是根目录 `build/libs` 残留，执行 `cleanAll` 后重试。
+
+## 十六、发布清单、版本与校验和
+
+版本策略是 `FLFAPI主.FLFAPI次.FLFHMCL大.HMCL次级`，不要把 agent 版本写成 SemVer。当前 agent 是 `2.1.8`，产物名 `FLFHMCL-2.1.8.jar`；HMCL 3.17 对应第四段 `17`，4.1 对应 `1`（Fabric 版本比较只看前两段）。兼容声明按 HMCL 版本写：3.4.202 到 3.17.0.364 实测通过，2.5/2.7 由 legacy provider 接管，3.0 到 3.3 不支持。
+
+四段版本的读法：
+
+| 示例 | 含义 |
+|---|---|
+| `2.2.2.17` | FLF API 主 2、次 2、FLFHMCL 大版本 2、面向 HMCL 3.17 |
+| `1.2.2.17` | flf-title 1.2、FLFHMCL 大版本 2、面向 HMCL 3.17 |
+| `2.1.8` | agent 自己的版本，独立编号，不带 HMCL 段 |
+
+发布前按顺序过一遍：
+
+1. `.\gradlew.bat cleanAll buildAll` 通过，且 `checkCompileLibraries` 没有报缺失依赖；
+2. `.\gradlew.bat installAll` 后在 testbed 实际启动一次，确认 `Loading Done!`；
+3. 目标 HMCL 版本至少跑 stable 与一个 dev 通道的启动；
+4. 检查 manifest：`Premain-Class` 与 `Agent-Class` 都是 `com.hibernet.flfhmcl.agent.FLFAgent`，重定义与重转换开关为 true，`Implementation-Version` 与文件名一致；
+5. 确认 jar 内没有 `org/jackhuang/hmcl/util/CrashReporter.class`、`CrashInjector.class`、`CrashTransformer.class`，也没有 `META-INF/*.RSA` 等签名文件；
+6. 版本只改 `gradle/libs.versions.toml`，`fabric.mod.json` 保持 `${version}`；
+7. 计算校验和并随包发布：`Get-FileHash -Algorithm SHA256 .\agent\build\libs\FLFHMCL-<ver>.jar`；
+8. 在元数据站登记版本、下载链接与 SHA-256，并让 `Latest` 指向本次版本，`run-testbed.ps1` 的自动下载依赖这个字段；
+9. 更新本文兼容表、用户页安装说明与测试矩阵结论；
+10. 打 tag 并推送，确认没有提交 `build/`、`testbed` 二进制或 `dist-*.jar`。
+
+校验和的作用是让下载器与元数据站能校验产物；只要重新打包就必须重算，旧值会让自动下载校验失败。FLFHMCL 与 FLF API、启动器的发布互相独立，不要因为 API 发版而强制改 agent 版本号。agent 版本号表达的是“引导与运行时契约”，与内部 mod 版本无关，这也是它与四个数字的 API 版本分开维护的原因。
+
+## 十七、十个常见陷阱（症状 / 原因 / 修复）
+
+| # | 症状 | 原因 | 修复 |
+|---|---|---|---|
+| 1 | 闪退，日志 `HMCL not found in classpath!` | 启动的不是 HMCL，或 jar 被裁剪掉了 3.x 特征类 | 换官方 HMCL jar，确认三个特征类至少有一个 |
+| 2 | `None of the game providers ... were able to locate their game!` | 2.x 与 3.x 被错判，或两个 provider 都没命中 | 确认 agent 版本，检查 `META-INF/services` 里两个 provider 都在 |
+| 3 | `NoClassDefFoundError: javafx/fxml/FXMLLoader` | testbed 缺 `javafx-fxml`，或 JavaFX 没被注册 | 补 jar，并用 `-Dflf.libraries.dir` 指向正确目录 |
+| 4 | `NoSuchMethodError` 或找不到 `org.jackhuang.hmcl.*` | mod 按 3.16 编译却跑在 3.14/3.15/3.17 上 | 按 `hmclVersion` 重编译，或声明 `depends.hmcl` 区间 |
+| 5 | 停在 Early Display 红页，HMCL 不启动 | 预检查发现 `depends.hmcl`、`depends.flf-api` 不满足 | 按错误页列出的版本要求调整依赖，日志与崩溃目录都能直接打开 |
+| 6 | 关掉 Early Display 后 Java 进程不退出 | 非 daemon 线程或 Timer 未停止 | 走 `close()` 与 `exitProcess()`，检查新增线程是否 daemon |
+| 7 | 模组列表出现同名两份，或入口点被跳过 | `testbed/mods` 或 `fabric.addMods` 里有同一 mod 的两个版本 | 重跑 `installMods`，手工删掉旧版本 jar |
+| 8 | Mixin 静默失效，启动却成功 | `remap=false` 缺失、目标类改名、`require` 不满足 | 看深黄警告页与日志里的 `Mixin apply for mod`，按版本调整目标 |
+| 9 | 标题没有被标记 | 没装 flf-title；2.x 的标题轮询被 `-Dflfhmcl.legacy.title=false` 关掉；把 3.17 无 `v` 前缀当成异常 | 确认 flf-title 版本与日志 `title marked`，3.17 格式本身正常 |
+| 10 | 找不到崩溃报告 | 崩在 `CrashReporter` 初始化之前（3.0/3.1 早期启动期） | 看 stdout/stderr 与 testbed 日志；崩溃报告只覆盖接管之后 |

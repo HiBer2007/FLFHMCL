@@ -126,7 +126,7 @@ A successful install is not the same as a healthy environment. Take two minutes 
 
 Start by removing variables to narrow the problem down:
 
-1. Add `-Dflf.earlyLoader=false` to disable Early Display. If HMCL then reaches its main window, the problem is confined to the display layer and does not affect usage.
+1. Add `-Dflf.earlyDisplay=none` to disable Early Display. If HMCL then reaches its main window, the problem is confined to the display layer and does not affect usage.
 2. Try a clean official HMCL to rule out old configuration, old mods and stale JavaFX caches.
 3. Switch the JDK to 21 and try again; it currently has the best compatibility.
 4. When reporting a problem, include in one go: HMCL version, FLFHMCL version, JDK version, the launch command (with the `-javaagent` argument), and the first hundred lines of the log. Without those, the problem is essentially impossible to diagnose.

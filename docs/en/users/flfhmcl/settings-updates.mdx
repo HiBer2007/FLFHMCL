@@ -39,3 +39,157 @@ You can show/hide the display and keep diagnostics. Hiding it does not skip load
 Keep old Agent and HMCL jars; roll back as a set, remove duplicate jars, and verify startup.
 
 > 📷 Suggested image: version alignment table and rollback steps. (image pending)
+
+## 6. Complete settings reference
+
+FLFHMCL has exactly two settings layers: `-D` system properties on the command line, and the configuration file. Precedence is fixed: **command line, then `config/flfhmcl.json`, then the code default**. When a setting "does not take effect", first check whether something hardcodes it in the launch script, and only then edit the file.
+
+Configuration files are read in order; the first one that exists wins:
+
+```text
+<FLF home>/config/flfhmcl.json
+<FLF home>/flfhmcl.json
+```
+
+`<FLF home>` comes from `flf.home` and defaults to `<game dir>/.flfhmcl`. Only two string keys are recognized: `language` and `earlyDisplay`. A wrong value type or broken JSON falls back silently instead of reporting an error.
+
+| Property | Default | Effect |
+|---|---|---|
+| `flf.language` | system locale | Early-window text language; a value starting with `zh`/`cn` means Chinese, anything else means English |
+| `flf.earlyDisplay` | `auto` | Early-window backend: `auto`, `swing`, `lwjgl`, `glfw`, `sdl`, `none`/`off` |
+| `flf.earlyDisplay.exe` | empty | Path to a native early-window executable; only meaningful in packages that ship the native implementation |
+| `flf.modsDir` | parent of the first jar in `fabric.addMods`, else `./mods` | Directory opened by the "Open Mods Folder" button on the diagnostics page |
+| `flf.home` | `<game dir>/.flfhmcl` | FLF home; `libraries`, `profile`, `instances`, and `config` derive from it |
+| `flf.libraries.dir` | `libraries/` next to the Agent, then `./libraries`, `build/libraries` | Explicit library directories, separated by semicolons |
+| `flf.loader.version` | empty | Register only the named `fabric-loader` version and skip other jars |
+| `flf.profile` | empty | Instance profile directory to read `mclhr.json` from |
+| `flf.instance` | empty | Instance id used to locate `profile/<id>/mclhr.json` |
+| `flf.mclhr.manifest` | empty | Explicit mclhr manifest path |
+| `flf.hmcl.jar` | empty, falls back to `fabric.gameJarPath` | Explicit HMCL jar when starting through Knot directly |
+| `flf.knot.direct` | `false` | When `true`, the entry class is not intercepted and `main` is not rewritten; for controlled experiments only |
+| `flfhmcl.hmclMainClass` | `org.jackhuang.hmcl.Launcher` | HMCL main class handed to Fabric Loader |
+| `flfhmcl.gameDir` | current working directory | Game directory passed to Knot and the base for `flf.home` |
+| `flfhmcl.debug` | `false` | Enables the Agent's own DEBUG output |
+| `flfhmcl.legacy.title` | `true` | Whether HMCL 2.x window titles get the modified marker |
+| `flfhmcl.legacy.initMods` | `false` | Whether mod initialization runs under HMCL 2.x |
+
+> The `-Dflf.earlyLoader=false` seen on older pages has no reader in the current Agent source; the equivalent is `-Dflf.earlyDisplay=none`. When the two disagree, this table wins.
+
+## 7. Language behavior
+
+UI language and game language are unrelated. FLFHMCL only owns the few strings in the early window; the HMCL main window keeps whatever HMCL itself is set to.
+
+Resolution is a fixed chain: read `-Dflf.language`, then the `language` key in the configuration file, then the JVM default locale. The result is binary: a value starting with `zh` or `cn` means Chinese (`zh`, `zh-CN`, `zh_TW`, `cn` all count), anything else is treated as English, and writing `auto` gets no special handling.
+
+Affected text: the window root label, the error title "Error loading mods", the warning title "Mod loading warnings", the count sentence "N warnings were reported; you can continue", the four buttons (open mods folder, open log file, open crash report, exit FLFHMCL), and the incompatibility lines such as "requires ..., currently ...".
+
+Unaffected, and worth stating explicitly: the HMCL main window language does not change; log lines printed by Fabric Loader and by mods bypass this check; the Agent's `[FLF:...]` lines bypass it too. So "I switched the language but logs are still Chinese" is expected, because log language never followed the UI.
+
+Switching needs no reinstall, but the whole process must restart: the early window is created during `premain`, so closing only the main window is not enough. For a quick test, override on the command line:
+
+```text
+-Dflf.language=en
+```
+
+Chinese buttons under an English UI usually mean this launch read the other configuration file, not that the switch failed.
+
+## 8. Early Display options
+
+The early window is the only visible feedback during `premain` and carries three jobs: progress, diagnostics, and the exit path. The backend comes from `flf.earlyDisplay`:
+
+| Value | Actual backend | Notes |
+|---|---|---|
+| `auto` | Swing when a display is available | Diagnostics need a resizable window, native scrollbars, and reliable closing; Swing is steadier there |
+| `swing` | Swing | Forces Swing as the cross-platform fallback |
+| `lwjgl` / `glfw` | LWJGL with GLFW | Must be requested explicitly and needs LWJGL; otherwise falls back to Swing |
+| `sdl` | Falls back to GLFW | Not implemented; prints one warning |
+| `none` / `off` | No window | Disables the display |
+
+Facts that are easy to miss:
+
+- Hiding the display skips no loading step; failure then leaves only logs, so confirm you can reach `logs/latest.log` before diagnosing windowless.
+- Under headless environments even `swing` yields no window and degrades to the windowless implementation; such environments should use `none` anyway.
+- The window defaults to 640x360, undecorated, always on top, shows at most four sub-bars, and scrolls the last four messages at the bottom left; the diagnostics state widens it to at least 900 pixels.
+- A main-window watcher polls JavaFX every 200 ms, at most 600 times (about two minutes); once a titled Stage appears it closes the early window and prints `Loading Done!`.
+- When startup is judged unable to continue, the process stays on the diagnostics page, and the shutdown hook lingers another 8 seconds so the window cannot flash past.
+- Pressing Escape or clicking "Exit FLFHMCL" takes the forced exit path: `System.exit` first, then `halt` 400 ms later if the JVM is still alive.
+
+The diagnostics page has two colors with completely different meanings:
+
+| Page | Trigger | Can you continue |
+|---|---|---|
+| Red error page | Dependency pre-check failed, bootstrap failed, Agent cannot find libraries | No; read logs or exit |
+| Dark-yellow warning page | Mixin injection failures and other non-fatal issues | Yes, after clicking "Continue to HMCL" |
+
+The red page usually offers four buttons: open mods folder, open log file, open crash report, exit FLFHMCL. A button that does nothing usually means the target path does not exist rather than a broken button.
+
+> 📷 Suggested image: red error page next to the dark-yellow warning page, with the "Continue to HMCL" button marked. (image pending)
+
+## 9. The correct update order
+
+The four layers have a clear dependency direction: HMCL is the target, the Agent is the bridge, the FLF API core is the abstraction layer, and submodules plus business mods sit on top. Updates therefore go bottom-up, one verifiable step at a time.
+
+1. **Back up**: copy `.hmcl` and `.flfhmcl`, and keep the currently working Agent jar, `libraries/`, and HMCL jar.
+2. **Pin HMCL first**: confirm the target version is supported (current compile target 3.17.2, maintenance line 3.14.x through 3.17.x) and drop the new jar into the runtime directory.
+3. **Replace the Agent next**: the Agent and `libraries/` must be replaced as a set; replacing only the jar leaves stale libraries, typically surfacing as `NoSuchMethodError` or a missing library directory.
+4. **Then the FLF API core**: the core is the foundation of every submodule, and reversing the order gets blocked by the pre-check.
+5. **Submodules and business mods last**: replace UI API, Launch, Modpack, Account, and Download one at a time, starting up after each.
+6. **Verify**: the log shows `premain() invoked`, then `Loading N mods:` with a count matching the directory, and the main window appears while the early window closes.
+7. **Record a rollback point**: write down the working combination (Agent, libraries, HMCL, mod list).
+
+Updating only one module cannot work because the pairs are coupled: Agent with libraries, FLF API core with submodules, HMCL with the whole chain. Any mismatch degrades to silently missing features at best and a startup crash at worst, while the log often shows a single `NoSuchMethodError` that does not say which pair is wrong.
+
+## 10. Version alignment details
+
+FLF API uses a four-part version: `FLFAPI major.minor.FLFHMCL major.HMCL minor`. For `2.2.2.17`, the first two parts are FLF API 2.2, the third is the compatible FLFHMCL major line, and the last part 17 maps to HMCL 3.17. It is not SemVer and carries no compatibility promise; it only says which API and HMCL pair the build was made for. The FLFHMCL Agent itself remains independently versioned as `2.1.8`; do not write the Agent version as a four-part API version.
+
+| Component | Current version | Relation to HMCL |
+|---|---|---|
+| FLFHMCL Agent | 2.1.8 | Three-part; compatibility is detected at runtime |
+| HMCL | 3.17.2 | Compile target; 3.14.x through 3.17.x is the maintenance line |
+| FLF API core | 2.2.2.17 | Abstraction-layer foundation every submodule depends on |
+| FLF UI API | 2.4.2.17 | Depends on the core; the pre-check names it when unsatisfied |
+| FLF API Launch | 1.2.2.17 | Launch-method interface |
+| FLF API Modpack | 1.1.2.17 | Modpack interface |
+| FLF API Account | 1.0.2.17 | Account-type interface |
+| FLF API Download | 1.0.2.17 | Download sources |
+| FLF Title | 1.2.2.17 | Sample mod; removable as a whole |
+| fabric-loader | 0.19.3 | Registered onto the classpath by the Agent |
+| sponge-mixin | 0.17.3+mixin.0.8.7 | Mixin implementation |
+| tiny-remapper / mapping-io | 0.14.0 / 0.7.1 | Mapping and remapping |
+| class-tweaker | 0.3.0-beta.2 | Class transformation |
+| JavaFX | 17.0.13 | Resolved by mclhr first, falling back to the HMCL cache |
+| LWJGL | 3.3.6 | GLFW backend for the early window |
+| JDK | 17 or newer | 21 and 25 verified |
+
+Mod version constraints are checked early with Fabric-compatible rules: `>=`, `<=`, `>`, `=`, `~` (minor upper bound), wildcards such as `3.16.x`, space-separated tokens meaning all must hold, and `||` meaning either side. The result is shown in the early window only; Fabric Loader still makes the final call.
+
+So "versions do not line up" has two faces: the early window lists incompatibilities up front, or Fabric reports a dependency error during resolution. The former is more informative; the latter is more common.
+
+## 11. Rollback procedure
+
+Rollback is not downgrading a single jar; it means restoring a whole combination that was already verified.
+
+1. **Stop cleanly**: close HMCL; if the window is gone but the process remains, end that Java process first so files are not locked during replacement.
+2. **Remove mods first**: move newly added jars out and keep only the rollback set; two jars with the same mod id is the most common second failure.
+3. **Replace the Agent as a set**: overwrite with the old jar and swap `libraries/` back to the same release; both must come from one publish.
+4. **Restore FLF API and submodules together**: roll the core back with its submodules, never only the submodules.
+5. **Restore the HMCL jar last**: if HMCL was upgraded too, roll it back after the Agent, or the class-missing error hits earlier.
+6. **Clean leftovers**: focus on duplicate jars and half-downloaded dependencies; old crash reports can stay for comparison.
+7. **Verify**: start with `-Dflfhmcl.debug=true` and confirm `premain() invoked`, `Intercepted org/jackhuang/hmcl/Main`, and `Loading N mods:` appear in order, then the main window.
+8. **Record**: note the version combination used for this rollback so a future failed upgrade can reuse it.
+
+What rollback rescues: startup failures, crashes before the main window, clear version mismatches, and Mixin injection failures. What it cannot rescue: instance data already damaged by a mod, HMCL configuration already overwritten, and HMCL major versions the old build never supported.
+
+If the same error survives a rollback, the problem is the environment rather than the version set: the Java version, path permissions, disk space, or a library directory that is not where the Agent expects it.
+
+## 12. Settings and update FAQ
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Configuration edited but nothing changes | The early window is built at the very start of startup | Restart the whole process, not just the main window |
+| `flf.language=en` still shows Chinese buttons | The command line did not apply, or the other config file was read | Confirm `-D` comes before `-jar` and check both config files |
+| No feedback at all after setting `none` | Hiding the display skips no loading | Switch back to `auto` or follow progress in the log |
+| `NoSuchMethodError` after updating | Agent, libraries, or API versions are misaligned | Update the whole set per section 9, or roll back per section 11 |
+| Early window says "requires HMCL ..., currently ..." | The mod's `depends.hmcl` does not match the running HMCL | Change HMCL, or use a mod matching that HMCL |
+| Dark-yellow warning page never disappears | It waits for the continue click | Click continue after reading; exit and remove the mod to abort |

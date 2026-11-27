@@ -35,7 +35,7 @@ The sub-progress bar passes through three stages:
 2. **Initializing mods**: running each mod's initialization logic, then freezing the extension registry once they are all done.
 3. **Starting the HMCL main window**: building HMCL's main window, which closes Early Display as soon as it shows.
 
-Early Display belongs to the Agent itself and appears whenever FLFHMCL is installed, whether or not flf-api is present. It has two switches: `-Dflf.earlyLoader=false` turns it off entirely (common in CI or headless environments), and `-Dflf.earlyLoader.hold=<milliseconds>` keeps it on screen a little longer after the UI appears, for screenshots and demos only.
+Early Display belongs to the Agent itself and appears whenever FLFHMCL is installed, whether or not flf-api is present. It is controlled by `-Dflf.earlyDisplay` or the `earlyDisplay` config key: `auto` selects a backend, `none` disables it, and `swing`/`lwjgl` force a backend. The current version has no reader for `flf.earlyLoader=false` or `flf.earlyLoader.hold`; use `-Dflf.earlyDisplay=none` to disable the window.
 
 ### Three reminders about this window
 

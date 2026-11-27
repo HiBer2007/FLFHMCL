@@ -77,8 +77,12 @@ mclhr 是 FLFHMCL 依赖的底层技术手段之一，负责共享库解析与�
 
 | 系统属性 | 默认 | 用途 |
 |----------|------|------|
-| `-Dflf.earlyLoader=false` | 开启 | 关闭窗口，适合无图形环境的自动化场景 |
-| `-Dflf.earlyLoader.hold=<毫秒>` | `0` | 主界面出现后额外停留，便于截图 |
+| `-Dflf.earlyDisplay=auto` | `auto` | 自动选择后端；有图形环境时用 Swing |
+| `-Dflf.earlyDisplay=none` | — | 关闭早期窗口，适合无图形环境的自动化场景 |
+| `-Dflf.earlyDisplay=swing` | — | 强制 Swing 后端 |
+| `-Dflf.earlyDisplay=lwjgl` | — | 强制 LWJGL/GLFW 后端（需要 LWJGL） |
+
+配置文件 `.flfhmcl/config/flfhmcl.json` 的 `earlyDisplay` 键与命令行等价，命令行优先。当前 Agent 没有 `flf.earlyLoader=false` 或 `flf.earlyLoader.hold` 的读取点，旧写法请改用 `-Dflf.earlyDisplay=none`。
 
 > 📷 配图建议：Early Loader 窗口实拍，保留主进度条、子进度条与左下角「加载 mod」消息三处，并用箭头标出这三块区域……（待补图）
 

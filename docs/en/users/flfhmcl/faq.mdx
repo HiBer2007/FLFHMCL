@@ -38,3 +38,103 @@ Use the current version; older components may not support UTF-8. If it still fai
 Include the Agent version, HMCL version, complete log, crash report, recent changes, and reproduction steps.
 
 > 📷 Suggested image: example log and version information screenshot. (image pending)
+
+## `UnsupportedClassVersionError` at startup
+
+This means the Java running HMCL is older than 17. The Agent and related classes are compiled for 17, so the JVM refuses to load them before `premain` ever runs, and the log usually contains no `[FLF:...]` line at all.
+
+The fix is to change the Java that runs HMCL, not the Java used for game instances: point the launcher itself at JDK 21, which is the steadiest in practice. Keep the two Javas apart: one runs HMCL and is what FLFHMCL constrains, the other is picked by HMCL for Minecraft and is unrelated here.
+
+## `libraries/ NOT FOUND at ...` in the log
+
+The full meaning is: the Agent found itself but not the library directory next to it (or at the configured path), so Fabric Loader will not be available at all.
+
+Lookup order is the directory from `-Dflf.libraries.dir`, then `libraries/` next to the Agent jar, then `libraries/` in the working directory, then `build/libraries`. The usual failure is copying `FLFHMCL-2.1.8.jar` alone without the `libraries/` directory from the release package. Re-extract the whole package and keep the jar next to the library directory. You can also point `-Dflf.libraries.dir` at it explicitly, separating several directories with semicolons.
+
+## A red "Error loading mods" page blocks startup
+
+This is not a Fabric error; it is the pre-check FLFHMCL runs before Fabric resolves dependencies. It reads `fabric.mod.json` from every jar in `fabric.addMods` and compares `depends.hmcl`, `depends.flf-api`, and `depends.flf-ui-api`.
+
+The page lists each reason, for example "some mod requires HMCL 3.17.2, currently 3.16.4", or "requires FLF API 2.2, but it is not installed". Most cases are a mod that does not match the running HMCL, or a core installed without its submodules. The page stays until you act: read the log, exit, then change versions or add the missing dependency and start again.
+
+## Should I continue past the dark-yellow warning page
+
+That page means non-fatal problems, typically failed Mixin injection: `Mixin apply for mod`, `Mixin apply failed`, `InvalidInjectionException`, or `@Mixin target ... was not found` in the log. Startup is not aborted; the main class waits for your confirmation.
+
+Recommended: read every warning, note which mod and which target class, then click "Continue to HMCL". If the main window appears, only part of the functionality is degraded and upgrading that mod to a version matching the current HMCL is enough. If the warning comes from a core mod you rely on, continuing will most likely break features, so exit and remove it.
+
+## A new mod is installed but the UI is unchanged
+
+Check four things in order: is the jar inside a directory covered by `fabric.addMods`; did the `Loading N mods:` count in the log grow by one; is there a duplicate mod id; does the page functionality need `flf-ui-api`, which is not installed.
+
+Also keep the two directory kinds apart: jars in `.minecraft/mods` are game mods and never load into the HMCL process; only jars in the FLF mod directory are loaded by Fabric on the HMCL side. A `@Mixin target ... was not found` line means the mod loaded but its injection target does not exist in this HMCL version.
+
+## How to satisfy a missing mod dependency
+
+Go by `depends` in `fabric.mod.json`. A dependency on `flf-api` needs the core; a dependency on `flf-ui-api` needs the UI API as well; a dependency on `hmcl` states the HMCL version range.
+
+Constraints follow Fabric syntax: `>=`, `<=`, `~` (minor upper bound), `3.16.x` wildcards, spaces meaning all must hold, and `||` meaning either side. Install the core before the submodules, otherwise the pre-check reports a missing FLF API and points you in the wrong direction.
+
+## Features disappeared after an upgrade
+
+Suspect a partial update first. Agent and `libraries/` are one pair, FLF API core and submodules are another, HMCL and the whole chain are a third; any mismatch silently drops features while the log may show only one `NoSuchMethodError`.
+
+Then check whether the first two parts of the four-part version changed. Those encode the FLF API version, and a major change means incompatible interfaces, so submodules must be upgraded together with the core. Finally confirm the mods directory has no old and new jar with the same id, since forgetting to delete the old jar is the most common cause of "features disappeared".
+
+## Startup shows no window and the process exits quickly
+
+Separate two kinds of silence. One is wanting a window but not getting one: the setting says `none`, or the environment has no display, so no early window appears and only the log tracks progress. The other is the Agent never loading: no `premain() invoked` in the log, usually because `-javaagent` sits after `-jar`, a path with spaces lacks quotes, or the jar path is wrong.
+
+If the process ends with exit code 1 and the log tail says `FLFHMCL crash report saved to ...`, a crash report exists. Take the newest `flfhmcl-crash-*.txt` from `crash-report/`, which records versions, instance, Java, and system properties.
+
+## Log keyword reference
+
+| Keyword | Meaning | Next step |
+|---|---|---|
+| `premain() invoked` | Agent loaded | `-javaagent` took effect |
+| `libraries/ NOT FOUND` | Library directory missing | Re-extract the package, or set the library directory |
+| `Intercepted org/jackhuang/hmcl/Main` | HMCL entry intercepted | Bootstrap is fine; read the next line |
+| `HMCLGameProvider: found HMCL at ...` | HMCL jar located | Normal |
+| `HMCL not found in classpath!` | The launched jar is not HMCL | Use the official jar, or set the main class |
+| `Loading N mods:` | Fabric starts loading mods | Verify the count |
+| `Loading Done!` | Main window appeared | Startup succeeded |
+| `@Mixin target ... was not found` | Injection target class missing | Use a mod matching the current HMCL |
+| `NoSuchMethodError` | Version misalignment | Update the whole set, or roll back |
+| `NoClassDefFoundError: javafx/*` | JavaFX not ready | Let HMCL prepare dependencies normally |
+| `Duplicate mod` | Two jars with one id | Delete the old jar |
+| `FLFHMCL crash report saved to` | Crash report written | Take the newest file under `crash-report/` |
+
+Search from the bottom up for the first exception; that is usually the root cause, while the normal lines above are only context.
+
+## Where the logs actually live
+
+Three kinds, kept apart on purpose:
+
+| File | Location | Content |
+|---|---|---|
+| Instance log | `logs/latest.log` in the instance directory | The full HMCL and Fabric startup record; the main battlefield |
+| Launcher log | the `logs` directory under the HMCL configuration directory | HMCL's own actions, independent of instances |
+| Crash report | `crash-report/` under the HMCL configuration directory | `flfhmcl-crash-<timestamp>.txt` with versions, instance, Java, system properties, and the full stack trace |
+
+Messages in the early window are a summary, and the lines at the bottom are often cut off; the full record is always in the log file. When no window can appear, or `none` is set, Agent output goes to standard output, so redirect the launch script into a file to keep it.
+
+For more detail add `-Dflfhmcl.debug=true`, which enables the Agent's own debug lines at the cost of noticeably larger logs; only worth it when tracking networking or dependency problems.
+
+Read the log in a fixed order: first check whether the first line `premain() invoked` exists (did the Agent load), then `Intercepted` and `found HMCL` (interception and location), then `Loading N mods:` (did Fabric start), and finally the first exception at the end. These four steps localize most startup failures.
+
+## Minimum material for a bug report
+
+Provide all six items at once and most problems are resolved in the first round; leave any out and the other side can only guess:
+
+1. FLFHMCL Agent version and file name, naming the release package;
+2. HMCL version and jar file name, for example `HMCL-3.17.2.jar`;
+3. The Java version and vendor running HMCL; the output of `java -version` is enough;
+4. The complete log, at least from the first line to the last exception, not an excerpt from the middle;
+5. The crash report, if `crash-report/` has a file with the matching timestamp;
+6. Recent changes and reproduction steps: which mod was installed, which jar was replaced, which action always triggers it.
+
+Do not attach the whole game directory or account configuration, and never paste launch arguments containing tokens. Version combination, log head and tail, and reproduction steps cover the vast majority of causes.
+
+One more habit pays off: state when startup last worked, and which jars changed in between. Version problems almost always narrow to a single file along that timeline; "it suddenly stopped working" forces the investigation to start from zero.
+
+> 📷 Suggested image: lines of `logs/latest.log` annotated against the keyword table. (image pending)

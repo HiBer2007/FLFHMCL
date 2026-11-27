@@ -38,3 +38,103 @@ toc: true
 附 Agent 版本、HMCL 版本、完整日志、崩溃报告、最近改动与复现步骤。
 
 > 📷 配图建议：日志与版本信息截图示例。（待补图）
+
+## 启动时报 `UnsupportedClassVersionError`
+
+这说明运行 HMCL 的那个 Java 低于 17。Agent 与相关类是按 17 编译的，JVM 还没执行到 `premain` 就已经拒绝加载，所以日志里通常看不到任何 `[FLF:...]` 行。
+
+处理办法是换运行 HMCL 的 Java，不要动游戏实例的 Java：HMCL 设置里给启动器本体指定 JDK 21，实测最稳。顺便区分两份 Java——一份是跑 HMCL 的，FLFHMCL 对它提要求；另一份是 HMCL 给 Minecraft 挑的，和这里无关。
+
+## 日志出现 `libraries/ NOT FOUND at ...`
+
+这句的完整含义是：Agent 找到了自己，却没找到同级或指定位置的库目录，于是 Fabric Loader 根本不会可用。
+
+查找顺序是：`-Dflf.libraries.dir` 指定的目录、Agent jar 同级的 `libraries/`、当前目录的 `libraries/`、`build/libraries`。最常见的失败是只把 `FLFHMCL-2.1.8.jar` 单独复制出来，没带发布包里的 `libraries/`。整包重新解压，保持 jar 与库目录同级即可。也可以用 `-Dflf.libraries.dir` 明确指向库目录，多个目录用分号分隔。
+
+## 启动被“模组加载失败”红色页拦住
+
+这不是 Fabric 的报错，而是 FLFHMCL 在 Fabric 正式解析依赖前做的预检查。它会读取 `fabric.addMods` 里每个 jar 的 `fabric.mod.json`，比对 `depends.hmcl`、`depends.flf-api`、`depends.flf-ui-api`。
+
+页面会逐条写出原因，例如“某模组需要 HMCL 3.17.2，当前为 3.16.4”，或者“需要 FLF API 2.2，但当前没有安装”。多数情况是模组与该 HMCL 不匹配，或只装了核心没装子模块。页面会一直停留等待处理，看完日志后点退出，按提示换版本或补依赖再启动。
+
+## 出现深黄色警告页要不要继续
+
+警告页意味着存在非致命问题，典型来源是 Mixin 注入失败：日志里的 `Mixin apply for mod`、`Mixin apply failed`、`InvalidInjectionException`，或者 `@Mixin target ... was not found`。这些不会中止启动，主类启动前会等用户确认。
+
+建议做法：读完每条警告，记下是哪个 mod、哪个目标类，再点“继续进入 HMCL”。能进主界面就说明只是部分功能失效，把对应 mod 升级到匹配当前 HMCL 的版本即可。反过来，如果警告来自你正在用的核心模组，继续进去大概率功能异常，那就退出并移除它。
+
+## 装了新模组但界面没变化
+
+按顺序核对四件事：jar 是否在 `fabric.addMods` 覆盖的目录里；启动日志的 `Loading N mods:` 数量有没有比之前多一；有没有重复 mod id；页面类功能是否缺 `flf-ui-api`。
+
+还要注意两类目录不能混用：放进 `.minecraft/mods` 的是游戏模组，它们不会加载进 HMCL 进程；只有落到 FLF 模组目录的 jar 才会被 HMCL 侧的 Fabric 加载。日志里出现 `@Mixin target ... was not found`，说明模组装上了但注入目标类在当前 HMCL 版本不存在。
+
+## 模组依赖缺失怎么补
+
+以 `fabric.mod.json` 的 `depends` 为准。依赖 `flf-api` 就装核心；依赖 `flf-ui-api` 就再装 UI API；依赖 `hmcl` 就表示它限定了 HMCL 版本范围。
+
+版本约束的写法与 Fabric 一致：`>=`、`<=`、`~`（次版本上界）、`3.16.x` 通配，空格表示同时满足，`||` 表示任选其一。补齐顺序是核心先于子模块，否则预检查会先报“需要 FLF API”而不是缺子模块，容易看错方向。
+
+## 升级后原来的功能消失了
+
+先怀疑只更新了一个模块。Agent 与 `libraries/` 是一对，FLF API 核心与子模块是一对，HMCL 与整条链又是一对，任意一对错位都会让功能静默失效，而日志可能只有一行 `NoSuchMethodError`。
+
+再检查四段式版本号的前两段是否变了。前两段是 FLF API 的版本，大版本变化意味着接口不兼容，子模块必须同步升级，光换核心不够。最后确认 mods 目录里没有新旧两份同 id 的 jar——更新时忘了删旧 jar 是最常见的“功能消失”原因。
+
+## 启动没有任何窗口、进程很快退出
+
+先把两种沉默区分开。一种是有窗口需求但拿不到：设置里写了 `none`，或者处在无图形环境，早期窗口本来就不会出现，此时只能靠日志判断进度。另一种是 Agent 根本没生效：日志里没有 `premain() invoked`，通常是 `-javaagent` 写在了 `-jar` 之后、路径含空格没加引号，或者 jar 路径写错。
+
+如果进程以退出码 1 结束且日志末尾出现 `FLFHMCL crash report saved to ...`，说明已经写出崩溃报告，直接去 `crash-report/` 取最新的 `flfhmcl-crash-*.txt`，里面带版本、实例、Java 与系统属性。
+
+## 日志关键词速查
+
+| 关键词 | 含义 | 下一步 |
+|---|---|---|
+| `premain() invoked` | Agent 已加载 | 说明 `-javaagent` 生效 |
+| `libraries/ NOT FOUND` | 库目录缺失 | 整包解压，或指定库目录 |
+| `Intercepted org/jackhuang/hmcl/Main` | 拦截到 HMCL 入口 | 引导正常，继续看下一行 |
+| `HMCLGameProvider: found HMCL at ...` | 定位到 HMCL jar | 正常 |
+| `HMCL not found in classpath!` | 启动的不是 HMCL | 换官方 jar，或指定主类 |
+| `Loading N mods:` | Fabric 开始加载 mod | 核对数量 |
+| `Loading Done!` | 主窗口已出现 | 启动成功 |
+| `@Mixin target ... was not found` | 注入目标类不存在 | 换匹配当前 HMCL 的 mod |
+| `NoSuchMethodError` | 版本错位 | 整套更新或回滚 |
+| `NoClassDefFoundError: javafx/*` | JavaFX 未就绪 | 让 HMCL 正常准备依赖 |
+| `Duplicate mod` | 同一 id 有多份 | 删掉旧 jar |
+| `FLFHMCL crash report saved to` | 已写崩溃报告 | 取 `crash-report/` 最新文件 |
+
+搜索时从下往上找第一条异常，它通常就是根因；上方的正常行只是上下文。
+
+## 日志到底在哪个文件
+
+按用途分三类，别混着找：
+
+| 文件 | 位置 | 内容 |
+|---|---|---|
+| 实例日志 | 实例目录下 `logs/latest.log` | HMCL 与 Fabric 的完整启动记录，主战场 |
+| 启动器日志 | HMCL 配置目录下的 `logs` | HMCL 自身的操作记录，与实例无关 |
+| 崩溃报告 | HMCL 配置目录下的 `crash-report/` | `flfhmcl-crash-时间戳.txt`，含版本、实例、Java、系统属性与完整堆栈 |
+
+早期窗口里的消息只是摘要，写到窗口底部的那几行常常被截断；完整内容一定在日志文件里。窗口打不开、或者设置了 `none` 时，Agent 的输出落在标准输出，用启动脚本重定向到文件即可保留。
+
+想看得更细就加 `-Dflfhmcl.debug=true`，它会让 Agent 自己的调试行也输出；代价是日志量明显变大，定位于网络与依赖问题时才有必要开。
+
+读日志的顺序建议固定：先看第一行 `premain() invoked` 是否存在（判断 Agent 是否加载），再看 `Intercepted` 与 `found HMCL`（判断拦截与定位），然后看 `Loading N mods:`（判断 Fabric 是否起来），最后看末尾的第一条异常。四步能定位绝大多数启动问题。
+
+## 反馈一个问题时的最小材料
+
+一次性给全下面六项，问题基本能在第一轮被定位；缺任何一项，对方都只能猜：
+
+1. FLFHMCL Agent 版本与文件名，说明是哪个发布包；
+2. HMCL 版本与 jar 文件名，例如 `HMCL-3.17.2.jar`；
+3. 运行 HMCL 的 Java 版本与厂商，`java -version` 的输出即可；
+4. 完整日志，至少从第一行到最后一条异常，不要只截中间一段；
+5. 崩溃报告，如果 `crash-report/` 里有对应时间戳的文件；
+6. 最近改动与复现步骤：装了什么 mod、换了哪个 jar、做了什么操作后必现。
+
+不需要附带整个游戏目录或账号配置，也不要贴带令牌的启动参数。版本组合、日志首尾、复现步骤这三样齐了，绝大多数问题都能直接对上原因。
+
+还有一个习惯值得养成：写清“最后一次能正常启动是什么时候”，以及这中间换过哪些 jar。版本类问题几乎都能靠这条时间线缩小到某一个文件；只写“突然不能用了”，排查就只能从零开始。
+
+> 📷 配图建议：`logs/latest.log` 中关键词速查表对应行的标注截图。（待补图）

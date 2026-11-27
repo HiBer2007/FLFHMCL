@@ -9,52 +9,315 @@ toc: true
 
 FLFHMCL 是 HMCL 的 Fabric 运行时。整合包作者需要把 Agent 与匹配的 HMCL 一起分发，并保证启动命令中的 `-javaagent`、`fabric.addMods` 和实例参数正确。本文只覆盖 FLFHMCL 平台；FLF API 与外部业务组件分别由各自项目维护。
 
+与「安装 FLFHMCL」不同，本页假设你要把这份环境交付给别人：目录要能整包复制，版本要能一一对上，启动命令要能在别人的机器上原样跑起来，出了问题还要能凭日志判断卡在哪一层。下面按「摆目录 → 对版本 → 拼命令 → 构模组列表 → 划隔离 → 走快速启动 → 跑测试 → 发布校验 → 排错」的顺序展开，每一节都给出可以直接照抄的形态。
+
 > 📷 配图建议：整合包目录树，标注 HMCL jar、Agent、库、实例与启动脚本。（待补图）
 
-## 一、包内位置
+## 一、包内目录结构
 
-典型结构：
-
-```text
-<实例>/
-├─ .flfhmcl/
-│  ├─ agents/FLFHMCL-2.1.8.jar
-│  ├─ libraries/
-│  ├─ hmcl/HMCL-3.17.2.jar
-│  ├─ mods/<uuid>/
-│  └─ profile/<uuid>/
-├─ .minecraft/
-└─ .hmcl/
-```
-
-Agent 必须与 HMCL 版本匹配；不要把多个 Agent 版本同时放进目录。
-
-## 二、版本矩阵
-
-- Agent 2.1.x；
-- HMCL 3.14–3.17（以实际构建为准）；
-- Fabric Loader 版本由实例决定；
-- FLF API 独立版本，通过链接引用，不在本文展开。
-
-升级 HMCL 前先确认 Agent 支持该版本；升级 Agent 后重新生成启动命令。
-
-## 三、启动命令
-
-核心参数：
+整合包里只有两个锚点决定其余一切：启动命令里的 `--gameDir` 决定实例工作目录，`-Dflf.home` 决定 Agent 自己的私有目录（缺省为 `<gameDir>/.flfhmcl`）。先把这两个位置钉死，文件放哪里就没有歧义。
 
 ```text
--javaagent:<agent.jar>
--Dflf.home=<.flfhmcl>
--Dhmcl.home=<.hmcl>
--Dfabric.addMods=<agent.jar>;<mods jars>
--Dflf.hmcl.jar=<HMCL jar>
--cp <agent.jar>
-net.fabricmc.loader.impl.launch.knot.KnotClient
+MyPack/                                   ← --gameDir，实例工作目录
+├─ FLFHMCL-2.1.8.jar                      ← Agent：-javaagent、-cp、fabric.addMods 都指向它
+├─ libraries/                             ← Agent 在 premain 阶段注册的依赖，必须与 Agent jar 同级
+│  ├─ fabric-loader-0.19.3.jar            ← Knot、模组发现、依赖解析
+│  ├─ sponge-mixin-0.17.3+mixin.0.8.7.jar ← Mixin，注入 HMCL 的唯一途径
+│  ├─ tiny-remapper-0.14.0.jar            ← Fabric 运行期依赖
+│  ├─ mapping-io-0.7.1.jar                ← 映射读取
+│  ├─ class-tweaker-0.3.0-beta.2.jar      ← 类微调
+│  ├─ asm-9.10.1.jar（含 tree/commons/util/analysis） ← Agent 改写入口类 main() 用
+│  ├─ log4j-api / log4j-core / log4j-slf4j2-impl-2.24.3.jar
+│  ├─ slf4j-api-2.0.16.jar
+│  ├─ gson-2.10.1.jar                     ← 读 fabric.mod.json 与 mclhr.json
+│  ├─ guava-33.0.0-jre.jar
+│  ├─ javafx-base / javafx-graphics / javafx-controls-17.0.13-win.jar
+│  ├─ lwjgl-3.3.6.jar 与 lwjgl-glfw / lwjgl-opengl（含 natives-windows）
+│  └─ org.ow2.sat4j.core-2.3.6.jar、org.ow2.sat4j.pb-2.3.6.jar
+├─ runtime/
+│  └─ hmcl/HMCL-3.17.2.jar                ← HMCL 本体，只由 -Dflf.hmcl.jar 指向，不进 -cp
+├─ .flfhmcl/                              ← flf.home：Agent 与 mclhr 的私有工作区
+│  ├─ libraries/                          ← 共享库仓，扁平命名 group_artifact_version[-classifier].jar
+│  ├─ mods/<uuid>/                        ← 本实例要加载的 FLF 模组
+│  ├─ profile/<uuid>/mclhr.json           ← 实例库清单（库坐标 + SHA-1），由启动器生成
+│  └─ config/flfhmcl.json                 ← 早期窗口语言、后端等可选配置
+├─ .minecraft/                            ← 游戏数据；游戏模组仍放 .minecraft/mods
+├─ .hmcl/                                 ← HMCL 全局配置与 JavaFX 依赖缓存
+├─ logs/latest.log                        ← 启动日志；诊断窗口「打开日志文件」指向这里
+└─ crash-report/                          ← 崩溃报告
 ```
 
-`fabric.addMods` 必须包含 Agent 与所有 FLF 模组 jar；顺序不重要，但不能遗漏。
+| 文件 / 目录 | 谁读取 | 必需 | 职责 |
+|---|---|---|---|
+| `FLFHMCL-<ver>.jar` | JVM（`-javaagent`）、Fabric（`fabric.addMods`） | ✅ | 引导 Knot、注册库、拦截入口类；同时是一个普通 Fabric 模组 |
+| `libraries/` | Agent 的 `premain` | ✅ | 编译期与运行期共用同一份依赖集；缺了报 `libraries/ NOT FOUND` |
+| `HMCL-<ver>.jar` | `-Dflf.hmcl.jar` → `HMCLGameProvider` | ✅ | 被识别为 Fabric 的「游戏」，在 `unlockClassPath()` 之后进入 KnotClassLoader |
+| `.flfhmcl/libraries/` | mclhr | 建议 | 多实例共享库仓，可用 `-Dflf.libraries.dir` 指到别处 |
+| `.flfhmcl/mods/<uuid>/` | 启动器 → `fabric.addMods` | 建议 | 与游戏模组分开，避免把 FLF 模组塞进 `.minecraft/mods` |
+| `.flfhmcl/profile/<uuid>/mclhr.json` | Agent 的 `instanceManifest()` | 可选 | 让 Agent 按清单解析库；缺失时回退扫描 `libraries/` |
+| `.minecraft/`、`.hmcl/` | HMCL | ✅ | HMCL 自己的实例与全局配置，FLFHMCL 不做改动 |
+| `logs/`、`crash-report/` | HMCL、Agent 诊断窗口 | 自动 | 排错的第一现场，不要打进发布包 |
 
-## 四、打包原则
+两条硬规则。第一，`libraries/` 必须与 Agent jar 同级：Agent 用它自己 code source 的父目录去找 `libraries/`，找不到才回退到当前工作目录和 `build/libraries`，所以把 Agent 放进子目录时，要么在同级带一份库目录，要么显式给出 `-Dflf.libraries.dir`。第二，同一个目录里只允许出现一个 Agent 版本：多版本共存时，同一个 mod id 会出现两份，日志里就会出现「重复 mod id，已跳过」。
+
+## 二、版本矩阵与升级顺序
+
+FLFHMCL 的版本约束是一条链：Agent 版本决定它能接住哪些 HMCL 主类，HMCL 版本决定 FLF API 的第四段，Fabric Loader 只由 `libraries/` 提供，与 HMCL 版本无关。
+
+| 组件 | 本文基准 | 由谁约束 | 说明 |
+|---|---|---|---|
+| FLFHMCL Agent | 2.1.8 | 本文基准版本 | `-javaagent` 入口；2.1.6 起默认 Knot 直启 |
+| HMCL | 3.14 – 3.17.2 | 上游发布 | 当前维护目标以 3.17.2 为准 |
+| Fabric Loader | 0.19.3 | 随 Agent 的 `libraries/` 分发 | 整包固定，不随 HMCL 变化 |
+| Sponge Mixin | 0.17.3+mixin.0.8.7 | 同上 | HMCL 没有混淆映射，Mixin 必须 `remap = false` |
+| Java | 17 及以上 | 运行环境 | 实测 21 / 25 可用；8 / 11 直接 `UnsupportedClassVersionError` |
+| FLF API | 四段版本，如 `2.2.2.17` | 独立项目，[自有发布节奏](/zh/developers/flfhmcl) | 四段含义见下 |
+
+FLF API 的版本号固定为 `FLFAPI主.FLFAPI次.FLFHMCL大.HMCL次级` 四段，不要按 SemVer 理解：前三段描述 API 与 FLFHMCL 的兼容线，第四段是 HMCL 的次版本号（3.17.x 为 `17`，3.16.x 为 `16`，4.1.x 为 `1`）。Fabric 侧做依赖检测时只比较前两段，所以同一个 `2.2.x.*` 可以同时喂给 3.16 与 3.17 的整合包；但跨大版本混用领域 jar 时，四段仍要落在同一 HMCL 次版本上。
+
+| HMCL | Agent | FLF API 兼容线 | 备注 |
+|---|---|---|---|
+| 3.17.2 | 2.1.x | `2.2.2.17` | 当前维护目标；UI、账号、整合包接口已迁移到 3.17 的断裂 API |
+| 3.17.0.364 | 2.1.x | `*-*-*.17` | 标题注入通过；按 3.16 编译的 API 模组不兼容 |
+| 3.16.4 | 2.1.x | `1.2.0-hmcl3.16`（旧命名）/ `*-*-*.16` | 长期稳定组合，旧命名仍在用 |
+| 3.15.x | 2.1.x | `1.2.0-hmcl3.15` | 官方支持，API 组件不再回填新功能 |
+| 3.14.x | 2.1.x | `1.2.0-hmcl3.14` | 官方支持，同上 |
+
+升级顺序不能颠倒，否则会落在「启动参数认识、jar 不认识」的半升级状态：
+
+1. 先在兼容表里确认目标 HMCL 有对应的 Agent 与 FLF API 线，不要先换 HMCL 再回头找适配；
+2. 换 HMCL jar，并同步修改 `-Dflf.hmcl.jar` 指向的文件名；
+3. 换 FLF API 及其领域 jar，account / launch / modpack / download 必须同第四段；
+4. 换 Agent jar，同一个目录里只保留一个版本；
+5. 重新生成启动命令，确认 `fabric.addMods` 与 `-Dflf.hmcl.jar` 都指向新文件；
+6. 跑一遍第七节的测试矩阵，日志出现 `Loading Done!` 之后再谈发布。
+
+回滚时整套替换：旧 Agent 与旧 HMCL 一起还原，删掉目录里多出来的 jar，再启动验证。只回滚其中一个组件的做法，几乎一定会踩到版本不匹配。
+
+## 三、Windows 启动命令
+
+下面这份 `start.bat` 可以直接用。示例故意把整合包放在带空格的目录（`D:\My Packs\...`）里，用来演示引号规则：命令里每一处路径都整体加英文双引号，脚本自身用 `%~dp0` 取相对位置，换机器不用改。
+
+```bat
+@echo off
+setlocal
+
+rem 整合包根目录：脚本所在目录，结尾自带反斜杠
+set "ROOT=%~dp0"
+set "AGENT=%ROOT%FLFHMCL-2.1.8.jar"
+set "HMCL=%ROOT%runtime\hmcl\HMCL-3.17.2.jar"
+
+rem 所有 JVM 选项都必须写在主类之前
+java ^
+  -Xmx2G ^
+  -Dflfhmcl.debug=false ^
+  -Dflf.version=2.1.8 ^
+  -Dflf.home="%ROOT%.flfhmcl" ^
+  -Dflf.libraries.dir="%ROOT%libraries" ^
+  -Dflf.instance=MyPack-3.17.2 ^
+  -Dflf.knot.direct=true ^
+  -Dflf.hmcl.jar="%HMCL%" ^
+  "-Dfabric.addMods=%AGENT%" ^
+  -Dflf.language=zh ^
+  -javaagent:"%AGENT%" ^
+  -cp "%AGENT%" ^
+  net.fabricmc.loader.impl.launch.knot.KnotClient ^
+  --gameDir "%ROOT%." ^
+  --hmclMainClass org.jackhuang.hmcl.Launcher
+```
+
+四条顺序规则，违反任何一条都不会报错，只会静默不生效：
+
+1. `-D`、`-javaagent`、`-cp` 全部写在主类之前；主类之后的一切都是 KnotClient 的程序参数，最终会被当成 HMCL 自己的参数；
+2. `-javaagent` 必须在主类之前——JVM 只在启动阶段读 agent，写在后面等于没写；
+3. `-cp` 里只放 Agent jar；HMCL jar 用 `-Dflf.hmcl.jar` 传，塞进 `-cp` 会让 HMCL 先被系统类加载器加载，Mixin 反而失效；
+4. `--gameDir` 决定 `mods/` 扫描目录和 `flf.home` 的默认位置，写错就会「启动成功但一个模组都没有」。
+
+| 参数 | 必需 | 作用 |
+|---|---|---|
+| `-javaagent:<agent.jar>` | ✅ | 触发 `premain`，注册 `libraries/`、拦截入口类 |
+| `-Dflf.knot.direct=true` | ✅（≥2.1.6） | 直启 Knot，避免 HMCL 被加载两次 |
+| `-Dflf.hmcl.jar=<jar>` | ✅（Knot 直启） | 直启时 classpath 里没有 HMCL，靠它定位 |
+| `-Dfabric.addMods=<list>` | ✅ | 至少包含 Agent 自己，规则见下一节 |
+| `-cp <agent.jar>` | ✅ | 主类与 Fabric 的 bootstrap 依赖来自 Agent 一侧 |
+| `--gameDir <dir>`、`--hmclMainClass <cls>` | 建议 | 实例目录；主类默认 `org.jackhuang.hmcl.Launcher` |
+| `-Dflf.home=<dir>` | 建议 | Agent 私有目录，缺省 `<gameDir>/.flfhmcl` |
+| `-Dflf.libraries.dir=<dir>` | 建议 | 指定库目录，多仓用 `;` 分隔（不是 `:`） |
+| `-Dflf.instance=<id>` | 建议 | 实例标识，写进崩溃报告，也用于定位 `profile/<id>/mclhr.json` |
+| `-Dflf.profile=<dir>` | 可选 | 直接指定含 `mclhr.json` 的目录 |
+| `-Dflf.language=zh\|en` | 可选 | 固定早期窗口语言 |
+| `-Dflf.earlyDisplay=none\|swing\|lwjgl` | 可选 | 默认 `auto`：有图形环境时用 Swing；`none` 关闭早期窗口 |
+| `-Dflf.modsDir=<dir>` | 可选 | 诊断窗口「打开模组文件夹」的目标 |
+| `-Dflfhmcl.debug=true` | 可选 | 打开 `FLFLogger.debug()` 输出 |
+| `-Dfabric.debug.disableModIds=a,b` | 可选 | 临时禁用按旧 HMCL 编译的模组，仅用于定位 |
+
+2.1.6 之前的 Agent 走旧契约，命令是 `java -javaagent:FLFHMCL-<ver>.jar -jar HMCL-<ver>.jar`。打包时按 Agent 版本二选一，不要两种命令同时提供。
+
+## 四、`fabric.addMods` 的构造算法
+
+`fabric.addMods` 是 Fabric Loader 的额外模组清单，按 `File.pathSeparator` 切分：Windows 是 `;`，Linux 与 macOS 是 `:`。整合包作者要保证它完整、可复现、不重复。
+
+构造顺序如下：
+
+```text
+entries = []
+entries += <Agent jar>                 # 必须：Agent 自己也是一个普通 mod
+for dir in 实例模组目录:                # .flfhmcl/mods/<uuid>/ 等
+    for jar in sorted(dir/*.jar):      # 排序，保证每次生成的字符串一致
+        entries += jar
+for dir in 组共享模组目录:              # 可选：目录条目本身即可
+    entries += dir                     # Fabric 每次启动按目录内容重扫
+value = join(entries, File.pathSeparator)
+```
+
+在批处理里手工拼容易漏引号，推荐先拼变量再整体引用：
+
+```bat
+setlocal enabledelayedexpansion
+set "ADDMODS=%AGENT%"
+for %%F in ("%ROOT%.flfhmcl\mods\*\*.jar") do set "ADDMODS=!ADDMODS!;%%~fF"
+rem 之后把 "-Dfabric.addMods=%ADDMODS%" 作为一个整体参数传给 java
+```
+
+| 陷阱 | 后果 | 正确做法 |
+|---|---|---|
+| 漏掉 Agent 自己 | `flfhmcl` 不在模组列表，声明了 `depends.flfhmcl` 的模组解析失败 | 顺序本身不影响加载，但始终把 Agent jar 放在第一项，便于核对 |
+| 同一个 jar 出现两份 | 日志 `HMCLGameProvider: 检测到重复 mod id，已跳过: <id>` | 生成前按绝对路径去重 |
+| Linux 上仍用 `;` 分隔 | 整串被当成一个不存在的路径，模组全部不加载 | 用 `:`，或统一改成目录条目 |
+| 值里夹引号，或含空格却未整体引用 | 参数被切成多个 token，后面的路径全丢 | 整个 `-D...=` 加双引号，路径内部不再加 |
+| 只写相对路径 | 换工作目录后全部失效 | 用 `%~dp0` 展开成绝对路径 |
+| 模组放在 `<gameDir>/mods` 之外却没列进来 | 静默不加载，没有任何报错 | 要么放进 `mods/` 让 Loader 自己扫，要么逐个列进清单 |
+| 把 HMCL jar 也列进来 | 重复加载或版本冲突 | HMCL 只走 `-Dflf.hmcl.jar` |
+| 沿用上一次生成的缓存列表 | 增删模组不生效 | 用目录条目，或每次启动重新生成 |
+
+## 五、私有 / 组 / 全局三级隔离
+
+一个整合包往往要在同一台机器上并存多个实例（不同 HMCL 版本、不同功能组合）。把资源按三级划分，升级和排错才不会被别的实例牵连。
+
+| 资源 | 私有（每实例一份） | 组（同组实例共享） | 全局（只读共享） |
+|---|---|---|---|
+| Agent jar | ✅ 必须 | ❌ | ❌ 升级会连带所有实例 |
+| `libraries/`（Agent 依赖） | ✅ 建议随包 | ✅ 同版本可共享 | ⚠️ 只读、固定版本 |
+| `.flfhmcl/libraries/` 共享库仓 | ⚠️ 小包可不建 | ✅ 推荐 | ✅ 多组共用 |
+| `.flfhmcl/mods/<uuid>/` | ✅ | ✅ 同组同功能集 | ❌ |
+| `.flfhmcl/profile/<uuid>/mclhr.json` | ✅ | ✅ 与库仓同源 | ❌ |
+| `.minecraft/`（世界、游戏模组） | ✅ | ❌ | ❌ |
+| `.hmcl/`（账号、全局设置） | ✅ 默认独立 | ⚠️ 仅同版本时谨慎共享 | ⚠️ HMCL 默认放在 `%APPDATA%\.hmcl` |
+| `logs/`、`crash-report/` | ✅ | ❌ | ❌ |
+| 启动脚本 | ✅ 每实例一份 | ⚠️ 参数化后可共用 | ❌ |
+
+三条硬规则。第一，实例应各自独立 `.flfhmcl`、`.minecraft`、`.hmcl`，共享只发生在版本完全一致、且以只读方式使用的前提下。第二，Agent 永远跟着实例走，不要在实例之间共享同一个 Agent jar，否则升级一个就等于升级全部。第三，共享库仓只放只读、带校验的库，任何会被写回的文件都留在实例内部。另外，`profile` 与 `mods` 的 uuid 必须成对使用，混搭会得到「库能解析、模组不认识」这种很难查的组合。
+
+> 📷 配图建议：两个实例共享同一 `.flfhmcl/libraries`，但各自持有 Agent、mods 与 profile 的目录对比图。（待补图）
+
+## 六、快速启动与动态重扫
+
+FLFHMCLauncher 是 FLFHMCL 的外壳。首次安装实例时，它把 JavaFX、Fabric 与依赖库统一放进 `.flfhmcl/libraries/`，生成 `mclhr.json`（库坐标 + SHA-1），并据此写出 `-Dflf.libraries.dir` 等参数。快速启动入口把这些参数固化成脚本或 argfile，用户双击即可启动，不必理解 JVM 参数。
+
+对整合包作者来说，这里有两件事必须先确认：
+
+1. 快速启动入口里的内容是生成物，不是手写文件。整合包升级 Agent 或 HMCL 之后，旧入口会指向已经不存在的 jar 名，必须让 Launcher 重新生成，或换用你自己维护并随包发布的启动脚本。
+2. 模组列表是每次启动重新扫描的：放进模组目录的新 jar 在下次启动时生效，删掉的 jar 也不会再被加载。因此不要在发布包里塞一份「上次生成的 `fabric.addMods`」固定字符串，它迟早会和目录内容不一致。
+
+配套要求，同时也是验收点：
+
+- 提供正确的实例 id（`-Dflf.instance`），不要留空；
+- 脚本里不写死绝对路径，用 `%~dp0` 这类相对展开；
+- 测试「只加一个模组」「删掉一个模组」「两个模组同时换版本」三种增删；
+- 测试关闭主窗口后 Java 进程在数秒内退出，任务管理器里不残留 `java.exe`；
+- 注意更新检查的限制：直接用快速启动入口启动时，更新检查仍需回到 Launcher 入口执行。
+
+## 七、测试矩阵
+
+发布前把这张表跑满。每一行都给出可判定的结果，而不是「看起来正常」。
+
+| # | 场景 | 操作 | 预期结果 |
+|---|---|---|---|
+| 1 | 全新安装 | 空目录按第一节摆好，首次启动 | 日志依次出现 `premain() invoked` 与 `Loading Done! (0 min, N s)`，HMCL 主界面出现 |
+| 2 | 覆盖升级 | 3.16.4 + 旧 Agent 跑通后，换成 3.17.2 + 2.1.8 | 日志出现 `HMCLGameProvider: 设置 flfhmcl.hmclVersion=3.17.2`，无 `ERROR` |
+| 3 | 缺 Agent | 去掉 `-javaagent`，只留 `-jar` 启动 | HMCL 正常打开但没有任何 FLF 功能，日志中不出现 `[FLF:...]` 前缀 |
+| 4 | HMCL 不匹配 | 让 2.1.8 配 3.13.2 | 早期窗口列出不兼容条目，或日志出现 `@Mixin target ... was not found`，主界面不出现 |
+| 5 | 中文与空格路径 | 整包放 `D:\我的 整合包\` 下启动 | 启动成功，日志中的路径是完整中文路径，模组数量与目录一致 |
+| 6 | 重复模组 | 同一 FLF 模组放两份不同版本 | 日志 `HMCLGameProvider: 检测到重复 mod id，已跳过: <id>`，游戏仍能进主界面 |
+| 7 | 清单漏项 | 从 `fabric.addMods` 中删掉 Agent 项 | 依赖 `flfhmcl` 的模组解析失败并被跳过，其余模组照常加载 |
+| 8 | 快速启动增删 | 从快速入口启动，加一个 jar 后再次启动 | 第二次启动的 `Loading N mods` 数量加一，新模组有初始化日志 |
+| 9 | 关闭退出 | 关闭 HMCL 主窗口 | 进程在数秒内结束，无 `FLF-Diagnostic-Hold` 滞留，无 `java.exe` 残留 |
+| 10 | 可写性受限 | 整包放到只读目录或 `Program Files` 下启动 | 只出现缓存写入的 `WARN`，主界面仍能进；若直接崩溃则必须换目录 |
+
+## 八、发布清单与校验和
+
+发布前逐项打勾，任何一项没做都不要发：
+
+1. 只打包一个 Agent 版本，文件名 `FLFHMCL-<ver>.jar`；
+2. `libraries/` 与 Agent jar 同级且完整，缺任何一个都会在别人机器上炸；
+3. HMCL jar 是上游官方发布件，未做任何修改；
+4. Agent 内不夹带业务模组，业务模组与平台分开分发；
+5. 不打包测试模组（`flf-test`、`flf-test-two`）；
+6. 启动脚本用相对路径，路径含空格时整体加引号；
+7. 第七节测试矩阵全部通过，日志里没有未解释的 `ERROR`；
+8. 校验和与版本号写进发布说明，并与包内文件逐一对得上；
+9. 兼容性声明按 HMCL 版本给出，不要笼统写「支持所有版本」；
+10. 升级说明里写清哪些旧命令、旧路径不再有效。
+
+校验和（Windows）：
+
+```powershell
+Get-FileHash .\FLFHMCL-2.1.8.jar -Algorithm SHA-256 | Select-Object Algorithm, Hash, Path
+```
+
+输出示例（哈希仅作格式示意）：
+
+```text
+Algorithm Hash                                                             Path
+--------- ----                                                             ----
+SHA256    9F2C4B1E7A0D3C5B8E6F1A2D4C7B9E0F3A5D8C1B4E7F2A9D6C3B8E5F1A7D0C  D:\My Packs\Example\FLFHMCL-2.1.8.jar
+```
+
+随包放一份 `SHA256SUMS`，每行「哈希 + 两个空格 + 文件名」：
+
+```text
+9f2c4b1e7a0d3c5b8e6f1a2d4c7b9e0f3a5d8c1b4e7f2a9d6c3b8e5f1a7d0c  FLFHMCL-2.1.8.jar
+a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90  HMCL-3.17.2.jar
+```
+
+```powershell
+# 校验：哈希一致才算下载完整
+$expected = (Get-Content .\SHA256SUMS)[0].Split('  ')[0]
+(Get-FileHash .\FLFHMCL-2.1.8.jar -Algorithm SHA-256).Hash.ToLower() -eq $expected
+```
+
+换了 jar 就要重新算哈希，并同步到发布说明与元数据源；沿用旧哈希是最常见的发布事故。
+
+## 九、故障排查
+
+先把日志里最靠前的那条错误找准，再动手。下表「日志」列给的是可以直接搜索的原文。
+
+| 现象 | 日志原文（可搜索） | 原因 | 处理 |
+|---|---|---|---|
+| 启动瞬间退出，没有窗口 | `[FLF:FLFAgent] libraries/ NOT FOUND at <dir> — Fabric Loader won't be available!` | 只复制了 Agent jar，没带 `libraries/` | 整包解压，或加 `-Dflf.libraries.dir` 指向库目录 |
+| HMCL 打不开，提示找不到游戏 | `HMCLGameProvider: HMCL not found in classpath! Please ensure HMCL.jar is in the classpath.` | `-Dflf.hmcl.jar` 指向的不是 HMCL，或指向了改过包名的构建 | 换回官方 jar，必要时用 `--hmclMainClass` 指定主类 |
+| 某个模组不生效 | `HMCLGameProvider: 检测到重复 mod id，已跳过: <id>` | 同 id 的 jar 有两份 | 删掉旧版本，只留一份 |
+| 主界面能进但功能缺失 | `HMCLGameProvider: mod 初始化失败: <id>` | 模组初始化抛异常，常见是依赖的 FLF API 版本不对 | 按四段版本对齐 API，再看完整堆栈 |
+| 界面类模组全都不工作 | `HMCLGameProvider: 等待 JavaFX 启动超时，mod 主入口点未执行` | JavaFX 未在三分钟内完成部署 | 检查 `.hmcl` 依赖缓存或 `libraries/` 里的 javafx jar |
+| 卡在早期窗口后崩溃 | `HMCLGameProvider: failed to launch HMCL` | HMCL 自身启动失败（配置损坏、JavaFX 缺失） | 用干净的 `.hmcl` 复现，先判断是模组还是 HMCL 的问题 |
+| Mixin 注入失败 | `@Mixin target ... was not found` | 目标类在当前 HMCL 版本不存在 | 换回兼容的 HMCL，或使用对应版本的 API |
+| 缺 JavaFX 类 | `NoClassDefFoundError: javafx/...` | JavaFX 没有被注册进类加载器 | 让 HMCL 正常下载依赖，或随包提供 javafx jar |
+| 缺 HMCL 内部类 | `ClassNotFoundException: org.jackhuang.hmcl.*` | 模组把 HMCL 类打进了自己的 jar，或版本不匹配 | 模组改回 `compileOnly`，并对齐 HMCL 版本 |
+| 中文路径下启动失败 | 无固定错误行；日志里的路径出现乱码或被截断 | 编码问题，或用了不处理非 ASCII 路径的旧版本 | 使用当前版本；先用纯英文路径复现，确认是路径问题 |
+| 关闭后进程残留 | 无错误行，`java.exe` 不退出 | 某个组件起了非 daemon 线程 | 更新 Agent；确认没有自建线程池未关闭 |
+
+确认启动是否真的走完了 Agent 链路，看这四行是否按顺序出现：
+
+```text
+[FLF:FLFAgent] premain() invoked, args=null
+[FLF:FLFAgent] Registered N jars from libraries/.
+[FabricLoader/GameProvider] HMCLGameProvider: found HMCL at ...\HMCL-3.17.2.jar
+Loading Done! (0 min, 4 s)
+```
+
+缺第三行说明 HMCL 没被定位到；缺第四行说明卡在模组初始化，或者主窗口根本没起来。反馈问题时一次性带上：Agent 版本、HMCL 版本、JDK 版本、完整启动命令、`logs/latest.log` 的前一百行。
+
+## 十、打包原则
 
 - 只打包一个 Agent 版本；
 - 不修改 HMCL jar；
@@ -63,38 +326,7 @@ net.fabricmc.loader.impl.launch.knot.KnotClient
 - 库文件完整；
 - 启动脚本使用相对路径。
 
-## 五、隔离
-
-实例应独立 `.flfhmcl`/`.minecraft`/`.hmcl`。共享库可以复用，但 Agent 与 profile 不要跨实例混用。
-
-## 六、快速启动
-
-快速启动器由 FLFHMCLauncher 生成，运行时重新扫描模组目录。整合包作者应：
-
-- 提供正确实例 id；
-- 不写死绝对路径；
-- 测试模组增删；
-- 测试关闭后进程退出。
-
-## 七、测试矩阵
-
-| 场景 | 检查 |
-|---|---|
-| 全新安装 | HMCL 进入主界面 |
-| 覆盖升级 | Agent/HMCL 版本匹配 |
-| 缺 Agent | 明确报错 |
-| HMCL 不匹配 | 明确不兼容 |
-| 中文路径 | 启动正常 |
-| 快速启动器 | 模组增删生效，关闭退出 |
-
-## 八、故障排查
-
-| 现象 | 原因 | 处理 |
-|---|---|---|
-| 启动即退出 | Agent/HMCL 不匹配 | 对齐版本 |
-| 模组未加载 | `fabric.addMods` 缺失 | 重新生成命令 |
-| 进程残留 | 非 daemon 线程 | 更新 Agent |
-| 中文路径失败 | 编码问题 | 使用当前版本 |
+再补三条与本页前面章节一致的要求：清单必须与目录内容一致（第四节）；实例之间不共享 Agent（第五节）；升级时按第二节的顺序整套替换，而不是只换一个 jar。
 
 > 📷 配图建议：整合包启动命令中 `-javaagent` 与 `fabric.addMods` 的对应关系截图。（待补图）
 

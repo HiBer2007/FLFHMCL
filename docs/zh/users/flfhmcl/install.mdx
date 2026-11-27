@@ -126,7 +126,7 @@ FLFHMCLauncher 是 FLFHMCL 的外壳入口，负责环境准备、快速启动�
 
 先做减法，把问题范围缩小：
 
-1. 加 `-Dflf.earlyLoader=false` 关掉 Early Display。如果关掉后 HMCL 能正常进主界面，问题只在显示层，不影响使用。
+1. 加 `-Dflf.earlyDisplay=none` 关掉 Early Display。如果关掉后 HMCL 能正常进主界面，问题只在显示层，不影响使用。
 2. 换成一份纯净的官方 HMCL 再试，排除旧配置、旧 mod、旧 JavaFX 缓存的干扰。
 3. 把 JDK 换成 21 再试一次，这是目前兼容性最好的版本。
 4. 反馈问题时一次性带上：HMCL 版本、FLFHMCL 版本、JDK 版本、启动命令（含 `-javaagent` 参数）、以及日志开头一百行。缺了这些信息，问题基本无法定位。

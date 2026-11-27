@@ -71,3 +71,194 @@ Exception
 6. 复现步骤。
 
 > 📷 配图建议：错误页与日志中对应异常行的并排截图。（待补图）
+
+## 六、启动阶段与日志标记对照
+
+FLFHMCL 的启动是一条固定顺序的流水线，每一步都有唯一可搜索的日志标记。先按下表找出「最后出现的那一行」，缺口就是失败点；不要用窗口是否出现来判断。
+
+| 阶段 | 写入方 | 必须出现的标记（可直接搜索） | 缺失或失败时的标记 |
+|---|---|---|---|
+| Agent 装载 | `FLFAgent.premain` | `premain() invoked, args=null` 与 `premain() done. Awaiting class load...` | 一行都没有：`-javaagent` 没被 JVM 接受、jar 名写错，或启动的不是目标 Java |
+| 库注册 | `registerFabricLibraries` | `Registered N jars from libraries/.` | `libraries/ NOT FOUND at <dir> — Fabric Loader won't be available!` |
+| JavaFX 注册 | `FLFAgent` 与 mclhr | `Registered N JavaFX jars via mclhr.` 或 `Registered N JavaFX jars from HMCL cache.` | `No JavaFX jars found in HMCL cache under <dir>` |
+| Early Display | `EarlyLoader.start` | `Early Display: SwingEarlyDisplay` | `Early Display 启动失败: ...`，只是警告，不影响启动 |
+| 入口拦截 | `FLFAgent.Interceptor` | `Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...` | `Bootstrap failed: ...`，随后是红色错误页 |
+| HMCL 定位 | `HMCLGameProvider.locateGame` | `HMCLGameProvider: found HMCL at ...` 与 `game located, main class = ...` | `HMCLGameProvider: HMCL not found in classpath!` |
+| 版本探测 | `HMCLVersionDetector` | `HMCLGameProvider: 设置 flfhmcl.hmclVersion=3.17.2` | 值为 `unknown`：jar 太旧，没有 `pom.properties` |
+| 模组发现 | Fabric Loader | `注册内置模组 hmcl@3.17.2` 与 `Loading N mods:` | 没有 `Loading` 行：卡在定位或依赖解析 |
+| 模组初始化 | `runModEntrypoints` | `mod 主入口点已执行（N 个，失败 0 个）` | `mod 初始化失败: <id>`、`重复 mod id，已跳过: <id>`、`等待 JavaFX 启动超时，mod 主入口点未执行` |
+| 主窗口 | `EarlyLoader.awaitMainWindow` | `Loading Done! (0 min, 4 s)` | 两分钟以上没有此行：主窗口没起来 |
+
+两套日志格式不同，对照时不要混。Agent 阶段是 `[HH:mm:ss] [INFO] [FLF:FLFAgent] 消息`，Fabric 接管后是 `[HH:mm:ss] [INFO ] [FabricLoader/GameProvider] 消息`。搜索前先确认两种前缀都存在：只有前者说明没走到 Fabric，只有后者说明 Agent 段被截掉。
+
+一段正常启动的最小样本，六行按顺序出现：
+
+```text
+[FLF:FLFAgent] premain() invoked, args=null
+[FLF:EarlyLoader] Early Display: SwingEarlyDisplay
+[FLF:FLFAgent] Registered 23 jars from libraries/.
+[FLF:FLFAgent] Registered 4 JavaFX jars via mclhr.
+[FLF:FLFAgent] premain() done. Awaiting class load...
+[FLF:FLFAgent] Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...
+```
+
+> 📷 配图建议：`logs/latest.log` 中上述六行按顺序排列的截图，逐行标注阶段名。（待补图）
+
+## 七、日志文件在哪里、怎么收集
+
+Agent 自己不写日志文件：`log4j2.xml` 只配置了 Console appender，`FLFLogger` 也只往 stdout 与 stderr 打。所以文件日志由启动器或 HMCL 产生，诊断窗口的按钮只是「打开已存在的文件」。
+
+| 文件 | 位置 | 说明 |
+|---|---|---|
+| 启动日志 | 实例工作目录（`--gameDir`）下的 `logs/latest.log` | 最常见；「打开日志文件」首先找它 |
+| HMCL 全局日志 | `.hmcl/logs/latest.log` | HMCL 自己的目录；没有实例日志时看这里 |
+| 当前目录日志 | 进程当前目录下的 `logs/latest.log` | 手工命令启动且没指定 `--gameDir` 时落在这里 |
+| 崩溃报告 | `-Dhmcl.home` 下的 `crash-report`，否则 `~/.hmcl/crash-report` | 文件名 `flfhmcl-crash-yyyyMMdd-HHmmss.txt` |
+| Agent 控制台 | 启动器控制台窗口或被重定向的文件 | `premain` 阶段唯一输出，错过就没了 |
+
+收集顺序固定成五步，能避免「只截一张图、关键行在画面外」：
+
+1. 先别关窗口。红页在时 `打开日志文件` 与 `打开崩溃报告` 能直接定位到最新文件；关掉窗口后进程以 1 退出，页面上的标题不会留在任何文件里。
+2. 从启动器导出日志；如果是手工命令行，重定向到文件，别让窗口滚动丢掉开头：
+
+```powershell
+cmd /c "java -javaagent:FLFHMCL-2.1.8.jar -jar HMCL-3.17.2.jar > flf-start.log 2>&1"
+```
+
+3. 复制整份 `logs/latest.log`，不要截图。搜 `Error`、`Exception`、`Caused by` 时取最早的一条，而不是最后一条。
+4. 有崩溃报告就附上最新那份 `flfhmcl-crash-*.txt`；它包含完整堆栈与全部系统属性，是判断版本和路径的权威材料。
+5. 记录退出码：命令行用 `$LASTEXITCODE`，批处理用 `echo %ERRORLEVEL%`，启动器看启动日志末尾或自身记录。
+
+崩溃报告会导出全部系统属性，其中有用户名、安装路径与实例 uuid；对外发送前把这几项删掉。
+
+> 📷 配图建议：资源管理器中 `logs/latest.log` 与 `crash-report/flfhmcl-crash-*.txt` 的位置截图。（待补图）
+
+## 八、错误页与警告页：什么时候出现、按钮各管什么
+
+Early Display 只有两种「停下来」的页面，颜色、标题与按钮数量都不同。
+
+| 项 | 错误页 | 警告页 |
+|---|---|---|
+| 底色 | 深红 | 深黄 |
+| 标题 | `模组加载失败` 或 `启动失败` | `模组加载警告` |
+| 副标题 | `加载过程中发生了 N 个错误` | `检测到 N 条加载警告，可继续进入 HMCL` |
+| 触发 | 依赖预检查不兼容、启动抛异常、部分模组初始化失败 | Mixin 注入失败等非致命问题 |
+| 按钮 | 打开模组文件夹、打开日志文件、打开崩溃报告、退出 FLFHMCL | 继续进入 HMCL、打开日志文件、退出 FLFHMCL |
+| 能否继续 | 不能，诊断滞留每 60 秒空转一次 | 只有点「继续进入 HMCL」才放行 |
+| 离开方式 | 关窗、按 ESC、点退出，最终以 1 退出 | 关窗、点退出，或点继续 |
+
+三个容易误判的细节。第一，只有错误页注册了 ESC 快捷键，警告页按 ESC 没有反应，必须点按钮；这是故意的，避免手滑跳过警告。第二，警告页只有 3 个按钮：不提供「打开模组文件夹」与「打开崩溃报告」，此时启动还没深入，崩溃报告通常不存在。第三，「打开日志文件」「打开崩溃报告」只在文件已存在时生效，点上去没反应一般意味着路径不对，而不是按钮坏了，去第七节核对目录。
+
+按钮取路径的规则也要知道，才能判断它为什么打不开：`打开模组文件夹` 先用 `-Dflf.modsDir`，没有就取 `fabric.addMods` 里第一个 jar 的父目录，再没有才用当前目录下的 `mods`；`打开日志文件` 依次尝试实例目录、`.hmcl` 目录、当前目录下的 `logs/latest.log`；`打开崩溃报告` 依次尝试实例目录与 `.hmcl` 下的 `crash-report`。
+
+页面语言由 `-Dflf.language=zh|en` 或 `.flfhmcl/config/flfhmcl.json` 里的 `language` 决定，都没设时跟随系统语言。反馈截图时把整张页面带上，标题与副标题足以分类。
+
+> 📷 配图建议：红色错误页与深黄色警告页并排，标出两者按钮数量的差别。（待补图）
+
+## 九、异常模式速查
+
+同样一句「启动失败」，不同异常对应完全不同的处理。按日志原文匹配，别按自己的描述匹配。
+
+| 日志原文（可搜索片段） | 含义 | 先查什么 | 处理 |
+|---|---|---|---|
+| `NoClassDefFoundError: javafx/` | JavaFX 类不在加载路径 | `Registered N JavaFX jars` 里的 N 是否为 0 | 补 `javafx-*` jar，最常漏的是 `javafx-fxml` |
+| `NoClassDefFoundError: org/jackhuang/hmcl/` | HMCL 内部类不可见 | 模组 jar 里是否打进了 HMCL 类 | 改回 `compileOnly` 瘦包，对齐 HMCL 版本 |
+| `NoSuchMethodError: org.jackhuang.hmcl` | 用旧 HMCL 编译的模组跑在新 HMCL 上 | `flfhmcl.hmclVersion` 与模组编译目标是否同代 | 换对应版本模组，或把 HMCL 降回原版本 |
+| `重复 mod id，已跳过: <id>` 或 Fabric 的 `Duplicate mod id` | 同一个 mod id 出现了两份 | 目录里是否有两个版本的同名 jar | 只留一份；同步安装会自动清掉旧版本 |
+| `@Mixin target ... was not found` | 注入目标类在当前 HMCL 版本不存在 | 模组声明的 `required` 与目标方法 | 黄页确认后更新模组，或把 `required` 设为 `false` |
+| `InvalidInjectionException` 或 `Mixin apply failed` | 注入点存在但签名不匹配 | 目标方法的参数与返回值 | 换匹配当前 HMCL 的模组版本 |
+| `No JavaFX jars found in HMCL cache under <dir>` | 回退扫描没找到 JavaFX | `%APPDATA%\.hmcl\dependencies\<platform>\openjfx` | 让 HMCL 正常下载依赖，或随包提供 javafx jar |
+| `HMCLGameProvider: HMCL not found in classpath!` | 没定位到 HMCL 本体 | `-Dflf.hmcl.jar` 指向的文件 | 指回官方 HMCL jar，或换 `--hmclMainClass` |
+
+退出码是另一条线索，与异常文本对不上时以退出码为准：
+
+| 退出码 | 场景 | 对应证据 |
+|---|---|---|
+| 0 | 正常关闭 HMCL 主窗口 | 日志有 `Loading Done!`，没有错误页 |
+| 1 | 诊断页退出、关窗或 ESC；拦截后引导失败；未捕获异常 | `FLFHMCL crash report saved to ...` 或 `Bootstrap failed` |
+| 非 0 | 启动 HMCL 时抛异常，随后包装成运行时异常 | `failed to launch HMCL` 加完整堆栈 |
+| 2 | 打包工具参数个数不对 | `usage: CrashInjector <hmcl.jar>` |
+| 3 | 打包工具找不到 HMCL jar | `HMCL jar not found: ...` |
+| 4 | 打包工具在 Agent jar 里找不到替换类 | `replacement class missing from agent jar` |
+| 5 | 打包工具在 HMCL jar 里找不到目标类 | `CrashReporter class not found in HMCL jar` |
+| 平台相关 | 任务管理器强制结束 | 没有 FLFHMCL 语义 |
+
+2 到 5 只出现在打包或注入工具里；若在启动日志里见到，说明打包脚本把工具当成启动入口了。
+
+## 十、Early Display 最后一条消息怎么读
+
+窗口左下角的消息是唯一按时间顺序排列的可视记录：Swing 后端最多保留 4 条，原生后端最多 7 条，超出的被挤掉。诊断时只看最后一条，它代表「最近开始的动作」；后面没有新消息，就是卡在这一步。
+
+| 最后一条消息 | 说明 | 下一步 |
+|---|---|---|
+| `加载 mod: <id>` | 该模组的初始化正在执行 | 停在这里超过一分钟就移除它复现，并看日志里有没有堆栈 |
+| `mod 初始化失败: <id>` | 该模组抛了异常，其余模组继续 | 按异常文本改依赖；失败数大于 0 会转成红页 |
+| `重复 mod id，已跳过: <id>` | 同 id 的第二份被跳过，并计入失败 | 删掉旧 jar，否则红页会反复出现 |
+| `扩展注册表已冻结` | 模组初始化结束，注册表已冻结 | 停在这里说明问题在 HMCL 自身，不在模组 |
+| `初始化 mod` 长时间不动 | 入口点在等 JavaFX 线程就绪，最多等约 3 分钟 | 查 JavaFX 注册与 `等待 JavaFX 启动超时` |
+| `启动 HMCL 主界面` 后没有 `Loading Done!` | 主窗口没有出现 | 看 HMCL 自身日志与 `crash-report` |
+| `……（完整内容见 .flfhmcl/logs/latest.log）` | 内容超出窗口高度被截断 | 去日志里读全文 |
+| 完全没有窗口，只有控制台文本 | headless 环境或 `-Dflf.earlyDisplay=none` | 正常行为，改用控制台日志诊断 |
+
+根标签同样说明阶段。子进度条完成后会从界面移除，所以「少了一条进度」只是那一阶段已结束，不代表出错。
+
+## 十一、进程生命周期诊断：窗口关了进程还在
+
+先分清三类「看起来没退出」：
+
+1. 正常滞留。诊断页可见且未完成时，`FLF-Diagnostic-Hold` 这个 shutdown hook 会睡 8 秒再放行。关窗后等 8 秒属于正常，不要急着强杀。
+2. 显式退出。退出路径会先置标记跳过那 8 秒，再启一个非 daemon 的 `FLF-Exit-Halt`，400 毫秒后强制结束兜底。从诊断页点「退出 FLFHMCL」应当很快结束。
+3. 真正残留。主窗口已关、进程仍在，且超过 8 秒没有任何变化，这才是非 daemon 线程没结束。
+
+Agent 自己起的线程全是 daemon：`FLF-MainWindow-Watcher`、`FLF-ModInitializer`、`FLF-EarlyLoader-Reader`、`FLF-EarlyDisplay-Close`，它们不会拖住 JVM。唯一非 daemon 的是 `FLF-Exit-Halt`，而且只出现在退出路径上。所以残留几乎一定来自三处：模组自建的线程池、HMCL 自身未关闭的下载或更新线程、早期实现里未停止的 Swing 定时器（当前版本的关闭流程已先停表再销毁窗口）。
+
+抓一次线程快照就能定位：
+
+```text
+jcmd <pid> Thread.print
+```
+
+在输出里搜 `daemon`：没有 `daemon` 标记的线程就是阻止 JVM 退出的元凶。别只看线程名，线程池常用默认名。确认后按三步处理：
+
+1. 更新到当前 Agent 再复现一次，早期的定时器泄漏已在关闭流程里修掉；
+2. 逐个移除模组做二分，停在 `加载 mod: <id>` 的那个模组最可疑；
+3. 仍然复现就附上完整线程快照，标出非 daemon 线程的名字与栈顶三行。
+
+## 十二、反馈模板
+
+一次把材料给全，比来回补十次快。复制下面这段填空：
+
+```text
+FLFHMCL Agent: 2.1.8
+HMCL: 3.17.2
+JDK: 17.0.13（厂商）
+系统: Windows 11 24H2
+启动命令: java -javaagent:...\FLFHMCL-2.1.8.jar -jar ...\HMCL-3.17.2.jar
+退出码: 1
+失败阶段与最后一条标记: Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...
+最近改动: 升级 Agent / 新装模组 / 换 Java / 改路径（只留实际做过的）
+复现步骤: 1) 双击启动 2) 等待 30 秒 3) 出现红色错误页
+附件: logs/latest.log（完整）、crash-report/flfhmcl-crash-*.txt、错误页截图
+脱敏: 已删除用户名、安装路径、实例 uuid
+```
+
+三条附加要求。第一，一次只改一个变量，否则无法判断是哪一步修好的。第二，先做干净复现：清空模组目录再启动，能进主界面说明问题在模组，进不去才是 Agent 或 HMCL 的问题。第三，日志给完整文件，不要只给末尾几十行。
+
+> 📷 配图建议：反馈材料三件套截图：完整日志、崩溃报告、错误页。（待补图）
+
+## 十三、十行排查表
+
+| 现象 | 最可能阶段 | 先看哪条证据 | 处理 |
+|---|---|---|---|
+| 双击没有任何窗口 | Java 或 Agent | 没有 `premain() invoked` | 确认 Java 17 以上，`-javaagent` 指向存在的 Agent jar |
+| 秒退并提示找不到库 | 库注册 | `libraries/ NOT FOUND` | 补齐与 Agent 同级的 `libraries/`，或设 `-Dflf.libraries.dir` |
+| 红色错误页但日志里没有异常 | 依赖预检查 | `需要 HMCL ...，当前为 ...` | 按模组的 `depends.hmcl` 对齐版本 |
+| 深黄色警告页 | Mixin | `@Mixin target ... was not found` | 更新模组，或换回兼容的 HMCL |
+| 长时间停在 `加载 mod: <id>` | 模组初始化 | 没有 `mod 主入口点已执行` | 移除该模组，逐个二分 |
+| 主界面能进但侧栏为空 | 模组功能 | 该模组自己的日志行缺失 | 检查 FLF API 子模块是否齐、版本是否同第四段 |
+| `NoClassDefFoundError: javafx/` | JavaFX | `Registered 0 JavaFX jars` | 让 HMCL 重新下载依赖，或随包提供 javafx jar |
+| `NoSuchMethodError` | 版本不匹配 | `flfhmcl.hmclVersion` 与模组编译目标不同代 | 换对应版本模组，不要混用跨大版本 jar |
+| 关窗后 `java.exe` 残留 | 进程生命周期 | 线程快照里有不带 `daemon` 标记的线程 | 先等 8 秒，再按第十一节抓线程栈 |
+| 崩溃后看不到 HMCL 原生窗口 | 崩溃接管 | `FLFHMCL crash report saved to ...` | 读 `flfhmcl-crash-*.txt`，原生窗口已被接管 |
+
+通用顺序：定位阶段（第六节）→ 取证据（第七节）→ 查异常表（第九节）→ 按模板反馈（第十二节）。跳过任何一步，都会把时间花在猜测上。

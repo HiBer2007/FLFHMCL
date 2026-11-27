@@ -39,3 +39,157 @@ FLFHMCL 的设置主要影响启动体验，不改变游戏内容。更新时最
 保留旧 Agent 与 HMCL jar；回滚时整套替换，清理重复 jar，重新启动验证。
 
 > 📷 配图建议：版本对应关系表与回滚步骤。（待补图）
+
+## 六、完整设置项对照表
+
+FLFHMCL 的设置只有两层：命令行 `-D` 系统属性，以及配置文件。取值优先级固定为 **命令行 > `config/flfhmcl.json` > 代码默认值**。排查“设置没生效”时，先看启动脚本里有没有人写死了某个值，再去改配置文件。
+
+配置文件按顺序读取，第一个存在的生效：
+
+```text
+<FLF 主目录>/config/flfhmcl.json
+<FLF 主目录>/flfhmcl.json
+```
+
+`<FLF 主目录>` 由 `flf.home` 决定，未设置时是 `<游戏目录>/.flfhmcl`。配置里只认两个字符串键：`language` 与 `earlyDisplay`；值类型写错或 JSON 损坏时静默回退，不会报错。
+
+| 属性 | 默认值 | 作用 |
+|---|---|---|
+| `flf.language` | 跟随系统语言 | 早期窗口文案语言，以 `zh`/`cn` 开头算中文，其余算英文 |
+| `flf.earlyDisplay` | `auto` | 早期窗口后端：`auto`、`swing`、`lwjgl`、`glfw`、`sdl`、`none`/`off` |
+| `flf.earlyDisplay.exe` | 空 | 指定原生早期窗口可执行文件，只在带原生实现的发布包里有效 |
+| `flf.modsDir` | `fabric.addMods` 第一个 jar 的父目录，否则 `./mods` | 诊断页“打开模组文件夹”指向的目录 |
+| `flf.home` | `<游戏目录>/.flfhmcl` | FLF 主目录，派生 `libraries`、`profile`、`instances`、`config` |
+| `flf.libraries.dir` | Agent 同级的 `libraries/`，其次 `./libraries`、`build/libraries` | 显式库目录，多个用分号分隔 |
+| `flf.loader.version` | 空 | 只注册指定版本的 `fabric-loader`，其余 jar 跳过 |
+| `flf.profile` | 空 | 实例 profile 目录，从中读取 `mclhr.json` |
+| `flf.instance` | 空 | 实例 id，用于定位 `profile/<id>/mclhr.json` |
+| `flf.mclhr.manifest` | 空 | 直接指定 mclhr 清单文件 |
+| `flf.hmcl.jar` | 空，回退 `fabric.gameJarPath` | 直接以 Knot 启动时显式指出 HMCL jar |
+| `flf.knot.direct` | `false` | 设为 `true` 时不拦截入口类、不改写 `main`，仅用于对照实验 |
+| `flfhmcl.hmclMainClass` | `org.jackhuang.hmcl.Launcher` | 交给 Fabric Loader 的 HMCL 主类 |
+| `flfhmcl.gameDir` | 当前工作目录 | 传给 Knot 的游戏目录，也是 `flf.home` 的基准 |
+| `flfhmcl.debug` | `false` | 打开 Agent 自身的 DEBUG 输出 |
+| `flfhmcl.legacy.title` | `true` | HMCL 2.x 时是否给窗口标题追加修改标记 |
+| `flfhmcl.legacy.initMods` | `false` | HMCL 2.x 时是否触发 mod 初始化 |
+
+> 旧页面常见的 `-Dflf.earlyLoader=false` 在当前 Agent 源码里没有读取点，等价做法是 `-Dflf.earlyDisplay=none`；两处说法冲突时以本表为准。
+
+## 七、语言行为
+
+界面语言和游戏语言互不相干。FLFHMCL 只管早期窗口里的那几句话，HMCL 主界面的语言仍由 HMCL 自己的设置决定。
+
+语言判定是一条固定链路：先读 `-Dflf.language`，没有就读配置文件的 `language`，都没有就用 JVM 默认 Locale。结果只有中文和英文两种，以 `zh` 或 `cn` 开头算中文（`zh`、`zh-CN`、`zh_TW`、`cn` 都算），其它字符串一律按英文处理，写 `auto` 不会被特殊解释。
+
+受影响的文案：窗口根标签、错误页标题“模组加载失败”、警告页标题“模组加载警告”、计数句“检测到 N 条加载警告，可继续进入 HMCL”、四个按钮（打开模组文件夹、打开日志文件、打开崩溃报告、退出 FLFHMCL），以及依赖不兼容提示里的“需要……当前为……”。
+
+不受影响的部分同样要说清：HMCL 主界面语言不变；Fabric Loader 与各 mod 自己打印的日志不走这条判定；Agent 的 `[FLF:...]` 前缀日志也不走。所以“切了语言但日志还是中文”是正常现象，日志语言本来就不随界面切换。
+
+切换语言不需要重装，但必须重启整个进程：早期窗口在 `premain` 阶段就已建好，只关主窗口不重启不会生效。临时验证时用命令行覆盖最省事：
+
+```text
+-Dflf.language=en
+```
+
+英文界面下仍出现中文按钮，通常说明这次启动读的是另一份配置文件，而不是开关失效。
+
+## 八、Early Display 选项
+
+早期窗口是 `premain` 阶段唯一的可见反馈，同时承担进度、诊断与退出三个职责。后端由 `flf.earlyDisplay` 选择：
+
+| 取值 | 实际后端 | 说明 |
+|---|---|---|
+| `auto` | 有图形环境时 Swing | 诊断页需要可缩放窗口、原生滚动条与可靠关闭，Swing 更稳 |
+| `swing` | Swing | 强制 Swing，跨平台兜底 |
+| `lwjgl` / `glfw` | LWJGL 加 GLFW | 需显式指定，且 LWJGL 必须可用，否则回退 Swing |
+| `sdl` | 回退 GLFW | 尚未实现，只打印一条警告 |
+| `none` / `off` | 无窗口 | 关闭显示 |
+
+几条容易踩空的事实：
+
+- 关闭显示不会跳过任何加载步骤，只是没有窗口；失败时只剩日志，所以无窗口排查前必须确认能拿到 `logs/latest.log`。
+- headless 环境下即使写 `swing` 也拿不到窗口，最终退化为无窗口实现；这类环境本来就该用 `none`。
+- 窗口默认 640×360、无边框、置顶，最多同时显示 4 条子进度条，左下角滚动最近 4 条消息；进入诊断态后宽度至少 900 像素。
+- 主窗口监视器每 200 毫秒查一次 JavaFX 窗口，最多 600 次，约 2 分钟；查到带标题的 Stage 就关闭早期窗口并打印 `Loading Done!`。
+- 判定为无法继续时，进程驻留在诊断页等待人工处理，退出钩子还会多留 8 秒，避免窗口一闪而过。
+- 诊断页按 Esc 或点“退出 FLFHMCL”走强制退出：先 `System.exit`，400 毫秒后仍未结束就 `halt`。
+
+诊断页分两种颜色，含义完全不同：
+
+| 页面 | 触发条件 | 能否继续 |
+|---|---|---|
+| 红色错误页 | 依赖预检查不通过、引导失败、Agent 找不到库 | 不能，只能看日志或退出 |
+| 深黄色警告页 | Mixin 注入失败等非致命问题 | 能，点“继续进入 HMCL”后放行 |
+
+红色页通常带四个按钮：打开模组文件夹、打开日志文件、打开崩溃报告、退出 FLFHMCL。按钮点了没反应，多半是目标路径不存在，而不是按钮坏了。
+
+> 📷 配图建议：红色错误页与深黄色警告页并排截图，标出“继续进入 HMCL”按钮。（待补图）
+
+## 九、更新的正确顺序
+
+四个层次有明确的依赖方向：HMCL 是目标，Agent 是桥，FLF API 核心是抽象层，子模块与业务 mod 建在抽象层之上。所以更新必须自下而上，每一步都能单独验证。
+
+1. **备份**：复制 `.hmcl` 与 `.flfhmcl`，并保留当前能启动的 Agent jar、`libraries/` 与 HMCL jar。
+2. **先定 HMCL**：确认目标版本在支持范围内（当前编译目标 3.17.2，维护线 3.14.x 到 3.17.x），把新 jar 放进运行目录。
+3. **再换 Agent**：Agent 与 `libraries/` 必须整套替换，只换 jar 会留下旧库，典型症状是 `NoSuchMethodError` 或库目录缺失。
+4. **再换 FLF API 核心**：核心是子模块的地基，顺序反了会在预检查阶段被直接拦下。
+5. **最后换子模块与业务 mod**：UI API、Launch、Modpack、Account、Download 逐个替换，每换一个启动一次。
+6. **验证**：日志出现 `premain() invoked`、出现 `Loading N mods:` 且数量与目录一致、主窗口出现且早期窗口关闭。
+7. **留回滚点**：把这一套能启动的组合（Agent、libraries、HMCL、mod 列表）记下来。
+
+不能只更新一个模块的原因很直接：Agent 与库是一对，FLF API 核心与子模块是一对，HMCL 与整条链又是一对。任意一对错位，最轻是功能静默失效，最重是启动阶段崩溃，而日志往往只给一行 `NoSuchMethodError`，看不出是哪一对错了。
+
+## 十、版本对应详表
+
+FLF API 的版本号是四段式：`FLFAPI 主.次.FLFHMCL 大.HMCL 次级`。以 `2.2.2.17` 为例，前两段是 FLF API 的 2.2，第三段是兼容的 FLFHMCL 大版本，最后一段 17 对应 HMCL 3.17。它不是 SemVer，不表达兼容承诺，只说明这一版是为哪一对 API 与 HMCL 编的。FLFHMCL Agent 自身仍是独立的 `2.1.8`，不要把它写成四段 API 版本。
+
+| 组件 | 当前版本 | 与 HMCL 的关系 |
+|---|---|---|
+| FLFHMCL Agent | 2.1.8 | 三段式，靠运行期检测兼容 |
+| HMCL | 3.17.2 | 编译目标，3.14.x 到 3.17.x 为维护线 |
+| FLF API 核心 | 2.2.2.17 | 抽象层地基，子模块都依赖它 |
+| FLF UI API | 2.4.2.17 | 依赖核心，不满足时预检查会点名 |
+| FLF API Launch | 1.2.2.17 | 启动方式接口 |
+| FLF API Modpack | 1.1.2.17 | 整合包接口 |
+| FLF API Account | 1.0.2.17 | 账户类型接口 |
+| FLF API Download | 1.0.2.17 | 下载源 |
+| FLF Title | 1.2.2.17 | 示例 mod，可整体移除 |
+| fabric-loader | 0.19.3 | 由 Agent 注册进 classpath |
+| sponge-mixin | 0.17.3+mixin.0.8.7 | Mixin 实现 |
+| tiny-remapper / mapping-io | 0.14.0 / 0.7.1 | 映射与重映射 |
+| class-tweaker | 0.3.0-beta.2 | 类转换 |
+| JavaFX | 17.0.13 | 优先由 mclhr 解析，失败回退 HMCL 缓存 |
+| LWJGL | 3.3.6 | 早期窗口的 GLFW 后端 |
+| JDK | 17 及以上 | 实测 21 与 25 可用 |
+
+模组声明的版本约束会被提前检查，规则与 Fabric 语义一致：`>=`、`<=`、`>`、`=`、`~`（次版本上界）、`3.16.x` 这类通配，多个片段用空格表示同时满足，`||` 表示任选其一。检查结果只用于早期窗口展示，最终裁决仍是 Fabric Loader 自己。
+
+所以“版本对不上”有两种表现：早期窗口提前列出不兼容项，或者 Fabric 解析阶段报依赖错误。前者信息更全，后者更常见。
+
+## 十一、回滚步骤
+
+回滚不是降级一个 jar，而是把一整套已验证的组合换回来。
+
+1. **停干净**：关闭 HMCL；窗口关了进程还在时先结束该 Java 进程，避免文件占用导致替换失败。
+2. **先退 mod**：把新加的 jar 移出目录，只留回滚目标那一套；同一 mod id 留两份是最常见的二次故障。
+3. **整套换 Agent**：用旧版 jar 覆盖，同时把 `libraries/` 换回旧版本，两者必须来自同一次发布。
+4. **换回 FLF API 与子模块**：核心与子模块一起退，不要只退子模块。
+5. **换回 HMCL jar**：HMCL 也升级过时最后退它，顺序反了会先撞上类缺失。
+6. **清残留**：重点清重复 jar 与半途下载的依赖；旧崩溃报告可以留着作对照。
+7. **验证**：带 `-Dflfhmcl.debug=true` 启动，确认日志依次出现 `premain() invoked`、`Intercepted org/jackhuang/hmcl/Main`、`Loading N mods:`，并且主窗口出现。
+8. **记录**：把这次回滚用的版本组合写进备注，下次升级失败可直接复用。
+
+回滚能救回来的：启动失败、主窗口前的崩溃、明确的版本不匹配、Mixin 注入失败。回滚救不回来的：已经改坏的实例数据、已被覆盖的 HMCL 配置、旧版本本来就不支持的 HMCL 大版本。
+
+回滚后仍报同一个错，说明问题不在版本组合而在环境：Java 版本、路径权限、磁盘空间，或者库目录根本不在预期位置。
+
+## 十二、设置与更新常见问题
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 改了配置文件但界面没变 | 早期窗口在启动最早期就已建好 | 完整重启进程，不要只关主窗口 |
+| 设了 `flf.language=en` 仍有中文按钮 | 命令行没生效，或读到另一份配置 | 确认 `-D` 在 `-jar` 之前，并检查两份配置文件 |
+| 设了 `none` 后看不到任何反馈 | 关闭显示不跳过加载 | 改回 `auto`，或用日志判断进度 |
+| 更新后启动报 `NoSuchMethodError` | Agent、库或 API 版本错位 | 按第九节整套更新，或按第十一节回滚 |
+| 早期窗口提示“需要 HMCL……当前为……” | mod 的 `depends.hmcl` 与当前 HMCL 不符 | 换 HMCL 版本，或换匹配该 HMCL 的 mod |
+| 深黄色警告页一直不消失 | 等待用户点继续 | 看完警告点继续；不想继续就退出并移除对应 mod |

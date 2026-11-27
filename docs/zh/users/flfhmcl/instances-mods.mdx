@@ -60,3 +60,214 @@ FLFHMCL 不改变 HMCL 的实例概念。实例仍然由 `.minecraft`、`.hmcl`�
 | 中文路径异常 | 使用当前版本并检查编码 |
 
 > 📷 配图建议：模组目录与日志中“Loading N mods”的对应截图。（待补图）
+
+## 六、完整的实例目录树
+
+下面是 FLFHMCL 真正读写的全部路径，手工部署照它对齐即可：
+
+```text
+<实例根>/
+├─ .flfhmcl/                     ← -Dflf.home：Agent 与启动器的私有工作区
+│  ├─ agents/                    ← Agent jar：FLFHMCL-<版本>.jar
+│  ├─ hmcl/                      ← HMCL 本体：HMCL-<版本>.jar
+│  ├─ libraries/                 ← 共享库仓，扁平命名，对应 -Dflf.libraries.dir
+│  ├─ mods/<实例 id>/            ← 本实例的 FLF 模组
+│  ├─ mods/general/              ← 共享模式的 FLF 模组
+│  ├─ profile/<实例 id>/         ← instance.json、launch.json、mclhr.json
+│  ├─ config/                    ← launcher.json、instances.json、flfhmcl.json
+│  ├─ instances/<实例 id>/       ← 旧版清单位置，只做兼容读取
+│  ├─ logs/launcher.log          ← 启动器自己的日志
+│  └─ crash-report/              ← 启动器侧崩溃报告
+├─ .minecraft/                   ← -Dflfhmcl.gameDir：游戏数据目录
+│  ├─ mods/                      ← 游戏模组
+│  ├─ versions/<版本>/           ← 版本 JSON 与游戏 jar
+│  ├─ libraries/                 ← 游戏库；Agent 找不到库时也会回退到这里
+│  ├─ saves/  config/  resourcepacks/  shaderpacks/
+│  ├─ logs/latest.log            ← 游戏与 Agent 共用的日志
+│  └─ crash-reports/
+├─ .hmcl/                        ← HMCL 全局配置与 JavaFX 依赖缓存
+└─ .launcher/<实例 id>/          ← 隔离实例专属的 .minecraft 与 .hmcl
+```
+
+> 📷 配图建议：实例根目录的资源管理器截图，用标注框圈出 `.flfhmcl/mods/<实例 id>` 与 `.minecraft/mods`。（待补图）
+
+两处容易看错：`.flfhmcl` 的位置由 `-Dflf.home` 决定，用启动器安装时可能在启动器根目录而非实例根目录；隔离实例的游戏目录在 `.launcher/<实例 id>/` 下，那里的 `.minecraft` 才是 `--gameDir` 的值。树里的 `<实例 id>` 就是目录名：实例带 UUID 时用 UUID，否则用实例 id 本身。
+
+## 七、谁读取哪个文件
+
+下表按读取方整理，最后一列是删除后的后果。
+
+| 路径 | 读取方 | 必需 | 删除后的后果 |
+|---|---|---|---|
+| `.flfhmcl/agents/FLFHMCL-<版本>.jar` | JVM 的 `-javaagent`、Fabric 的 `fabric.addMods` | 是 | 启动参数指向不存在的文件，FLFHMCL 完全不加载 |
+| `.flfhmcl/libraries/` | Agent 的 `premain`，可由 `-Dflf.libraries.dir` 改 | 是 | 日志报 `libraries/ NOT FOUND`，Fabric Loader 不存在 |
+| `.flfhmcl/hmcl/HMCL-<版本>.jar` | `-Dflf.hmcl.jar` 指向它 | 是 | GameProvider 找不到 HMCL，启动中止 |
+| `.flfhmcl/mods/<实例 id>/` | 启动器写进 `fabric.addMods` | 建议 | 该实例的 FLF 功能全部消失，游戏本身不受影响 |
+| `.flfhmcl/mods/general/` | 共享实例的 `fabric.addMods` | 可选 | 所有共享实例一起少功能 |
+| `.flfhmcl/profile/<实例 id>/mclhr.json` | Agent 的 `instanceManifest()` | 可选 | 回退为扫描 `libraries/`，库版本可能不是清单锁定的那份 |
+| `.flfhmcl/profile/<实例 id>/instance.json`、`launch.json` | 启动器 | 可选 | 启动器丢失该实例的参数与配置，手工部署本来就没有 |
+| `.flfhmcl/config/instances.json` | 启动器 | 可选 | 实例列表清空，目录还在，可以重建 |
+| `.minecraft/mods/` | 游戏进程内的 Fabric Loader | 可选 | 游戏模组全部失效，HMCL 照常启动 |
+| `.minecraft/logs/latest.log` | 人，以及诊断窗口的“打开日志文件” | 自动生成 | 只损失历史日志，下次启动重新生成 |
+| `.hmcl/` | HMCL | 是 | HMCL 重新生成配置，账号与全局设置丢失 |
+
+三条硬规则：`libraries/` 必须与 Agent jar 同级；一个目录只允许一个 Agent 版本，否则同一 mod id 会出现两份；`mods/<实例 id>` 与实例 id 绑定，改名等于让它的模组全部消失。
+
+## 八、FLF 模组与游戏模组
+
+两类 jar 都叫“模组”，但加载者、时机与生效范围完全不同。
+
+| 维度 | FLF 模组 | 游戏模组 |
+|---|---|---|
+| 目录 | `.flfhmcl/mods/<实例 id>/`，共享模式为 `.flfhmcl/mods/general/` | `.minecraft/mods/`，版本隔离时在版本目录自己的 `mods/` |
+| 谁加载 | Agent 引导的 Fabric Loader，列表来自 `fabric.addMods` | 游戏进程自己的 Fabric Loader |
+| 何时生效 | HMCL 启动阶段，主界面出现之前 | 点“启动游戏”之后 |
+| 依赖声明 | `depends` 里有 `hmcl`、`flfhmcl`、`flf-api`、`flf-ui-api` | `depends` 里有 `minecraft`、`fabricloader`、`fabric-api` |
+| 改动的对象 | HMCL 的界面与行为 | 某个游戏实例里的玩法 |
+| 放错的症状 | 日志里根本没有它，`Loading N mods` 数量对不上 | 游戏报缺类或 Mixin 目标找不到，HMCL 照常启动 |
+
+判断手里的 jar 属于哪一类，解开看 `fabric.mod.json`：`depends` 里有 `hmcl` 或 `flf-api` 的是 FLF 模组，有 `minecraft` 或 `fabricloader` 的是游戏模组；两者都没有的多半是库 jar。
+
+最常见的错放是把 FLF 模组丢进 `.minecraft/mods`：HMCL 毫无变化，游戏启动时报 `ClassNotFoundException` 或 Mixin 目标缺失。反过来把游戏模组放进 FLF 目录，HMCL 启动初期即失败。
+
+> 📷 配图建议：并排两个资源管理器窗口，左侧 `.flfhmcl/mods/<实例 id>`、右侧 `.minecraft/mods`，中间放同一份 `fabric.mod.json` 的 `depends` 片段对照。（待补图）
+
+## 九、添加模组：分步与验证
+
+1. 先确认版本线：看模组的 `depends.hmcl` 与 `depends.flf-api`，确认它面向你手上的 HMCL 与 FLF API。
+2. 关掉 HMCL 与所有运行中的实例，正在运行的进程不会读取新 jar，还可能锁住文件。
+3. 把 jar 放进 `.flfhmcl/mods/<实例 id>/`，共享模式放 `.flfhmcl/mods/general/`，同一 mod id 只放一份。
+4. 用命令核对目录内容与 jar 元数据：id、版本、依赖都要符合预期。
+5. 启动一次，Early Display 应出现该 mod 的加载消息，`Loading N mods` 加一。
+6. 进主界面确认入口，把版本号与日期记进改动记录。
+
+```powershell
+# 目录里到底有哪些 jar，是否残留同名的不同版本
+Get-ChildItem ".flfhmcl\mods\<实例 id>" -Filter *.jar | Select-Object Name, Length
+
+# 读 jar 内的 fabric.mod.json（jar 就是 zip）
+$jar = ".flfhmcl\mods\<实例 id>\my-mod-1.0.0.jar"
+Add-Type -AssemblyName System.IO.Compression
+$zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $jar))
+$entry = $zip.GetEntry("fabric.mod.json")
+if (-not $entry) { "没有 fabric.mod.json：$jar" } else {
+  $reader = [System.IO.StreamReader]::new($entry.Open())
+  $reader.ReadToEnd() | ConvertFrom-Json | Select-Object id, version, depends
+  $reader.Close()
+}
+$zip.Dispose()
+
+# 启动后的日志证据
+Select-String -Path ".minecraft\logs\latest.log" -Pattern "Loading \d+ mods|HMCLGameProvider|mod 初始化失败"
+```
+
+验证标准是三条同时成立：jar 数等于日志统计数；每个 id 在加载列表里出现且只一次；主界面能看到它的入口。只满足前两条说明加载成功但初始化失败，去看第一条 ERROR。
+
+## 十、移除与替换：分步与验证
+
+1. 关掉 HMCL，复制一份 `.flfhmcl/mods/<实例 id>/` 与 `.flfhmcl/profile/<实例 id>/` 到实例之外。
+2. 把要移除的 jar 移出模组目录，不要留在原地改后缀：加载确实会跳过，但堆着来历不明的文件会让下次排错更慢。
+3. 替换时先删旧 jar 再放新 jar，顺序反了会出现两份同 id 的临时状态，正好撞上第十一节的冲突。
+4. 一起检查依赖：只换领域 jar 不换 FLF API 核心，或只换 UI 侧不换核心，都会落在能加载不工作的半升级状态。
+5. 重新启动，确认旧 id 从加载列表消失、新版本出现，功能入口还在。
+6. 入口消失但日志正常时先怀疑删多了：核心还在、UI 侧被删时入口会静默消失。
+
+```powershell
+# 同一 mod id 是否残留多份
+Get-ChildItem ".flfhmcl\mods\<实例 id>" -Filter *.jar |
+  Group-Object { $_.Name -replace '-\d+(\.\d+)*.*$', '' } |
+  Where-Object Count -gt 1 | Select-Object Name, Count
+
+# 换完之后确认日志里的版本号已经是新的
+Select-String -Path ".minecraft\logs\latest.log" -Pattern "^\s+- " | Select-Object -Last 20
+```
+
+## 十一、重复 mod id 与依赖冲突
+
+重复 id 有两个来源：同一个 mod 的不同版本同时躺在目录里，以及同一份 jar 既在实例目录又在共享目录。Fabric Loader 解析阶段就会对两份候选报警；FLFHMCL 初始化入口点时再查一次，同一 id 只执行一次，日志出现 `HMCLGameProvider: 检测到重复 mod id，已跳过: <id>`，Early Display 消息是 `重复 mod id，已跳过: <id>`。被跳过的那份等于没装，另一份照常工作，症状往往是“功能时好时坏”。
+
+依赖冲突更隐蔽。启动前 Agent 扫描 `fabric.addMods` 里的 jar，读 `fabric.mod.json` 的 `depends.hmcl`、`depends.flf-api`、`depends.flf-ui-api` 与当前版本比对，条件串支持 `>=`、`<=`、`>`、`<`、`=`、`~`、`3.16.x` 通配、空格表示同时满足、`||` 表示任选其一、`*` 表示任意。命中时 Early Display 写出两句之一：`<模组> 需要 FLF API >=2.2.2.17，当前为 2.2.2.16`，或 `<模组> 需要 FLF API >=2.2.2.17，但当前没有安装`。这只是预检，Fabric Loader 的正式解析仍会再判一次。
+
+| 冲突类型 | 日志特征 | 处理 |
+|---|---|---|
+| 同 id 两份不同版本 | `重复 mod id，已跳过`，目录里有名字相近的两个 jar | 删旧留新，一个 id 一份 |
+| 实例目录与共享目录各一份 | 同上，但两份不在同一个目录 | 删掉实例目录那份，或整体改成共享 |
+| FLF API 版本过低 | `需要 FLF API >=2.2.2.17，当前为 2.2.2.16` | 换成第四段匹配的领域 jar |
+| 完全没装 FLF API | `需要 FLF API …，但当前没有安装` | 把 flf-api 放进同一个模组目录 |
+| HMCL 版本不满足 | `需要 HMCL >=3.17.2，当前为 3.16.4` | 换 HMCL jar，或换面向旧版本的模组 |
+| 领域 jar 第四段不一致 | 界面入口缺失，或报 `NoSuchMethodError` | 在同一 HMCL 次版本内成套替换 |
+
+处理顺序固定：先看 Early Display 的最后一条消息，再到 `latest.log` 找第一条 ERROR，一次只改一个变量。同时升级 FLF API、HMCL 与几个模组，修好了也不知道是哪一步生效。
+
+## 十二、私有、共享与分组
+
+实例之间要不要共用模组，取决于你怎么用这台机器。FLFHMCLauncher 的实例配置记一层 `mode`，取值 `private`、`shared`、`group`；手工部署时同一套目录约定照样成立。
+
+| 级别 | FLF 模组目录 | 游戏数据与环境 | 适用场景 | 主要风险 |
+|---|---|---|---|---|
+| `private` | `.flfhmcl/mods/<实例 id>/` | 各实例自己的 `.minecraft` 与 `.hmcl`，隔离实例在 `.launcher/<实例 id>/` | 测试、主力实例、改了不影响别人 | 每个实例都要单独装一遍 |
+| `shared` | `.flfhmcl/mods/general/` | 同上，游戏数据仍按实例分 | 多个实例要同一套 FLF 功能 | 删一次影响所有共享实例，升级要全体回归 |
+| `group` | 记录在 `instances.json` 的 `group` 字段 | 同上 | 预留的分组共享 | 当前版本按实例目录解析，不要当作已经生效 |
+
+实际解析只有两条规则。模组层看 `mode`：`shared` 指向 `mods/general`，其余取值包括 `group` 都落到 `mods/<实例 id>`。游戏目录与环境看 `isolated`：隔离实例在 `.launcher/<实例 id>/` 下，非隔离实例共用实例根的 `.minecraft` 与 `.hmcl`。所以“分组共享”要先确认启动器版本。
+
+只有库层值得无条件共享：`.flfhmcl/libraries/` 是扁平命名的 jar，与实例无关，删掉只是下次重新解析。Agent 与 HMCL 也可共用同一份，但每个目录只留一个版本。
+
+> 📷 配图建议：三个实例的目录并排对比，标注私有目录、共享目录 `mods/general`，以及在 `.launcher/<实例 id>` 下的隔离实例。（待补图）
+
+## 十三、多实例并存
+
+多数人最后都会有两三个实例，原因不外乎下面几种，它们对目录的要求不同。
+
+| 场景 | 实例组合 | 关键动作 |
+|---|---|---|
+| 换 HMCL 版本前先验证 | 保留旧实例，新建一个指向新 HMCL 的实例 | 新实例用私有模组目录，旧实例整套不动，不合适直接切回 |
+| 模组开发与自用分离 | 一个开发实例、一个日常实例 | 开发实例只放正在改的 jar，避免同 id 两份互相覆盖 |
+| 同一台机器多个玩家 | 每人一个实例，全部私有 | 存档、账号与模组都分开，不要共用同一个 `.minecraft` |
+| 导入整合包 | 导入后强制隔离，落在 `.launcher/<实例 id>/` | 包里的层设置不生效，FLF 模组装进实例自己的目录 |
+| 一个实例多份存档测试 | 一个实例，切换存档 | 不要为存档复制整份实例，读不到是路径问题不是模组问题 |
+
+两条经验：切换实例时确认 `--gameDir` 与 `-Dflf.home` 指向的是这一个实例；给实例起能看懂的名字，靠名字定位比重装快。
+
+## 十四、十条故障排查表
+
+| 现象 | 判断依据 | 处理 |
+|---|---|---|
+| 完全没有 FLF 的输出 | 日志里搜不到 `premain()` 与 `FLF:` 前缀 | 检查 `-javaagent` 与 Agent jar 的路径、文件名是否一致 |
+| Early Display 一闪而过 | 消息里没有任何错误 | 正常现象，启动太快，窗口被跳过 |
+| 日志报 `libraries/ NOT FOUND` | 出现在启动最前面几行 | 把 `libraries/` 放到 Agent jar 同级，或显式给 `-Dflf.libraries.dir` |
+| 模组在目录里却不生效 | `Loading N mods` 的数量少于 jar 数，也搜不到加载消息 | 确认目录就是 `fabric.addMods` 里那一个，jar 没有被改成别的后缀 |
+| 提示重复 mod id | `重复 mod id，已跳过: <id>` | 删掉旧版本，一个 id 只留一份 |
+| 提示缺少 FLF API | `需要 FLF API …，但当前没有安装` | 把 flf-api 放进同一实例的模组目录 |
+| 提示版本不满足 | `需要 HMCL >=3.17.2，当前为 3.16.4` | 对齐 HMCL 与模组的第四段版本 |
+| 主界面正常但功能点了没反应 | 堆栈指向 `org.jackhuang.hmcl.*`，或报 `NoSuchMethodError` | 领域 jar 与 HMCL 不在同一次版本，成套替换 |
+| 一启动就 `UnsupportedClassVersionError` | Java 版本低于 17 | 换 JDK 17 或更高，别只改启动参数 |
+| 换了 jar 还是加载旧版本 | 日志里的版本号与目录内容不一致 | 确认 HMCL 已退出后再替换，并检查 `fabric.addMods` 是否还指向旧路径 |
+
+表里覆盖不到的情况，先按“安装 FLFHMCL”复核环境，再按“诊断与日志”的分层顺序收集证据；不要同时换 jar 又改路径。
+
+## 十五、备份与迁移清单
+
+备份不是把整个目录压一遍，而是分清“丢了要重装”和“丢了要重做”：
+
+- 必须备份：`.flfhmcl/mods/<实例 id>/`、`.flfhmcl/profile/<实例 id>/` 里的 `instance.json`、`launch.json`、`mclhr.json`，以及 `.flfhmcl/config/instances.json`。
+- 建议备份：`.minecraft/mods/`、`.minecraft/versions/<版本>/`、`.minecraft/saves/`、`.hmcl/`。`.hmcl/` 含账号与全局设置，可能残留登录令牌，备份不要放进公开仓库或共享盘。
+- 不必备份：`.flfhmcl/libraries/`、`.flfhmcl/agents/`、`.flfhmcl/hmcl/`、`logs/`、`crash-report/`。体积大且都能重新获得。
+
+迁移按这个顺序做，顺序错了会出现“目录齐全但启动不认”：
+
+1. 关掉所有实例，确认没有 java 进程还占着这些目录。
+2. 按清单打包，保留相对路径，不要把目录层级压平。
+3. 新机器上依次准备：JDK 17 以上、Agent 与 HMCL、`libraries/`，最后才是实例目录。
+4. 启动一次，核对 `Loading N mods` 的数量与模组版本和旧机器一致。
+5. 打开一个最小功能确认，例如侧栏入口或标题后缀，之后再迁移日常存档。
+
+```powershell
+# 迁移前后各跑一次，对比文件名清单是否一致
+Get-ChildItem ".flfhmcl\mods\<实例 id>" -Filter *.jar | Sort-Object Name | Select-Object Name
+
+# 迁移后启动，确认模组数量与版本
+Select-String -Path ".minecraft\logs\latest.log" -Pattern "Loading \d+ mods|HMCLGameProvider"
+```
+
+三个最容易漏的点：启动参数的绝对路径（`-javaagent`、`-Dflf.home`、`-Dflf.libraries.dir`）换机器必须一起改；路径含空格或中文时整段加引号；旧机器的 `-javaagent` 还指向旧文件名时，表现为 FLFHMCL 完全不加载，而目录看起来毫无问题。

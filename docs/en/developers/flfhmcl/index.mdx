@@ -103,3 +103,304 @@ Use testbed for real startup verification.
 > 📷 Suggested image: Agent startup log and Early Display close timing side by side. (image pending)
 
 > FLF API is an independent project; external components such as NSum/SSO are outside this page.
+
+## 10. Full startup sequence: from premain to process exit
+
+Section 2 gave the eight-step overview; troubleshooting needs to know which class owns each step and where the process stops on failure. The sequence below matches the real order in Agent 2.1.8: `premain` registers dependencies and brings up Early Display, then intercepts the HMCL entry class and hands control to Knot; `HMCLGameProvider` locates HMCL, resolves the version, waits for JavaFX, and runs the mod entrypoints; once the main window appears, Early Display closes and HMCL ends the process.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant J as JVM
+    participant A as FLFAgent premain
+    participant D as Early Display
+    participant K as Fabric Knot
+    participant P as HMCLGameProvider
+    participant H as HMCL main class
+    participant W as Main-window watcher
+
+    J->>A: -javaagent FLFHMCL jar
+    A->>D: start() right after LWJGL registration
+    A->>A: register libraries and JavaFX
+    A->>A: addTransformer to intercept the HMCL entry
+    J->>A: load org.jackhuang.hmcl.Main
+    A->>K: KnotClient.main(gameDir, hmclMainClass)
+    K->>P: ServiceLoader discovers the GameProvider
+    P->>P: locateGame scans the classpath
+    P->>D: set flfhmcl.hmclVersion, advance sub-meter
+    K->>K: resolve mods and apply Mixin
+    K->>P: unlockClassPath and launch
+    P->>W: run mod entrypoints once JavaFX is ready
+    P->>H: reflective call to Launcher.main
+    H->>W: primary Stage shown
+    W->>D: complete() and print Loading Done
+    A->>A: replace original main with a no-op after Knot returns
+    D-->>J: window closed, process ends
+```
+
+| Stage | Code entry | Success marker | Typical failure |
+|---|---|---|---|
+| premain | `FLFAgent.premain` | `premain() done. Awaiting class load...` | `libraries/ NOT FOUND — Fabric Loader won't be available!` |
+| Early Display | `EarlyLoader.start` | an undecorated window appears | WARN only, never blocks startup |
+| HMCL discovery | `HMCLGameProvider.locateGame` | `game located, main class = ...` | `HMCL not found in classpath!` |
+| Knot bootstrap | Interceptor into `KnotClient.main` | `Intercepted ... bootstrapping Fabric Loader...` | main class mismatch, Knot waits forever |
+| Mod initialization | `HMCLGameProvider.launch` | entrypoint summary line with 0 failures | JavaFX wait timeout, entrypoint throws |
+| Main window | `EarlyLoader.awaitMainWindow` | `Loading Done! (0 min, 3 s)` | window never shows, stays 120 seconds |
+| Shutdown | `EarlyLoader.complete` | Early Display disappears | lingering process, see section 13 |
+
+Two ordering constraints are easy to miss:
+
+- `EarlyLoader.start()` runs before Fabric dependency registration, so even a slow dependency phase leaves the window visible; if no window appears at all, the problem is the GUI environment or `-Dflf.earlyDisplay=none`;
+- the original `main` is replaced only after Knot returns (that is, after HMCL exits), so HMCL never starts twice in one process; two `Launcher.main` lines in the log mean `-Dflf.knot.direct=true` and the interception path both ran.
+
+Shutdown has three distinct branches:
+
+- closing the main window: HMCL returns, Knot returns, the now no-op `main` returns, and the JVM exits with 0;
+- exiting from a diagnostic page: the exit flag is set, `System.exit(1)` runs, and `halt(1)` forces the process down if it has not finished within 400 milliseconds;
+- an uncaught crash: `CrashBridge` writes the report and calls `System.exit(1)`; main-window detection and Early Display no longer run.
+
+> 📷 Suggested image: startup log from one run, annotated with premain, HMCL discovery, Early Display, and Loading Done. (image pending)
+
+## 11. Class loading and classpath: three layers
+
+Before debugging a class-loading problem, decide which layer should own the class. A FLFHMCL environment always has three:
+
+| Layer | Contents | Registration | Notes |
+|---|---|---|---|
+| Bootstrap / Platform | JDK 17+ modules such as `java.base` | JVM startup | agent bytecode is Java 17 (major 61), so JDK 8 cannot load it |
+| System ClassLoader | agent jar, the embedded mclhr, `libraries/*.jar`, JavaFX jars | `appendToSystemClassLoaderSearch` in `premain` | Fabric Loader, Mixin, ASM, Log4j, Gson, Guava, and LWJGL all live here |
+| KnotClassLoader | HMCL jar, mods from `mods/` and `fabric.addMods`, classes transformed by Mixin | after `unlockClassPath`, before `launch` | only HMCL classes on this layer can be injected by Mixin |
+
+- `libraries/` is resolved in this order: `-Dflf.libraries.dir`, a `libraries/` directory next to the agent jar, the working directory, then `build/libraries`; `installAgent` only copies the agent into `testbed/runtime/agents` and never copies the dependency directory.
+- JavaFX is resolved by mclhr from the shared library store first; on failure the agent falls back to scanning the per-platform `openjfx` directory under `%APPDATA%\.hmcl\dependencies`. Only jars whose name contains the current JVM feature are kept, to avoid mixing versions.
+- Without `javafx-fxml`, HMCL 3.1 to 3.4 throws `NoClassDefFoundError` from `FXUtils.loadFXML`. That is a testbed dependency gap (add `testbed/libraries/javafx-fxml-17.0.13-win.jar`), not an agent defect.
+- The only built-in mod is `hmcl`; `flfhmcl` loads as an ordinary mod through `fabric.addMods`, with its version coming from the `fabric.mod.json` expanded by Gradle, so the mod list always matches the jar name.
+- HMCL internals become loadable only after they enter the Knot classpath; do not use `Class.forName` on `org.jackhuang.hmcl.*` from early entrypoints such as `preLaunch`.
+- Depend on HMCL, JavaFX, and Fabric with `compileOnly` and ship a thin jar. Bundling HMCL classes into a mod jar yields `LinkageError` or `ClassNotFoundException`.
+
+A minimal directory layout to compare against the table above:
+
+```text
+<working dir>/
+├─ FLFHMCL-2.1.8.jar        -javaagent, joins the system layer
+├─ libraries/               appended to the system layer (Fabric, Mixin, ASM, Log4j, JavaFX)
+├─ runtime/hmcl/HMCL-3.17.2.jar   joins the Knot layer after unlock
+├─ mods/                    mods directory and jars referenced by fabric.addMods
+└─ .hmcl/crash-report/      crash reports
+```
+
+Jars in `libraries/` sit on the system layer, while the HMCL jar and `mods/` sit on the Knot layer. That is why a mod can `import javafx.*` directly, yet HMCL classes only accept Mixin injection after they join the Knot layer.
+
+Duplicate mods are handled on three levels:
+
+1. Fabric Loader rejects two mods with the same mod id during discovery;
+2. the agent adds a second guard in `runModEntrypoints` using a `Set`: a duplicate is logged, shown as a line in Early Display, counted as a failure, and ends with the error page;
+3. the build side has `installMods` delete old jars of workspace modules from `testbed/mods` and other versions from `build/libs` before copying only the current artifact.
+
+Manual deployment is the usual source of duplicates: `flf-title-1.2.1.jar` and `flf-title-1.2.2.17.jar` side by side in `testbed/mods`. `testbed/runtime/agents` may hold several agents (the script picks one by version), but never pass two of them in one `-javaagent`: the second agent's `premain` is short-circuited by the `initialized` guard with a lone `Already initialized.`, which looks like "the new jar did nothing".
+
+## 12. Provider differences: HMCL 2.x vs 3.14–3.17
+
+HMCL 2.x and 3.x are separate codebases. The agent ships two `GameProvider` implementations, tried in the order declared in `META-INF/services`: `HMCLGameProvider` (3.x) first, then `HMCL2GameProvider` (2.x). Whichever returns `true` first takes over.
+
+| Aspect | HMCL 2.5 / 2.7 | HMCL 3.4 to 3.17 |
+|---|---|---|
+| Provider | `HMCL2GameProvider` | `HMCLGameProvider` |
+| Fabric game id | `hmcl2` | `hmcl` |
+| Detection | a 2.x entry class exists and none of the three 3.x signature classes exists | any of `Launcher.class`, `Metadata.class`, `ui/Controllers.class` |
+| Main class | `org.jackhuang.hmcl.Main` (2.7), `org.jackhuang.hellominecraft.launcher.Main` (2.5) | `--hmclMainClass`, manifest `Main-Class`, `org.jackhuang.hmcl.Launcher` |
+| Version source | jar name `HMCL-<ver>.jar` first, then pom, then manifest | `pom.properties`, then manifest `Implementation-Version` |
+| UI | Swing / AWT | JavaFX |
+| Builtin transforms | `STRIP_ENVIRONMENT` only | `STRIP_ENVIRONMENT` plus `CLASS_TWEAKS` |
+| Mod entrypoints | skipped by default, `flfhmcl.legacy.initMods` is not enabled | run on the FX thread once JavaFX is ready |
+| Early Display close | `complete()` immediately, prints `Loading Done! (legacy HMCL 2.x)` | closes after polling the main window |
+| Title marker | polls AWT Frame/Dialog, disable with `-Dflfhmcl.legacy.title=false` | injected by a mod such as flf-title |
+| Output properties | `flfhmcl.hmcl.generation=2`, `flfhmcl.ui=swing` | `flfhmcl.hmclVersion` |
+
+3.14 to 3.17 share one provider but differ in API and Mixin targets:
+
+| Version | Startup | Adaptation | Notes |
+|---|---|---|---|
+| 3.14.x | pass | Knot direct launch, compiled for 3.14 | 3.14.0.341 to 344, 3.14.1 |
+| 3.15.x | pass | Knot direct launch, compiled for 3.15 | 3.15.0.345/346, 3.15.1 to 3.15.3 |
+| 3.16.x | pass | Knot direct launch, compiled for 3.16 | includes 3.16.SNAPSHOT |
+| 3.17.x | pass (dev adaptation ongoing) | Knot direct launch, 3.16 API mods disabled | the 3.17 title lacks the `v` prefix, flf-title still matches |
+
+The 3.17 breaking changes are the main reason cross-version mods fail: events moved from `EventBus` to `EventManager`, `Version` gave way to `GameInstance`, repository refresh moved to `GameRepositorySnapshot`/`Draft`, `DecoratorController` became `Decorator`, `RootPage$Skin` became a `RootPage` constructor, `GameSettingsPage` gained a parameter, and `ModpackProvider.readManifest` dropped the charset argument. Recompile against `hmclVersion` or declare a range in `depends.hmcl`.
+
+Version detection and dispatch rules:
+
+- `locateGame` scans two sources only: an explicit `-Dflf.hmcl.jar` or `-Dfabric.gameJarPath`, and the Fabric launcher classpath;
+- the 2.x check is stricter: a 2.x entry must exist and no 3.x signature class may exist, so jars such as 2.7.9.55 that only contain `Main.class` cannot be claimed by the 3.x provider;
+- for 3.x the detector reads `META-INF/maven/org.jackhuang.hmcl/*/pom.properties`, then `Implementation-Version`; for 2.x it trusts the jar name first, because old jars may embed third-party poms;
+- jars from 3.1.81 and earlier have neither metadata and yield `unknown`; startup still works, but `depends.hmcl` evaluation stops being meaningful;
+- `flfhmcl.hmclVersion` keeps the raw version (SNAPSHOT included), while the built-in `hmcl` mod uses the normalized version (pre-release suffix stripped, three segments guaranteed); mod dependencies should target the latter.
+
+Five steps actually happen between launch and a chosen provider:
+
+1. Fabric Loader uses `ServiceLoader` to read the two classes from `META-INF/services` and calls them in declaration order;
+2. each provider gets `getGameId` and `isEnabled` first, then `locateGame`;
+3. `locateGame` parses `--gameDir` and `--hmclMainClass`, scans the explicit jar and the classpath, and records the jar list once a signature class matches;
+4. on a hit it detects the main class and version, sets `flfhmcl.hmclVersion`, installs the Mixin warning watcher, and runs the early mod compatibility scan;
+5. if every provider returns `false`, Fabric throws the "no provider could locate its game" error, and both failure lines are present in the log.
+
+## 13. Early Display: state machine, error/warning pages, exit pitfalls
+
+Early Display is the only visible feedback during `premain` and carries progress, diagnostics, and the exit path. The backend comes from `-Dflf.earlyDisplay` or `earlyDisplay` in `.flfhmcl/config/flfhmcl.json`: `auto`, `swing`, `lwjgl`, `glfw`, `sdl`, `none`. In `auto` mode a non-headless environment gets Swing, because diagnostic pages need a resizable window, native scrollbars, and reliable closing; `lwjgl`/`glfw` must be requested explicitly and require LWJGL; `sdl` is not implemented and falls back to GLFW; headless or unsupported environments degrade to a windowless implementation.
+
+```mermaid
+stateDiagram-v2
+    state "Idle" as Idle
+    state "Progress page" as Booting
+    state "Error page" as ErrorPage
+    state "Warning page" as WarningPage
+    state "Holding for user" as Holding
+    state "Closing window" as Closing
+    state "Process exiting" as Exiting
+
+    [*] --> Idle
+    Idle --> Booting: EarlyLoader.start()
+    Idle --> Closing: none or headless
+    Booting --> WarningPage: Mixin injection failed
+    WarningPage --> Booting: Continue to HMCL
+    Booting --> ErrorPage: incompatible pre-check / startup error
+    ErrorPage --> Holding: holdForDiagnostics()
+    Holding --> Exiting: exit / close / ESC
+    Booting --> Closing: main window shown
+    WarningPage --> Exiting: exit
+    Closing --> [*]
+    Exiting --> [*]
+```
+
+| Page | Entered by | Contents and buttons | Leaves when |
+|---|---|---|---|
+| Progress | after `EarlyLoader.start()` | root label, up to 4 sub-meters, up to 4 message lines | main window appears or `complete()` |
+| Error (dark red) | `fail()`, `incompatible()` | error title, error count, open mods/logs/crash reports, exit | close, ESC, or the exit button |
+| Warning (deep yellow) | `MixinWarningWatcher` catches an injection failure | warning count, continue to HMCL, open log, exit | the continue button releases startup |
+| Diagnostic hold | `holdForDiagnostics()` | keeps the current page, sleeps in a loop | `exitProcess(1)` after the user exits |
+
+- Error and warning page text follows `-Dflf.language=zh|en` or the `language` config value; otherwise the system locale wins.
+- Repainting uses a 50 ms Swing `Timer`; `close()` calls `stop()` before `dispose()`. Disposing without stopping leaves the Timer thread alive and the JVM behind, a pitfall from the earlier implementation; do not bypass `close()` when editing the code.
+- When a non-Swing backend needs a diagnostic page, `EarlyLoader` opens a Swing window and closes the old backend on a daemon thread, so `close`/`join` never blocks GLFW cleanup; do not turn that into a synchronous close.
+- `FLF-Diagnostic-Hold` is an extra shutdown hook: when a diagnostic page is visible and `complete()` has not run, it sleeps 8 seconds before the JVM exits so the error stays readable. A plain `System.exit` may therefore be delayed by 8 seconds; `exitProcess` sets the exit flag to skip the hook and relies on a non-daemon `halt` after 400 milliseconds.
+- The 2.x path never polls for a main window: `HMCL2GameProvider.launch` calls `complete()` before invoking the old main class, so 2.x intentionally skips the progress-page finish.
+- Only the error page installs the ESC shortcut; pressing ESC on the progress page does nothing, which is expected. Likewise, `showDetails` arriving after `completed` is ignored instead of reopening a window.
+- The progress page draws at most 4 sub-meters and 4 message lines; extras keep updating invisibly. `push` returns `null` on a windowless backend, so callers must null-check it or risk a `NullPointerException`.
+- The root bar is always an indeterminate animation while only sub-meters carry real percentages. If a sub-meter never moves, check whether the stage calls `meter.setAbsolute` before blaming the rendering.
+
+> 📷 Suggested image: Early Display error page (red) and warning page (deep yellow) side by side, with the four buttons labelled. (image pending)
+
+## 14. Logging, crash reports, and exit codes
+
+Logging splits into two systems depending on whether Fabric has taken over:
+
+| Source | Format or location | Notes |
+|---|---|---|
+| `FLFLogger` | `[HH:mm:ss] [LEVEL] [FLF:class] message` | used during the agent phase, to stdout (SEVERE to stderr) and the JDK Logger |
+| `FLFLogger.debug` | same | emitted only with `-Dflfhmcl.debug=true` |
+| Log4j 2 | `log4j2.xml` inside the agent jar | `net.fabricmc` INFO, `com.hibernet` DEBUG, root INFO, console only |
+| Log bridge | Fabric `LogCategory` to Log4j 2 | handled by `Log4jLogHandler`; SLF4J goes through `log4j-slf4j2-impl` |
+| Log files | `logs/latest.log`, `.hmcl/logs/latest.log` | the agent writes no file; Early Display only opens files that already exist |
+
+Crash reports come from `CrashReporterMixin` injecting into HMCL's `CrashReporter`:
+
+| Item | Value |
+|---|---|
+| File name | `flfhmcl-crash-yyyyMMdd-HHmmss.txt` |
+| Directory | `crash-report` under `-Dhmcl.home`, otherwise `~/.hmcl/crash-report` |
+| Contents | time, FLFHMCL version, instance, profile, gameDir, thread, Java and OS, stack trace, all system properties |
+| Behaviour | write the report, call registered `FLFCrashHandler`s, then `System.exit(1)` |
+| Caveat | the native HMCL crash window is replaced; system properties may contain paths and user names, so redact before sharing |
+
+Exit code conventions:
+
+| Scenario | Exit code | Path |
+|---|---|---|
+| HMCL main window closed normally | 0 | HMCL and JavaFX finish on their own |
+| Exit from a diagnostic page, window close, or ESC | 1 | `EarlyLoader.exitProcess(1)`, with `halt` as a fallback |
+| Knot bootstrap failed after interception | 1 | error dialog plus diagnostic hold; exits with 1 once the user closes it |
+| `HMCLGameProvider.launch` failed | non-zero | `EarlyLoader.fail` plus diagnostic hold, then a runtime exception |
+| Uncaught exception | 1 | `CrashBridge.handle` writes the report, then `System.exit(1)` |
+| Forced termination from Task Manager | platform-specific | no FLFHMCL semantics |
+
+Read logs in a fixed order: confirm whether `Loading Done!` appears, search for `flfhmcl.hmclVersion` to check version detection, filter on `FabricLoader/GameProvider` for discovery and launch, and finally read mod logs such as `FLF-Title`. Every line carries a timestamp and logger name, so cross-process comparison should use timestamps.
+
+## 15. Composite build and testbed startup verification
+
+The workspace is a Gradle composite build: the root `settings.gradle.kts` wires `agent` and `mods/*` through `includeBuild`, the root `build.gradle.kts` only orchestrates tasks, and `gradle/libs.versions.toml` is the single source of versions.
+
+| Command | Purpose |
+|---|---|
+| `.\gradlew.bat buildAll` | build the agent and all mods |
+| `.\gradlew.bat buildAgent` / `buildMods` | agent only / mods only |
+| `.\gradlew.bat cleanAll` | clean every module |
+| `.\gradlew.bat installAgent` | copy the agent into `testbed/runtime/agents` |
+| `.\gradlew.bat installMods` | build and sync current artifacts into `testbed/mods`, deleting old jars first |
+| `.\gradlew.bat installAll` | both of the above |
+| `.\gradlew.bat -p agent build` | single-module build |
+| `.\gradlew.bat -PflfLibrariesDir=<dir> buildAll` | point at another dependency directory |
+
+Run verification in this order:
+
+```powershell
+.\gradlew.bat cleanAll buildAll
+.\gradlew.bat installAll
+pwsh -NoProfile -File scripts\doctor.ps1
+pwsh -NoProfile -File scripts\run-testbed.ps1 -Channel stable
+```
+
+- `scripts/doctor.ps1` checks the JDK, wrapper, testbed, mclhr version and drivers, the HMCL and agent jar counts, and finally repo hygiene.
+- `scripts/run-testbed.ps1` accepts `-Channel stable|dev`, `-HmclJar`, `-AgentJar`, `-DebugMode`, and `-DryRun`; `dev` appends `-Dfabric.debug.disableModIds` to disable API mods compiled for 3.16, keeping only `flfhmcl` and `flf-title`.
+- Agent 2.1.6 and later use the Knot direct launch (`-Dflf.knot.direct=true`, `-cp` agent jar, main class `KnotClient`); older agents fall back to `-jar`.
+- Success markers: `Loading Done! (0 min, 3 s)`, `FLF-Title ... start.`, the `label:` line reported by flf-title, `Done at attempt 0.`, and no `Exception` or `Error`.
+- On failure, read three lines first: `libraries/ NOT FOUND`, `HMCL not found in classpath!`, and `NoClassDefFoundError: javafx/fxml/FXMLLoader`.
+- When cleaning up, stop only the java child process started by this run and leave the Gradle daemon alone; killing the process may drop the Early Display close log, which is not a startup failure.
+- Before committing, run `pwsh -NoProfile -File scripts\verify-repo.ps1` to confirm `extensions/`, testbed binaries, and root-level dist jars stay untracked.
+
+Three common build failures:
+
+- `checkCompileLibraries` lists missing files: `testbed/libraries` is incomplete; run `scripts/bootstrap.ps1` or point `-PflfLibrariesDir` at a complete directory;
+- errors about `class file major version 61` mean the JDK is older than 17; the agent and every module require Java 17;
+- stale versions in the composite build usually come from leftovers in `build/libs`; run `cleanAll` and retry.
+
+## 16. Release checklist, versioning, and checksums
+
+The versioning scheme is `FLFAPI-major.FLFAPI-minor.FLFHMCL-major.HMCL-minor`; do not rewrite the agent version as SemVer. The current agent is `2.1.8` and the artifact is `FLFHMCL-2.1.8.jar`; HMCL 3.17 maps to the fourth segment `17` and 4.1 maps to `1` (Fabric compares only the first two segments). Compatibility statements are per HMCL version: 3.4.202 to 3.17.0.364 tested, 2.5/2.7 handled by the legacy provider, 3.0 to 3.3 unsupported.
+
+How to read the four-segment versions:
+
+| Example | Meaning |
+|---|---|
+| `2.2.2.17` | FLF API major 2, minor 2, FLFHMCL major 2, targeting HMCL 3.17 |
+| `1.2.2.17` | flf-title 1.2, FLFHMCL major 2, targeting HMCL 3.17 |
+| `2.1.8` | the agent's own version, numbered independently, without an HMCL segment |
+
+Walk the release checklist in order:
+
+1. `.\gradlew.bat cleanAll buildAll` passes and `checkCompileLibraries` reports no missing dependency;
+2. after `.\gradlew.bat installAll`, start testbed once and confirm `Loading Done!`;
+3. run startup on the target HMCL version on at least the stable channel and one dev channel;
+4. inspect the manifest: `Premain-Class` and `Agent-Class` are both `com.hibernet.flfhmcl.agent.FLFAgent`, redefinition and retransformation are enabled, and `Implementation-Version` matches the file name;
+5. confirm the jar contains no `org/jackhuang/hmcl/util/CrashReporter.class`, `CrashInjector.class`, or `CrashTransformer.class`, and no signature files such as `META-INF/*.RSA`;
+6. change versions only in `gradle/libs.versions.toml` and keep `fabric.mod.json` at `${version}`;
+7. compute and publish a checksum: `Get-FileHash -Algorithm SHA256 .\agent\build\libs\FLFHMCL-<ver>.jar`;
+8. register the version, download link, and SHA-256 on the metadata site, and point `Latest` at this build, since the automatic download in `run-testbed.ps1` relies on that field;
+9. update the compatibility table here, the user installation page, and the test matrix conclusions;
+10. tag and push, confirming `build/`, testbed binaries, and `dist-*.jar` are not committed.
+
+Checksums let downloaders and the metadata site verify artifacts; every rebuild requires a fresh value, and a stale one breaks automatic verification. FLFHMCL releases independently of FLF API and the launcher, so an API release must not force an agent version bump. The agent version expresses the bootstrap and runtime contract, which is why it is maintained separately from the four-segment API versions.
+
+## 17. Ten common pitfalls (symptom / cause / fix)
+
+| # | Symptom | Cause | Fix |
+|---|---|---|---|
+| 1 | instant exit, log says `HMCL not found in classpath!` | the launched jar is not HMCL, or its 3.x signature classes were stripped | use an official HMCL jar and confirm at least one of the three signature classes |
+| 2 | `None of the game providers ... were able to locate their game!` | 2.x and 3.x were misclassified, or neither provider matched | check the agent version and that both providers are listed in `META-INF/services` |
+| 3 | `NoClassDefFoundError: javafx/fxml/FXMLLoader` | `javafx-fxml` missing from testbed, or JavaFX never registered | add the jar and point `-Dflf.libraries.dir` at the right directory |
+| 4 | `NoSuchMethodError` or missing `org.jackhuang.hmcl.*` | a mod compiled for 3.16 runs on 3.14/3.15/3.17 | recompile against `hmclVersion` or declare a `depends.hmcl` range |
+| 5 | stuck on the red Early Display page, HMCL never starts | the pre-check found unsatisfied `depends.hmcl` or `depends.flf-api` | follow the version requirements on the page; the log and crash directories open from there |
+| 6 | Java process survives after Early Display closes | a non-daemon thread or an unstopped Timer | use `close()` and `exitProcess()`, and make new threads daemon |
+| 7 | the mod list shows the same mod twice, or entrypoints are skipped | two versions of one mod in `testbed/mods` or `fabric.addMods` | rerun `installMods` and delete the old jar by hand |
+| 8 | Mixin silently does nothing while startup succeeds | missing `remap=false`, renamed target class, unmet `require` | check the yellow warning page and `Mixin apply for mod` in the log, then adjust the target per version |
+| 9 | the window title is not marked | flf-title is missing, 2.x title polling was disabled with `-Dflfhmcl.legacy.title=false`, or the 3.17 format without `v` is treated as an error | confirm the flf-title version and the `title marked` log; the 3.17 format is valid |
+| 10 | no crash report can be found | the crash happened before `CrashReporter` was initialized (early 3.0/3.1 startup) | read stdout/stderr and the testbed log; crash reports only cover the period after takeover |

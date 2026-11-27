@@ -71,3 +71,194 @@ Include:
 6. reproduction steps.
 
 > 📷 Suggested image: error page and the matching exception line in the log, side by side. (image pending)
+
+## 6. Startup stages and their exact log markers
+
+Startup is a fixed pipeline, and every stage leaves one searchable log marker. Find the last marker from the table that actually appears; the first gap is the failure point. Do not judge by whether a window appeared. Markers that the Agent prints in localized text are shown here in their English wording, so match on the stable prefix and the identifier rather than the exact sentence.
+
+| Stage | Written by | Marker that must appear (searchable) | Marker when missing or failed |
+|---|---|---|---|
+| Agent load | `FLFAgent.premain` | `premain() invoked, args=null` and `premain() done. Awaiting class load...` | none of them: the JVM never accepted `-javaagent`, the jar name is wrong, or another Java was started |
+| Library registration | `registerFabricLibraries` | `Registered N jars from libraries/.` | `libraries/ NOT FOUND at <dir> — Fabric Loader won't be available!` |
+| JavaFX registration | `FLFAgent` and mclhr | `Registered N JavaFX jars via mclhr.` or `Registered N JavaFX jars from HMCL cache.` | `No JavaFX jars found in HMCL cache under <dir>` |
+| Early Display | `EarlyLoader.start` | `Early Display: SwingEarlyDisplay` | warning that Early Display failed to start; startup continues |
+| Entry interception | `FLFAgent.Interceptor` | `Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...` | `Bootstrap failed: ...`, followed by the red error page |
+| HMCL location | `HMCLGameProvider.locateGame` | `HMCLGameProvider: found HMCL at ...` and `game located, main class = ...` | `HMCLGameProvider: HMCL not found in classpath!` |
+| Version detection | `HMCLVersionDetector` | the `HMCLGameProvider:` line reporting `flfhmcl.hmclVersion=3.17.2` | the value is `unknown`: the jar is too old and has no `pom.properties` |
+| Mod discovery | Fabric Loader | the built-in mod registration line for `hmcl@3.17.2` and `Loading N mods:` | no `Loading` line: stuck in location or dependency resolution |
+| Mod initialization | `runModEntrypoints` | the entrypoint summary line reporting N mods and 0 failures | lines reporting a failed mod init, a skipped duplicate mod id, or a JavaFX wait timeout |
+| Main window | `EarlyLoader.awaitMainWindow` | `Loading Done! (0 min, 4 s)` | no such line after two minutes: the main window never appeared |
+
+The two log formats are different and must not be mixed up. During the Agent stage lines look like `[HH:mm:ss] [INFO] [FLF:FLFAgent] message`; after Fabric takes over they look like `[HH:mm:ss] [INFO ] [FabricLoader/GameProvider] message`. Before searching, confirm that both prefixes exist: only the first means Fabric was never reached, only the second means the Agent section was cut by the logging backend.
+
+A minimal healthy startup sample, six lines in order:
+
+```text
+[FLF:FLFAgent] premain() invoked, args=null
+[FLF:EarlyLoader] Early Display: SwingEarlyDisplay
+[FLF:FLFAgent] Registered 23 jars from libraries/.
+[FLF:FLFAgent] Registered 4 JavaFX jars via mclhr.
+[FLF:FLFAgent] premain() done. Awaiting class load...
+[FLF:FLFAgent] Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...
+```
+
+> 📷 Suggested image: those six lines in order in `logs/latest.log`, each annotated with its stage. (image pending)
+
+## 7. Where log files live and how to collect them
+
+The Agent writes no log file of its own: `log4j2.xml` only defines a console appender, and `FLFLogger` prints to stdout and stderr. File logs therefore come from the launcher or from HMCL itself, and the diagnostic buttons only open files that already exist.
+
+| File | Location | Notes |
+|---|---|---|
+| Startup log | `logs/latest.log` under the instance working directory (`--gameDir`) | the usual case; "Open log file" looks here first |
+| HMCL global log | `.hmcl/logs/latest.log` | HMCL's own directory; check it when there is no instance log |
+| Working-directory log | `logs/latest.log` under the process working directory | used when you start by hand without `--gameDir` |
+| Crash report | `crash-report` under `-Dhmcl.home`, otherwise `~/.hmcl/crash-report` | file name `flfhmcl-crash-yyyyMMdd-HHmmss.txt` |
+| Agent console | the launcher console window or a redirected file | the only output during `premain`; once missed, it is gone |
+
+Collect in these five steps to avoid a screenshot with the key line outside the frame:
+
+1. Do not close the window first. While the red page is up, `Open log file` and `Open crash report` jump straight to the newest files; closing it exits with code 1 and the page title is never written anywhere.
+2. Export the log from the launcher; if you start from a command line, redirect it to a file so the scrollback does not drop the beginning:
+
+```powershell
+cmd /c "java -javaagent:FLFHMCL-2.1.8.jar -jar HMCL-3.17.2.jar > flf-start.log 2>&1"
+```
+
+3. Copy the whole `logs/latest.log` instead of a screenshot. When searching for `Error`, `Exception` or `Caused by`, take the earliest hit, not the last one.
+4. Attach the newest `flfhmcl-crash-*.txt` when a crash report exists; it holds the full stack plus every system property and is the authoritative record of versions and paths.
+5. Record the exit code: `$LASTEXITCODE` in a command line, `echo %ERRORLEVEL%` in a batch file, or the end of the startup log and the launcher's own records otherwise.
+
+Crash reports dump every system property, including user names, install paths and the instance uuid. Remove those before sending a report out.
+
+> 📷 Suggested image: `logs/latest.log` and `crash-report/flfhmcl-crash-*.txt` in Explorer. (image pending)
+
+## 8. Error page versus warning page: when each appears and what its buttons do
+
+Early Display only ever stops on two pages, and their colours, titles and button counts all differ.
+
+| Item | Error page | Warning page |
+|---|---|---|
+| Background | deep red | dark yellow |
+| Title | "Error loading mods" or "Startup failed" | "Mod loading warnings" |
+| Subtitle | "N errors have occurred during loading" | "N warnings were reported; you can continue" |
+| Trigger | incompatible dependency pre-check, a launch exception, or failed mod initialization | non-fatal problems such as a failed Mixin injection |
+| Buttons | Open Mods Folder, Open log file, Open crash report, Exit FLFHMCL | Continue to HMCL, Open log file, Exit FLFHMCL |
+| Continue? | no; the diagnostic hold loops every 60 seconds | only "Continue to HMCL" releases startup |
+| Leaving | close, ESC or the exit button, ending with code 1 | close, exit, or continue |
+
+Three details are easy to misread. First, only the error page registers the ESC shortcut; ESC does nothing on the warning page and you must click a button on purpose, so a warning cannot be skipped by accident. Second, the warning page has only three buttons: it offers no "Open Mods Folder" and no "Open crash report", because startup has not gone far enough for a crash report to exist yet. Third, "Open log file" and "Open crash report" only work when the file exists, so a button that does nothing usually means the path is wrong, not that the button is broken; check the directories in section 7.
+
+The buttons resolve paths in a fixed order, which explains why one may not open: `Open Mods Folder` uses `-Dflf.modsDir` first, then the parent of the first jar in `fabric.addMods`, then `mods` under the working directory; `Open log file` tries the instance directory, `.hmcl`, then `logs/latest.log` under the working directory; `Open crash report` tries `crash-report` under the instance directory and under `.hmcl`.
+
+The page language comes from `-Dflf.language=zh|en` or `language` in `.flfhmcl/config/flfhmcl.json`, and follows the system language when neither is set. When reporting, capture the whole page: its title and subtitle are enough to classify it.
+
+> 📷 Suggested image: the red error page and the dark-yellow warning page side by side, highlighting the different button counts. (image pending)
+
+## 9. Exception pattern lookup
+
+The same "startup failed" message maps to completely different handling depending on the exception. Match the log text, not your own description of it.
+
+| Log text (searchable fragment) | Meaning | Check first | Action |
+|---|---|---|---|
+| `NoClassDefFoundError: javafx/` | a JavaFX class is not on the load path | whether N is 0 in `Registered N JavaFX jars` | add the missing `javafx-*` jar; `javafx-fxml` is the usual gap |
+| `NoClassDefFoundError: org/jackhuang/hmcl/` | HMCL internal classes are invisible | whether the mod jar bundles HMCL classes | go back to a thin `compileOnly` jar and match the HMCL version |
+| `NoSuchMethodError: org.jackhuang.hmcl` | a mod built against an older HMCL runs on a newer one | whether `flfhmcl.hmclVersion` and the mod's build target are from the same line | use the matching mod build, or roll HMCL back |
+| a `HMCLGameProvider:` line reporting a skipped duplicate mod id, or Fabric's `Duplicate mod id` | the same mod id is present twice | whether the directory holds two versions of one jar | keep one copy; a synced install removes old versions automatically |
+| `@Mixin target ... was not found` | the injection target class does not exist in this HMCL version | the mod's `required` flag and the target method | confirm on the warning page, then update the mod or set `required` to `false` |
+| `InvalidInjectionException` or `Mixin apply failed` | the injection point exists but its signature differs | parameter and return types of the target method | switch to the mod build that matches this HMCL |
+| `No JavaFX jars found in HMCL cache under <dir>` | the fallback scan found no JavaFX | `%APPDATA%\.hmcl\dependencies\<platform>\openjfx` | let HMCL download its dependencies normally, or ship the javafx jars |
+| `HMCLGameProvider: HMCL not found in classpath!` | HMCL itself was never located | the file `-Dflf.hmcl.jar` points at | point it back at the official HMCL jar, or pass `--hmclMainClass` |
+
+The exit code is an independent clue; when it disagrees with the exception text, trust the exit code:
+
+| Exit code | Situation | Evidence |
+|---|---|---|
+| 0 | HMCL main window closed normally | `Loading Done!` in the log, no error page |
+| 1 | diagnostic page exit, window close or ESC; bootstrap failure after interception; uncaught exception | `FLFHMCL crash report saved to ...` or `Bootstrap failed` |
+| non-zero | launching HMCL threw and was wrapped in a runtime exception | `failed to launch HMCL` plus a full stack |
+| 2 | the packaging tool got the wrong argument count | `usage: CrashInjector <hmcl.jar>` |
+| 3 | the packaging tool cannot find the HMCL jar | `HMCL jar not found: ...` |
+| 4 | the packaging tool cannot find the replacement class in the Agent jar | `replacement class missing from agent jar` |
+| 5 | the packaging tool cannot find the target class in the HMCL jar | `CrashReporter class not found in HMCL jar` |
+| platform-specific | killed from Task Manager | no FLFHMCL semantics |
+
+Codes 2 to 5 only come from the packaging and injection tool; if they show up in a startup log, the packaging script is invoking the tool as a launch entrypoint.
+
+## 10. Reading the last Early Display message
+
+The bottom-left message area is the only chronological visual record: the Swing backend keeps 4 lines, the native backend 7, and older ones are pushed out. Read only the last line while diagnosing: it is the action that started most recently, and if nothing follows, startup is stuck there.
+
+| Last message | Meaning | Next step |
+|---|---|---|
+| `Loading mod: <id>` | that mod's initializer is running | if it stays for over a minute, remove that mod and retry, then check the log for its stack |
+| `mod init failed: <id>` | that mod threw while the others kept loading | fix the dependency from the exception text; any failure count above 0 turns into the red page |
+| `duplicate mod id, skipped: <id>` | the second copy of that id was skipped and counted as a failure | delete the older jar, otherwise the red page keeps coming back |
+| `extension registry frozen` | mod initialization finished and the registry is frozen | stopping here means the problem is in HMCL, not in a mod |
+| the root label `initializing mods` not moving | entrypoints are waiting for the JavaFX thread, for up to about 3 minutes | check JavaFX registration and the JavaFX wait timeout line |
+| the root label `starting HMCL main window` with no `Loading Done!` | the main window never appeared | read HMCL's own log and `crash-report` |
+| the truncated-content notice pointing at `.flfhmcl/logs/latest.log` | the detail pane is taller than the window | read the full text in the log |
+| no window at all, console text only | headless environment or `-Dflf.earlyDisplay=none` | expected; diagnose from the console log |
+
+The root label names the stage as well. Sub-progress bars are removed once finished, so a missing bar only means that stage ended; it is not an error.
+
+## 11. Process-lifetime diagnosis: window closed, process still running
+
+Separate three cases that all look like "it did not exit":
+
+1. Normal hold. While a diagnostic page is visible and unfinished, the `FLF-Diagnostic-Hold` shutdown hook sleeps 8 seconds before letting the JVM go. Waiting 8 seconds after closing is normal; do not force-kill.
+2. Explicit exit. The exit path sets a flag that skips those 8 seconds, then starts the non-daemon `FLF-Exit-Halt`, which force-terminates 400 milliseconds later. Clicking "Exit FLFHMCL" on a diagnostic page should end the process quickly.
+3. A real leftover. The main window is closed, the process is still alive, and more than 8 seconds pass with no change; only then is a non-daemon thread holding the JVM.
+
+Every thread the Agent starts is a daemon: `FLF-MainWindow-Watcher`, `FLF-ModInitializer`, `FLF-EarlyLoader-Reader`, `FLF-EarlyDisplay-Close`. None of them keeps the JVM alive. The only non-daemon thread is `FLF-Exit-Halt`, and it exists only on the exit path. A leftover therefore comes from one of three places: a mod's own thread pool, a download or update thread HMCL never shut down, or the Swing timer in early builds that was never stopped (current builds stop the timer before disposing the window).
+
+One thread snapshot locates it:
+
+```text
+jcmd <pid> Thread.print
+```
+
+Search the output for `daemon`: a thread without the `daemon` marker is what keeps the JVM alive. Do not rely on thread names alone, since pools use default names. Then work through three steps:
+
+1. update to the current Agent and reproduce once; the early timer leak was fixed in the close path;
+2. remove mods one at a time and bisect; the mod that was on `Loading mod: <id>` is the prime suspect;
+3. if it still happens, attach the full thread snapshot and mark the non-daemon thread's name plus the top three stack frames.
+
+## 12. Report template
+
+Sending everything at once is faster than ten rounds of follow-ups. Copy and fill in this template:
+
+```text
+FLFHMCL Agent: 2.1.8
+HMCL: 3.17.2
+JDK: 17.0.13 (vendor)
+OS: Windows 11 24H2
+Launch command: java -javaagent:...\FLFHMCL-2.1.8.jar -jar ...\HMCL-3.17.2.jar
+Exit code: 1
+Failed stage and last marker: Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...
+Recent changes: Agent upgrade / new mod / JDK switch / path change (only what you actually did)
+Reproduction: 1) double-click 2) wait 30 s 3) red error page appears
+Attachments: logs/latest.log (complete), crash-report/flfhmcl-crash-*.txt, error-page screenshot
+Redaction: user names, install paths and instance uuid removed
+```
+
+Three extra rules. First, change one variable at a time, otherwise you cannot tell which change fixed it. Second, reproduce on a clean setup: empty the mod directory and start again; reaching the main window means the problem is in a mod, failing to reach it means the problem is the Agent or HMCL. Third, send the complete log file, not just the last few dozen lines.
+
+> 📷 Suggested image: the three report attachments: complete log, crash report, error page. (image pending)
+
+## 13. Ten-row troubleshooting table
+
+| Symptom | Likely stage | Evidence to read first | Action |
+|---|---|---|---|
+| Double-click does nothing | Java or Agent | no `premain() invoked` | confirm Java 17 or newer and that `-javaagent` points at an existing Agent jar |
+| Immediate exit reporting a missing library | library registration | `libraries/ NOT FOUND` | restore `libraries/` next to the Agent jar, or set `-Dflf.libraries.dir` |
+| Red error page with no exception in the log | dependency pre-check | the "requires HMCL ..., currently ..." line | align versions with the mod's `depends.hmcl` |
+| Dark-yellow warning page | Mixin | `@Mixin target ... was not found` | update the mod, or return to a compatible HMCL |
+| Stuck on `Loading mod: <id>` | mod initialization | no entrypoint summary line | remove that mod and bisect |
+| Main window opens but the sidebar is empty | mod features | that mod's own log lines are missing | check that the FLF API modules are present and share the fourth version segment |
+| `NoClassDefFoundError: javafx/` | JavaFX | `Registered 0 JavaFX jars` | let HMCL download dependencies again, or ship the javafx jars |
+| `NoSuchMethodError` | version mismatch | `flfhmcl.hmclVersion` differs from the mod's build target | use the matching mod build; do not mix jars across major versions |
+| `java.exe` stays after the window closes | process lifetime | a thread without the `daemon` marker in the snapshot | wait 8 seconds first, then take a thread dump as in section 11 |
+| No HMCL crash window after a crash | crash takeover | `FLFHMCL crash report saved to ...` | read `flfhmcl-crash-*.txt`; the native window is taken over |
+
+The general order is always: locate the stage (section 6), collect evidence (section 7), look the exception up (section 9), then report with the template (section 12). Skipping any step turns the work into guessing.

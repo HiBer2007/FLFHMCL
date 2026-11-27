@@ -35,7 +35,7 @@ Early Display 是 FLFHMCL Agent 自己的加载窗口，设计上参考了 NeoFo
 2. **初始化 mod**：逐个执行 mod 的初始化逻辑，全部完成后顺带冻结扩展注册表。
 3. **启动 HMCL 主界面**：构建 HMCL 主窗口，窗口一显示，Early Display 就关闭。
 
-Early Display 属于 Agent 本身，只要装了 FLFHMCL 就会有，装不装 flf-api 都一样。它还有两个开关：`-Dflf.earlyLoader=false` 可以整个关掉，CI 或无图形环境常用；`-Dflf.earlyLoader.hold=<毫秒>` 让它在界面出现后多停留一会儿，只用于截图与演示。
+Early Display 属于 Agent 本身，只要装了 FLFHMCL 就会有，装不装 flf-api 都一样。它由 `-Dflf.earlyDisplay` 或配置文件 `earlyDisplay` 控制：`auto` 自动选择，`none` 关闭，`swing`/`lwjgl` 强制后端。当前版本没有 `flf.earlyLoader=false` 或 `flf.earlyLoader.hold` 的读取点；关闭窗口请用 `-Dflf.earlyDisplay=none`。
 
 ### 关于这个窗口的三个提醒
 
