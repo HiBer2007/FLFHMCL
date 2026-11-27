@@ -1,0 +1,62 @@
+---
+title: 实例与模组
+description: FLFHMCL 环境下的实例目录、模组装载、替换、移除与隔离。
+audience: users
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+FLFHMCL 不改变 HMCL 的实例概念。实例仍然由 `.minecraft`、`.hmcl`、版本 JSON 和模组目录组成；FLFHMCL 只决定 HMCL 进程如何被 Fabric 加载。
+
+> 📷 配图建议：一个实例的目录树，标注 `.flfhmcl`、`.minecraft`、`.hmcl`、`mods` 与 profile。（待补图）
+
+## 一、目录
+
+```text
+<实例>/
+├─ .flfhmcl/
+│  ├─ agents/
+│  ├─ libraries/
+│  ├─ mods/<uuid>/
+│  └─ profile/<uuid>/
+├─ .minecraft/
+└─ .hmcl/
+```
+
+- `.flfhmcl/mods/<uuid>`：FLF 模组；
+- `.minecraft/mods`：游戏模组；
+- `.hmcl`：HMCL 配置；
+- `profile`：启动配置。
+
+不要把 FLF 模组放进游戏 `mods`，也不要把游戏模组放进 FLF 目录。
+
+## 二、添加模组
+
+1. 确认模组声明了对应 FLF API 版本；
+2. 放入正确的模组目录；
+3. 启动，检查日志中是否加载；
+4. 检查是否有重复 mod id；
+5. 进入主界面确认功能。
+
+## 三、移除与替换
+
+- 移除前备份配置；
+- 替换时删除旧 jar，避免两份同 id；
+- 更新后检查依赖是否仍然满足；
+- 不要只替换子模块而不更新核心。
+
+## 四、隔离
+
+多个实例应使用独立 `.flfhmcl` 与 `.minecraft`。共享库可以复用，但 Agent、profile、模组目录不要跨实例混用。
+
+## 五、常见问题
+
+| 现象 | 处理 |
+|---|---|
+| 模组未加载 | 检查目录与 `fabric.addMods` |
+| 启动报缺依赖 | 安装对应 FLF API 模块 |
+| 重复 mod id | 删除重复 jar |
+| 中文路径异常 | 使用当前版本并检查编码 |
+
+> 📷 配图建议：模组目录与日志中“Loading N mods”的对应截图。（待补图）

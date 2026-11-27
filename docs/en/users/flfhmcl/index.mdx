@@ -1,0 +1,78 @@
+---
+title: What is FLFHMCL
+description: A user-facing introduction to FLFHMCL, its relationship to HMCL, FLF API, FLFHMCLauncher, and mclhr, and how to read this guide.
+audience: users
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+FLFHMCL is the loader that gives HMCL (Hello Minecraft! Launcher) a Fabric runtime. If you only want to use Fabric mods that add interface or behavior to HMCL, and you downloaded a `FLFHMCL-2.1.8.jar`, this is the right starting point: it explains what you are running, not how to write code.
+
+> 📷 Suggested image: a vertical flow from JVM startup to the FLFHMCL Agent intercepting HMCL's main class, then Fabric Loader, then the HMCL main window, marking premain, KnotClient, and HMCLGameProvider. (image pending)
+
+## 1. The problem FLFHMCL solves
+
+HMCL has no native extension API. It supports no plugins, no script layer, and no official extension interface, so you cannot add features by "installing an extension". The traditional approach is to modify HMCL's source and rebuild it, which must be repeated on every HMCL update.
+
+FLFHMCL takes a different path: it does not modify HMCL. At the earliest JVM startup stage it attaches Fabric Loader and makes HMCL look like a game to Fabric:
+
+```text
+HMCL (no extension API)
+   └─ FLFHMCL Agent + Fabric Loader
+        ├─ Fabric mods: modify/extend HMCL with Mixin
+        └─ FLF API: a Fabric-API-like extension layer
+```
+
+The chain is short: with `-javaagent`, the FLFHMCL Agent intercepts HMCL's main class during `premain` and hands control to Fabric Loader's `KnotClient`. The built-in `HMCLGameProvider` declares HMCL as a Fabric game provider, so HMCL runs under `KnotClassLoader`. From then on, ordinary Fabric mods load: standard `fabric.mod.json`, `ModInitializer` entry points, Mixin injection, no private format and no need to edit the HMCL jar.
+
+The practical effect: mods installed into HMCL can change its UI, menus, and even launch behavior. "My HMCL looks different from someone else's" is normal. The differences come from installed mods, not from HMCL itself. When troubleshooting, suspect a recently installed mod before suspecting the launcher core.
+
+## 2. What it is not
+
+- **Not another launcher.** Downloading the game, managing accounts, generating launch arguments, and maintaining instances remain HMCL's job.
+- **Not a cross-version compatibility framework.** FLFHMCL does adapt across HMCL versions, but that is maintenance, not the product goal.
+- **Not a mod collection or modpack.** It ships no feature enhancements. Every new button or page comes from a mod you installed.
+- **Not an official HMCL project.** It is a third-party implementation. Before reporting to HMCL upstream, reproduce without FLFHMCL.
+- **Does not modify Minecraft.** It acts on the launcher, not the game; game directories, saves, and version files are untouched.
+
+External business components have their own repositories and documentation and are outside this guide.
+
+## 3. Relationship to HMCL
+
+FLFHMCL does not fork HMCL and does not modify `HMCL-*.jar`; it attaches at runtime. Version alignment matters:
+
+- **Supported**: HMCL 3.14.x, 3.15.x, 3.16.x, and the current 3.17.x line, depending on the build.
+- **Older versions**: HMCL 2.5/2.7 use a legacy Swing provider; UI components are unavailable there.
+- **"3.16" is not a fixed API**: snapshots differ. Use the actual jar version and align versions when seeing `NoSuchMethodError`.
+
+## 4. FLF API
+
+FLF API is the "Fabric API-like" extension layer for HMCL: events, registries, and stable interfaces for UI, accounts, downloads, and modpacks. Its value is isolation: mods depend on FLF API abstractions instead of HMCL internals, so an HMCL refactor changes FLF API rather than every mod.
+
+For users, FLF API is normally shipped with the environment. You only need to care when a mod requires a minimum version.
+
+## 5. FLFHMCLauncher
+
+FLFHMCLauncher is the shell and high-level entry point: environment setup, quick start, multi-version isolation, and caches. It is **not the core** of FLFHMCL. Command-line users can skip it and start HMCL directly with `-javaagent`; behavior is the same.
+
+## 6. mclhr
+
+mclhr is a lower-level runtime used by FLFHMCL: shared library resolution, on-demand JavaFX/Fabric loading, Minecraft launch plans, artifact integrity prechecks, `-javaagent` completion, a two-phase loader-driver bus, mod-directory materialization, and SHA-256 verification.
+
+mclhr decides where dependencies come from and how the launch command is assembled; FLFHMCL decides how HMCL runs under Fabric.
+
+## 7. Early Loader
+
+Before the HMCL main window appears, a small dark window titled `FLFHMCL` opens. It is not a crash or a hang. It shows a main progress bar, phase sub-bars, and a scrolling message line. It closes when HMCL's main window is ready.
+
+## 8. How to read this guide
+
+- Install and first launch: see [Install FLFHMCL](./install) and [First Launch](./first-launch).
+- Daily use: see [Instances and Mods](./instances-mods).
+- Problems: see [Diagnostics](./diagnostics).
+- Questions: see [FAQ](./faq).
+
+> 📷 Suggested image: the Early Loader window and the HMCL main window at handoff. (image pending)
+
+> FLF API is an independent project. External components such as NSum Bridge and SSO are outside this guide.

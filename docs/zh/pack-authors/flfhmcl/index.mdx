@@ -1,0 +1,101 @@
+---
+title: FLFHMCL 整合包作者指南
+description: 在整合包中分发 FLFHMCL Agent、锁定 HMCL/Agent 版本、生成启动命令并验证。
+audience: pack-authors
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+FLFHMCL 是 HMCL 的 Fabric 运行时。整合包作者需要把 Agent 与匹配的 HMCL 一起分发，并保证启动命令中的 `-javaagent`、`fabric.addMods` 和实例参数正确。本文只覆盖 FLFHMCL 平台；FLF API 与外部业务组件分别由各自项目维护。
+
+> 📷 配图建议：整合包目录树，标注 HMCL jar、Agent、库、实例与启动脚本。（待补图）
+
+## 一、包内位置
+
+典型结构：
+
+```text
+<实例>/
+├─ .flfhmcl/
+│  ├─ agents/FLFHMCL-2.1.8.jar
+│  ├─ libraries/
+│  ├─ hmcl/HMCL-3.17.2.jar
+│  ├─ mods/<uuid>/
+│  └─ profile/<uuid>/
+├─ .minecraft/
+└─ .hmcl/
+```
+
+Agent 必须与 HMCL 版本匹配；不要把多个 Agent 版本同时放进目录。
+
+## 二、版本矩阵
+
+- Agent 2.1.x；
+- HMCL 3.14–3.17（以实际构建为准）；
+- Fabric Loader 版本由实例决定；
+- FLF API 独立版本，通过链接引用，不在本文展开。
+
+升级 HMCL 前先确认 Agent 支持该版本；升级 Agent 后重新生成启动命令。
+
+## 三、启动命令
+
+核心参数：
+
+```text
+-javaagent:<agent.jar>
+-Dflf.home=<.flfhmcl>
+-Dhmcl.home=<.hmcl>
+-Dfabric.addMods=<agent.jar>;<mods jars>
+-Dflf.hmcl.jar=<HMCL jar>
+-cp <agent.jar>
+net.fabricmc.loader.impl.launch.knot.KnotClient
+```
+
+`fabric.addMods` 必须包含 Agent 与所有 FLF 模组 jar；顺序不重要，但不能遗漏。
+
+## 四、打包原则
+
+- 只打包一个 Agent 版本；
+- 不修改 HMCL jar；
+- 不把业务模组塞进 Agent；
+- 不打包测试模组；
+- 库文件完整；
+- 启动脚本使用相对路径。
+
+## 五、隔离
+
+实例应独立 `.flfhmcl`/`.minecraft`/`.hmcl`。共享库可以复用，但 Agent 与 profile 不要跨实例混用。
+
+## 六、快速启动
+
+快速启动器由 FLFHMCLauncher 生成，运行时重新扫描模组目录。整合包作者应：
+
+- 提供正确实例 id；
+- 不写死绝对路径；
+- 测试模组增删；
+- 测试关闭后进程退出。
+
+## 七、测试矩阵
+
+| 场景 | 检查 |
+|---|---|
+| 全新安装 | HMCL 进入主界面 |
+| 覆盖升级 | Agent/HMCL 版本匹配 |
+| 缺 Agent | 明确报错 |
+| HMCL 不匹配 | 明确不兼容 |
+| 中文路径 | 启动正常 |
+| 快速启动器 | 模组增删生效，关闭退出 |
+
+## 八、故障排查
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 启动即退出 | Agent/HMCL 不匹配 | 对齐版本 |
+| 模组未加载 | `fabric.addMods` 缺失 | 重新生成命令 |
+| 进程残留 | 非 daemon 线程 | 更新 Agent |
+| 中文路径失败 | 编码问题 | 使用当前版本 |
+
+> 📷 配图建议：整合包启动命令中 `-javaagent` 与 `fabric.addMods` 的对应关系截图。（待补图）
+
+> FLF API 与 NSum/SSO 等外部组件不在本文范围。

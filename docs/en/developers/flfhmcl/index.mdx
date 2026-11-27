@@ -1,0 +1,105 @@
+---
+title: FLFHMCL Developer Documentation
+description: Agent, GameProvider, Early Display, class loading, diagnostics, builds, and releases.
+audience: developers
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+FLFHMCL is a JVM `-javaagent` that intercepts HMCL's main class at `premain` and hands control to Fabric Loader's Knot. HMCL is declared as a Fabric GameProvider, so ordinary Fabric mods can load inside HMCL and extend it with Mixin.
+
+> 📷 Suggested image: JVM startup sequence from premain to KnotClient, HMCLGameProvider, and the HMCL main window. (image pending)
+
+## 1. Modules
+
+```text
+agent/
+├─ src/main/java/.../FLFAgent.java
+├─ game/HMCLGameProvider.java
+├─ game/HMCL2GameProvider.java
+├─ earlydisplay/
+├─ ui/EarlyLoader.java
+└─ log/...
+```
+
+## 2. Startup chain
+
+1. JVM reads `-javaagent`.
+2. `premain` parses `-Dflf.*`.
+3. Locate the HMCL jar/main class.
+4. Start Early Display.
+5. Initialize Fabric Knot.
+6. `HMCLGameProvider` treats HMCL as the game.
+7. The HMCL main window appears.
+8. Early Display closes.
+
+## 3. Class loading
+
+- the Agent is on the system classpath;
+- the HMCL jar is provided by the GameProvider;
+- `fabric.addMods` explicitly lists the Agent and FLF mods;
+- HMCL internals live under KnotClassLoader;
+- business mods must not depend directly on HMCL internals (use FLF API).
+
+Common errors: `NoClassDefFoundError` (class outside the load path), `NoSuchMethodError` (HMCL version mismatch), duplicate mod ID (same jar twice).
+
+## 4. HMCL version adaptation
+
+- 3.14–3.17 use different providers/adapters;
+- HMCL 2.5/2.7 use the legacy Swing provider;
+- version detection is based on main-class presence;
+- never modify upstream HMCL.
+
+## 5. Early Display
+
+- Swing/LWJGL backends;
+- main/sub progress bars;
+- error/warning pages;
+- localization;
+- close and exit.
+
+Note: in an earlier implementation the Swing `Timer` was non-daemon. Disposing the frame without stopping the timer kept the Java process alive. The timer must be stopped on close.
+
+## 6. Diagnostics and exit
+
+- log: `logs/latest.log`;
+- crash reports: `crash-report/`;
+- error pages open directories/logs and exit;
+- exit codes distinguish success/failure;
+- closing the main window must terminate the Java process.
+
+## 7. Build
+
+```powershell
+.\gradlew.bat buildAll
+.\gradlew.bat installAll
+```
+
+Single module:
+
+```powershell
+.\gradlew.bat -p agent build
+```
+
+Use testbed for real startup verification.
+
+## 8. Release
+
+- version: Agent 2.x;
+- jar name `FLFHMCL-<ver>.jar`;
+- checksums;
+- release independently from FLF API/Launcher;
+- compatibility stated per HMCL version.
+
+## 9. Pitfalls
+
+- ordinary classes inside a mixin package;
+- non-daemon threads keeping the JVM alive;
+- duplicate Agents;
+- modifying upstream HMCL;
+- relying on outdated documentation.
+
+> 📷 Suggested image: Agent startup log and Early Display close timing side by side. (image pending)
+
+> FLF API is an independent project; external components such as NSum/SSO are outside this page.

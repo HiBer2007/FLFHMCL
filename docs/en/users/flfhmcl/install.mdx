@@ -1,0 +1,134 @@
+---
+title: Install FLFHMCL
+description: Install FLFHMCL 2.1.8 on Windows — prerequisites, Launcher installation, manual Agent installation, install verification, and common install errors.
+audience: users
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+FLFHMCL is the **Fabric runtime** for HMCL (Hello Minecraft! Launcher). During JVM startup it attaches itself in front of HMCL, so HMCL is loaded the way a Fabric game would be — which means ordinary Fabric mods can run inside HMCL. This page has one job: get FLFHMCL 2.1.8 onto your computer and confirm that it actually takes effect. For what the first launch looks like afterwards, see "First Launch".
+
+## 1. Prepare these before you install
+
+### System and Java
+
+FLFHMCL is installed and run primarily on Windows and requires Windows 10 or Windows 11. The Java virtual machine that runs HMCL must be **JDK 17 or newer**; JDK 21 and JDK 25 have both been tested and work. JDK 8 or JDK 11 fails at startup with `UnsupportedClassVersionError` — that is not a mistake in the install steps, the Java version is simply too old.
+
+> Keep the two Java installations apart: one is "the Java that runs HMCL", which FLFHMCL has requirements for; the other is the Java HMCL picks for each game instance, which is for Minecraft and has nothing to do with whether FLFHMCL is installed correctly.
+
+### HMCL version
+
+FLFHMCL 2.1.8 supports HMCL **3.14.x, 3.15.x, 3.16.x, and 3.17.x**; the current maintenance target is 3.17.2. Use an official HMCL release jar rather than a build you modified yourself — when versions do not match, the typical symptom is `@Mixin target ... was not found` in the startup log.
+
+### Back up first
+
+Installation changes launch arguments and some cache files, so make a backup first: copy HMCL's configuration directory (usually `%APPDATA%\.hmcl`) in full, or at least export the current instance list. If the launcher will not start afterwards, you can then return to the pre-install state within minutes instead of reconfiguring accounts and instances.
+
+### Pick an installation method
+
+| Method | Who it is for | What you do |
+|--------|---------------|-------------|
+| Launcher installation | First-time FLFHMCL users who would rather not touch JVM arguments | Start through FLFHMCLauncher, which builds the arguments for you |
+| Manual Agent installation | Users who already maintain their own HMCL | Add the `-javaagent` argument to the launch command yourself |
+
+Both methods install the same Agent; only the party assembling the launch arguments differs. **Do not use both at once**, or the same Agent is loaded twice and two modules with the same name overwrite each other at startup. Also, put the install directory somewhere the current user can fully read and write; some security software blocks writes to `Program Files`, which makes dependency downloads fail halfway through.
+
+> 📷 Suggested image: the extracted install package layout, highlighting that `FLFHMCL-2.1.8.jar` and `libraries/` sit at the same level (image pending)
+
+## 2. Install with the Launcher (recommended)
+
+FLFHMCLauncher is the shell entry point for FLFHMCL: it handles environment preparation, quick launch, version isolation and caching. It does not change how FLFHMCL itself behaves; it just writes the launch arguments for you.
+
+1. Download the Launcher package that matches 2.1.8 from the release page. Keep the versions aligned: mixing Launcher and Agent versions can produce a setup where one side understands the arguments and the other does not.
+2. Extract to a **plain ASCII path without spaces**, for example `D:\Games\FLFHMCL`. Do not use `C:\Program Files`, the desktop, or a path containing non-ASCII characters: the first two tend to hit write-permission problems, and non-ASCII paths fail to resolve in some components.
+3. Double-click `FLFHMCLauncher.exe` in that directory (or the launch script shipped with the package). On first run it asks you to point at an HMCL jar or a game directory; if you do not have HMCL yet, follow the prompts to let it prepare one.
+4. Make sure the HMCL version falls between 3.14 and 3.17. If unsure, pick the latest 3.17 release, such as 3.17.2.
+5. Click launch. The first start verifies dependencies and prepares JavaFX, so it is noticeably slower than later starts — that is normal.
+
+If the Launcher screens differ from the description above, follow the instructions inside the package you downloaded; this page only guarantees the same goal: HMCL starts normally with FLFHMCL attached through `-javaagent`.
+
+## 3. Install the Agent manually
+
+This is for people who already have HMCL and want to control the launch arguments themselves. The whole idea fits in one sentence: **give HMCL's JVM a `-javaagent`**.
+
+1. Download `FLFHMCL-2.1.8.jar` and keep the `libraries/` directory from the release package. The two must stay in the same directory; **do not carry away only the jar** — the Agent reads runtime dependencies from that directory and reports `libraries/ NOT FOUND` when they are missing.
+2. Put the whole directory somewhere permanent, for example `D:\HMCL\`, and keep HMCL's jar nearby so paths are easy to write.
+3. In HMCL, open "Settings → Launcher → JVM Arguments" and append one line:
+
+   ```text
+   -javaagent:D:\HMCL\FLFHMCL-2.1.8.jar
+   ```
+
+   If the path contains spaces, wrap the whole value in double quotes:
+
+   ```text
+   -javaagent:"D:\My Games\HMCL\FLFHMCL-2.1.8.jar"
+   ```
+
+4. If you prefer the command line, the equivalent is:
+
+   ```bat
+   java -javaagent:FLFHMCL-2.1.8.jar -jar HMCL-3.17.2.jar
+   ```
+
+   Note that `-javaagent` must come **before** `-jar`; in the other order the argument is silently ignored.
+5. For troubleshooting, append `-Dflfhmcl.debug=true` as well; it sends FLFHMCL's own debug log to the console and the log file.
+
+> Common mistake: dropping `FLFHMCL-2.1.8.jar` into HMCL's mods directory. That directory is for game mods, not launcher extensions, and nothing will happen. FLFHMCL can only be loaded as a JVM argument.
+
+## 4. Verify the installation
+
+Start once and check the following three things in order. If all three match, the installation worked.
+
+**First: the Early Display window.** Before HMCL's main window appears, a small dark window should pop up titled `FLFHMCL` / `Early Loader · Fabric`, roughly 450×260, with a main progress bar, a sub-progress bar for the current stage, and a scrolling message area in the bottom-left corner. This window belongs to the Agent itself, so it appears whenever FLFHMCL is installed; not seeing it does not necessarily mean failure, because a very fast start can skip it entirely.
+
+**Second: the beginning of the startup log.** The normal order looks roughly like this:
+
+```text
+[FLF:FLFAgent] premain() invoked
+[FLF:FLFAgent] Registered N jars from libraries/.
+[FLF:FLFAgent] Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...
+[FabricLoader/GameProvider] HMCLGameProvider: found HMCL at .../HMCL-3.17.2.jar
+[FabricLoader] Loading N mods:
+```
+
+`premain() invoked` means `-javaagent` took effect; `Intercepted ... Main` means the HMCL entry point was intercepted; `Loading N mods` means Fabric came up and discovered mods.
+
+**Third: the main window.** HMCL shows its instance list and sidebar normally, and Early Display closes as soon as the main window appears. If the window closes cleanly and the log looks right but the main window never appears, the problem is most likely HMCL's own configuration or JavaFX rather than the installation; keep troubleshooting with the ideas in section 6.
+
+> 📷 Suggested image: consecutive log lines from premain to Loading N mods, with the three key lines highlighted (image pending)
+
+## 5. Run a full check after installing
+
+A successful install is not the same as a healthy environment. Take two minutes to go through this list:
+
+- Close HMCL and start it again; the second start is clearly faster. If it is equally slow every time, some cache directory is not writable.
+- The log contains no `ERROR` and no `Exception`. A few `WARN` lines are usually harmless, but each one is worth a look.
+- If you installed mods, the number in `Loading N mods` should match the number of jars actually placed in the mods directory; extras usually come from leftovers of older versions.
+- Check that JavaFX files exist under `%APPDATA%\.hmcl\dependencies\` (for example `openjfx`). When they are missing, UI features report `NoClassDefFoundError: javafx/*`.
+- Write down the `-javaagent` argument that works. That is the line you will edit when you upgrade FLFHMCL or switch HMCL versions.
+- Do not install mods in bulk in a freshly configured FLFHMCL environment. Get the boot chain working first, then add them one at a time so you can tell immediately which mod causes a problem.
+
+## 6. Common install errors
+
+| Symptom | Common cause | What to do |
+|---------|--------------|------------|
+| HMCL opens normally but there is no trace of FLFHMCL | `-javaagent` did not take effect: wrong path, placed after `-jar`, or spaces without quotes | Use an absolute path, quote the whole value, and keep the argument before `-jar` |
+| `libraries/ NOT FOUND` | Only the Agent jar was copied, `libraries/` is missing, or the two are not at the same level | Extract the whole package and keep the jar next to `libraries/` |
+| `HMCL not found in classpath` | The launched jar is not HMCL, or the version is unsupported | Point `-jar` at an HMCL 3.14–3.17 build; if needed set the main class with `-Dflfhmcl.hmclMainClass=` |
+| `UnsupportedClassVersionError` | The Java running HMCL is older than 17 | Switch to JDK 17 or newer, preferably 21 |
+| `NoClassDefFoundError: javafx/*` | JavaFX was not prepared | Let HMCL download its dependencies, or retry with an official HMCL |
+| Duplicate mod ids in the startup log | Leftover older jars in the mods directory | Delete the old jars and keep one copy |
+| Early Display stops at one step | That stage is genuinely stuck; the last message is the clue | Turn on `-Dflfhmcl.debug=true` and read the detailed log |
+
+## 7. If it still will not install
+
+Start by removing variables to narrow the problem down:
+
+1. Add `-Dflf.earlyLoader=false` to disable Early Display. If HMCL then reaches its main window, the problem is confined to the display layer and does not affect usage.
+2. Try a clean official HMCL to rule out old configuration, old mods and stale JavaFX caches.
+3. Switch the JDK to 21 and try again; it currently has the best compatibility.
+4. When reporting a problem, include in one go: HMCL version, FLFHMCL version, JDK version, the launch command (with the `-javaagent` argument), and the first hundred lines of the log. Without those, the problem is essentially impossible to diagnose.
+
+Once it is installed and verified, read "First Launch" to walk through accounts, instances and the main window.

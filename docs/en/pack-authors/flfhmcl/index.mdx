@@ -1,0 +1,101 @@
+---
+title: FLFHMCL Modpack Author Guide
+description: Ship the FLFHMCL Agent, pin HMCL/Agent versions, generate launch commands, and verify packs.
+audience: pack-authors
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+FLFHMCL is the Fabric runtime for HMCL. Pack authors must ship the Agent with a matching HMCL and keep `-javaagent`, `fabric.addMods`, and instance arguments correct. This page covers the FLFHMCL platform only; FLF API and external business components are maintained by their own projects.
+
+> 📷 Suggested image: pack directory tree with HMCL jar, Agent, libraries, instance, and launch script annotated. (image pending)
+
+## 1. Location in the pack
+
+A typical layout:
+
+```text
+<instance>/
+├─ .flfhmcl/
+│  ├─ agents/FLFHMCL-2.1.8.jar
+│  ├─ libraries/
+│  ├─ hmcl/HMCL-3.17.2.jar
+│  ├─ mods/<uuid>/
+│  └─ profile/<uuid>/
+├─ .minecraft/
+└─ .hmcl/
+```
+
+The Agent must match the HMCL version; never keep multiple Agent versions in the same directory.
+
+## 2. Version matrix
+
+- Agent 2.1.x;
+- HMCL 3.14–3.17 (depending on the actual build);
+- Fabric Loader version comes from the instance;
+- FLF API is versioned independently and linked, not covered here.
+
+Confirm Agent support before upgrading HMCL; regenerate launch commands after upgrading the Agent.
+
+## 3. Launch command
+
+Core arguments:
+
+```text
+-javaagent:<agent.jar>
+-Dflf.home=<.flfhmcl>
+-Dhmcl.home=<.hmcl>
+-Dfabric.addMods=<agent.jar>;<mods jars>
+-Dflf.hmcl.jar=<HMCL jar>
+-cp <agent.jar>
+net.fabricmc.loader.impl.launch.knot.KnotClient
+```
+
+`fabric.addMods` must include the Agent and every FLF mod jar. Order is not critical, but omission is fatal.
+
+## 4. Packaging rules
+
+- one Agent version only;
+- never modify the HMCL jar;
+- do not put business mods inside the Agent;
+- exclude test mods;
+- include complete libraries;
+- use relative paths in launch scripts.
+
+## 5. Isolation
+
+Instances should have independent `.flfhmcl`/`.minecraft`/`.hmcl`. Shared libraries may be reused, but Agents and profiles must not be mixed across instances.
+
+## 6. Quick start
+
+FLFHMCLauncher generates the quick-start launcher, which re-scans the mod directory at runtime. Pack authors should:
+
+- provide the correct instance id;
+- avoid absolute paths;
+- test mod additions/removals;
+- test that processes exit after close.
+
+## 7. Test matrix
+
+| Scenario | Check |
+|---|---|
+| Fresh install | HMCL reaches the main window |
+| Overwrite upgrade | Agent/HMCL versions match |
+| Missing Agent | Clear error |
+| HMCL mismatch | Explicit incompatibility |
+| Chinese path | Starts normally |
+| Quick start | Mod changes apply, exits after close |
+
+## 8. Troubleshooting
+
+| Symptom | Cause | Action |
+|---|---|---|
+| Immediate exit | Agent/HMCL mismatch | Align versions |
+| Mods not loaded | Missing `fabric.addMods` | Regenerate the command |
+| Lingering process | Non-daemon threads | Update the Agent |
+| Chinese path failure | Encoding issue | Use the current version |
+
+> 📷 Suggested image: launch command showing `-javaagent` and `fabric.addMods` alignment. (image pending)
+
+> FLF API and external components such as NSum/SSO are outside this page.

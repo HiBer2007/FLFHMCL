@@ -1,0 +1,40 @@
+---
+title: FAQ
+description: Common FLFHMCL questions about startup, mods, versions, and process lifetime.
+audience: users
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+## The launcher exits immediately
+
+Check Java first, then the Agent path and HMCL version. `NoSuchMethodError` in the log usually means a version mismatch.
+
+> 📷 Suggested image: `NoSuchMethodError` line next to HMCL version information. (image pending)
+
+## Stuck on Early Display
+
+Usually Fabric resolution or mod initialization failed. Read the last message and `logs/latest.log`, and temporarily remove recently installed mods.
+
+## Java remains after the main window closes
+
+A non-daemon thread did not stop. Update to the current Agent; if it still reproduces, capture a thread dump and report it.
+
+## A mod does not load
+
+Check that the mod is in a directory listed by `fabric.addMods`, check for duplicate IDs, and verify dependencies.
+
+## Pages or features do not appear
+
+The core FLF API may be installed without UI/Launch submodules. Add the modules the mod declares.
+
+## Chinese paths fail
+
+Use the current version; older components may not support UTF-8. If it still fails, test with an ASCII path for comparison.
+
+## How to report
+
+Include the Agent version, HMCL version, complete log, crash report, recent changes, and reproduction steps.
+
+> 📷 Suggested image: example log and version information screenshot. (image pending)

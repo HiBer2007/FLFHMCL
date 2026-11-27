@@ -1,0 +1,105 @@
+---
+title: FLFHMCL 开发者文档
+description: Agent、GameProvider、Early Display、类加载、诊断、构建与发布。
+audience: developers
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+FLFHMCL 是一个 JVM `-javaagent`，在 `premain` 阶段拦截 HMCL 主类，把控制权交给 Fabric Loader 的 Knot。HMCL 被声明为 Fabric 的 GameProvider，因此普通 Fabric mod 可以在 HMCL 中加载并用 Mixin 扩展。
+
+> 📷 配图建议：JVM 启动时序图，premain → KnotClient → HMCLGameProvider → HMCL 主窗口。（待补图）
+
+## 一、模块
+
+```text
+agent/
+├─ src/main/java/.../FLFAgent.java
+├─ game/HMCLGameProvider.java
+├─ game/HMCL2GameProvider.java
+├─ earlydisplay/
+├─ ui/EarlyLoader.java
+└─ log/...
+```
+
+## 二、启动链路
+
+1. JVM 读取 `-javaagent`；
+2. `premain` 解析 `-Dflf.*`；
+3. 定位 HMCL jar/主类；
+4. 启动 Early Display；
+5. 初始化 Fabric Knot；
+6. `HMCLGameProvider` 把 HMCL 作为游戏；
+7. HMCL 主窗口出现；
+8. Early Display 关闭。
+
+## 三、类加载
+
+- Agent 在系统 classpath；
+- HMCL jar 由 GameProvider 提供；
+- `fabric.addMods` 显式列出 Agent 与 FLF 模组；
+- HMCL 内部类在 KnotClassLoader 下；
+- 业务 mod 不应直接依赖 HMCL 内部类（用 FLF API）。
+
+常见错误：`NoClassDefFoundError`（类不在加载路径）、`NoSuchMethodError`（HMCL 版本不匹配）、重复 mod id（同一 jar 两份）。
+
+## 四、HMCL 版本适配
+
+- 3.14–3.17 使用不同 Provider/适配；
+- HMCL 2.5/2.7 使用 legacy Swing Provider；
+- 版本探测依据主类是否存在；
+- 不修改上游 HMCL。
+
+## 五、Early Display
+
+- Swing/LWJGL 后端；
+- 主/子进度条；
+- 错误页/警告页；
+- 语言；
+- 关闭与退出。
+
+注意：早期实现里 Swing `Timer` 是非 daemon 的，`dispose()` 后不停止会导致 Java 进程残留；关闭时必须 `stop()`。
+
+## 六、诊断与退出
+
+- 日志：`logs/latest.log`；
+- 崩溃报告：`crash-report/`；
+- 错误页提供打开目录/日志/退出；
+- 退出码区分正常/失败；
+- 关闭主窗口后应结束 Java 进程。
+
+## 七、构建
+
+```powershell
+.\gradlew.bat buildAll
+.\gradlew.bat installAll
+```
+
+单模块：
+
+```powershell
+.\gradlew.bat -p agent build
+```
+
+testbed 用于实际启动验证。
+
+## 八、发布
+
+- 版本：Agent 2.x；
+- jar 命名 `FLFHMCL-<ver>.jar`；
+- 校验和；
+- 与 FLF API/Launcher 的发布解耦；
+- 兼容性声明按 HMCL 版本。
+
+## 九、常见陷阱
+
+- Mixin 包内放普通类；
+- 非 daemon 线程拖住退出；
+- 重复 Agent；
+- 修改 HMCL 上游；
+- 依赖旧版文档。
+
+> 📷 配图建议：Agent 启动日志与 Early Display 关闭时机的对照截图。（待补图）
+
+> FLF API 是独立项目；NSum/SSO 等外部组件不在本文范围。

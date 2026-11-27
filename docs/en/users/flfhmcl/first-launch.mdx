@@ -1,0 +1,109 @@
+---
+title: First Launch
+description: What the first launch of FLFHMCL looks like — the Early Display window, account sign-in, instance selection, the main window, and how to tell success from failure.
+audience: users
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+The first time you launch FLFHMCL you will see two windows in order: the **Early Display** window that comes before HMCL's main window, and then HMCL itself. This page walks through the whole sequence and explains what you should see at each step and how to judge a stall.
+
+## 1. Three things to know before starting
+
+- The first start is always slower than later ones. The Agent registers dependencies, Fabric discovers mods and JavaFX is prepared; the whole chain can take a dozen seconds.
+- The window order is fixed: Early Display appears first and closes as soon as HMCL's main window shows.
+- You do not need any mods for the first start. Confirm that an empty FLFHMCL environment reaches the main window before adding anything.
+
+> 📷 Suggested image: three screenshots — double-clicking the launcher, Early Display appearing, and the main window — arranged in chronological order (image pending)
+
+## 2. Early Display: the small window before startup
+
+Early Display is the Agent's own loading window, modelled on NeoForge's startup screen. It is drawn by a native program and does not depend on JavaFX, which is why it can appear before any HMCL UI exists.
+
+The window is always dark, titled `FLFHMCL` / `Early Loader · Fabric`, roughly 450×260, and split into three parts:
+
+- **A main progress bar**: computed from completed subtasks plus the current subtask's progress, representing overall progress;
+- **A sub-progress bar for the current stage**: shows only the step in progress and is removed when that step finishes, without leaving a gap;
+- **Messages in the bottom-left corner**: report which mod was loaded, whether the registry is frozen, and any errors, keeping at most 7 lines.
+
+### The three stages
+
+The sub-progress bar passes through three stages:
+
+1. **Starting the environment**: preparing JavaFX, starting Fabric Loader and discovering the mods directory. These are merged into one bar, so it looks like it pauses for a moment.
+2. **Initializing mods**: running each mod's initialization logic, then freezing the extension registry once they are all done.
+3. **Starting the HMCL main window**: building HMCL's main window, which closes Early Display as soon as it shows.
+
+Early Display belongs to the Agent itself and appears whenever FLFHMCL is installed, whether or not flf-api is present. It has two switches: `-Dflf.earlyLoader=false` turns it off entirely (common in CI or headless environments), and `-Dflf.earlyLoader.hold=<milliseconds>` keeps it on screen a little longer after the UI appears, for screenshots and demos only.
+
+### Three reminders about this window
+
+The theme is always dark and does not follow HMCL's theme, because HMCL's theme is not loaded yet; sub-progress bars disappear once finished, so history is only available in the bottom-left messages; and when startup is very fast the window may flash by or not appear at all, which is not a fault.
+
+## 3. Signing in to an account
+
+Once you reach the main window, look at the account area first. HMCL supports two kinds of accounts: Microsoft accounts, used for online (premium) servers and completed through authorization in a browser, and offline accounts, which only need a username and are suitable for local play or servers that allow offline mode. Click the account entry in the sidebar to add one.
+
+Account state does not affect whether FLFHMCL is installed correctly — without signing in you can still see the full main window, manage instances and install mods. It only decides whether you can join a server and whether your skin displays properly.
+
+The first time you add a Microsoft account, HMCL opens a browser for you to sign in and authorize; when authorization finishes the window returns automatically and your name and skin appear in the account list. If the browser does not come back by itself, copy the address shown on the page and complete it manually. Offline accounts need no network, but the name only exists locally: moving to another machine means adding it again, and it cannot be used on online servers.
+
+## 4. Choosing an instance
+
+HMCL 3.17 organizes games around instances: an instance is a self-contained game directory holding a version, mods, worlds and its own settings.
+
+On the first launch the instance list may be empty. There are two ways forward: create an empty instance and pick a game version that is already installed, or import an existing modpack. If you are only verifying that FLFHMCL works, create a clean instance rather than experimenting with your main save.
+
+Instances are isolated from each other, so installing mods or changing settings in a test instance never affects the others. The list can hold many instances at once; give them recognizable names such as "Vanilla" and "Mod testing" so you do not confuse them later. You do not have to hunt for files to change game versions — HMCL's download page installs versions directly, after which you return to the instance list and create an instance that points at it; deleting one instance does not affect the others.
+
+> 📷 Suggested image: the main window sidebar and instance list, marking the "New Instance" button and the instance detail entry (image pending)
+
+## 5. The main window
+
+The main window is roughly split in two: the sidebar on the left holds entries for instances, downloads, accounts and settings, while the right side shows details for the selected instance, including the launch button, version information, mod management and game settings.
+
+On your first visit, confirm two things: that the Java path in settings points at a usable JDK, and that the game version shown in the instance details is the one you want to play. If both are fine, click launch.
+
+The download entry in the sidebar installs game versions, mods and modpacks; settings are split into launcher settings and game settings, where the former affects every instance and the latter only the current one. Account and update entries also live near the sidebar; if you cannot find a switch, check those two places first.
+
+## 6. What success looks like
+
+A normal first launch satisfies all of the following:
+
+- Early Display completes its three stages and closes on its own, with no red text or failure message in the corner;
+- HMCL's main window appears, the sidebar is clickable and the instance list expands normally;
+- The startup log shows the full chain from `premain() invoked` to `Loading N mods`;
+- The account area shows either a signed-in account or a clear prompt that you are not signed in, rather than spinning forever;
+- If you launched the game, it reaches the main menu.
+
+## 7. First-start checklist
+
+- Close and start again; the second start is clearly faster;
+- The log contains no `ERROR` and no `Exception`;
+- If mods are installed, the number in `Loading N mods` matches the number of jars in the mods directory;
+- Early Display does not flash by while the main window fails to appear;
+- Account, instance and Java settings have all been checked once;
+- The working launch arguments and version numbers have been written down.
+
+## 8. What a failure looks like
+
+Failures usually show up in one of the following forms; match the symptom to the row:
+
+| Symptom | Explanation | What to do |
+|---------|-------------|------------|
+| `mod initialization failed: some-id` in the corner, then progress continues | One mod failed to initialize; the rest carry on | Remove or update that mod; the launcher is unaffected |
+| Early Display stops at one stage | That stage is genuinely stuck | Read the last message and reproduce with `-Dflfhmcl.debug=true` |
+| Early Display flashes by and HMCL opens normally | Startup was too fast and the window was skipped | Normal, nothing to do |
+| An HMCL error window appears after Early Display closes | Startup failed; the error comes from HMCL or JavaFX | Follow the window's guidance and try a clean HMCL first |
+| No window at all, only log output | No JavaFX or a headless environment | Check the JavaFX dependency and run in a graphical session |
+
+When startup fails, Early Display shows the error in its status area and then closes, so the genuinely useful information has usually already been written to the log.
+
+## 9. Next steps
+
+Once the first launch works, put your first mod into the mods directory and watch whether it appears among Early Display's loading messages; go through the checklist on the "Install FLFHMCL" page to double-check the environment; and turn on the debug log when you need to investigate something, then locate the cause line by line.
+
+When upgrading FLFHMCL later, back up the working launch arguments first, then replace the Agent jar. When the version number changes, the file name inside `-javaagent` must change with it, otherwise the argument points at a file that no longer exists and FLFHMCL silently fails to load.
+
+Installation steps and common install errors are covered in "Install FLFHMCL".

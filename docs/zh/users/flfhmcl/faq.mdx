@@ -1,0 +1,40 @@
+---
+title: 常见问题
+description: FLFHMCL 用户最常遇到的启动、模组、版本和进程问题。
+audience: users
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+## 启动后立即退出
+
+先看 Java 是否能运行，再看 Agent 路径与 HMCL 版本。日志中的 `NoSuchMethodError` 通常表示版本不匹配。
+
+> 📷 配图建议：日志中 `NoSuchMethodError` 与 HMCL 版本信息的对照截图。（待补图）
+
+## 卡在 Early Display
+
+通常是 Fabric 解析或模组初始化失败。查看最后一条消息和 `logs/latest.log`，临时移除最近安装的模组。
+
+## 主窗口关闭后 Java 进程还在
+
+这是非 daemon 线程未结束。更新到当前 Agent；若仍复现，记录线程栈并反馈。
+
+## 模组没有加载
+
+检查模组是否在 `fabric.addMods` 对应目录；检查是否重复 id；检查依赖是否满足。
+
+## 页面/功能不出现
+
+可能只装了 FLF API 核心，缺少 UI/Launch 等子模块。按模组声明补齐。
+
+## 中文路径失败
+
+确认使用当前版本；旧组件可能不支持 UTF-8。仍失败时把路径改为英文做对照测试。
+
+## 如何反馈
+
+附 Agent 版本、HMCL 版本、完整日志、崩溃报告、最近改动与复现步骤。
+
+> 📷 配图建议：日志与版本信息截图示例。（待补图）

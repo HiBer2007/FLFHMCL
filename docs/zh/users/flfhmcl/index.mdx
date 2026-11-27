@@ -1,0 +1,102 @@
+---
+title: FLFHMCL 是什么
+description: 面向使用者的 FLFHMCL 概念入门：它给 HMCL 带来了 Fabric 运行时，与 HMCL、FLF API、FLFHMCLauncher、mclhr 的关系，以及本指南的阅读顺序。
+audience: users
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+FLFHMCL 是给 HMCL（Hello Minecraft! Launcher）提供 Fabric 运行时的加载器。如果你只是想在 HMCL 里用上某些 Fabric mod 带来的界面或功能，并且从别处下载到了一个 `FLFHMCL-2.1.8.jar`，那么本文就是你需要的起点：它不教你写代码，只把「你正在用的东西到底是什么」讲清楚，然后告诉你接下来该读哪一页。
+
+## 一、FLFHMCL 解决的问题
+
+HMCL 本身没有任何原生扩展接口。它不支持插件，没有脚本层，也没有官方的扩展 API，所以你无法以「装一个扩展」的方式给它加功能。传统做法只有一条：把 HMCL 源码改掉再自己编译一份，代价是每次 HMCL 更新都要重新改一遍。
+
+FLFHMCL 换了思路——不去改 HMCL，而是在 JVM 启动的最早阶段把 Fabric Loader 挂上去，让 HMCL 变成 Fabric 眼中的「一个游戏」：
+
+```text
+HMCL（无扩展接口）
+   └─ FLFHMCL Agent + Fabric Loader
+        ├─ Fabric mods：用 Mixin 修改 / 增强 HMCL
+        └─ FLF API：给 HMCL 补上类似 Fabric API 的扩展层
+```
+
+具体链路很短：以 `-javaagent` 方式启动时，FLFHMCL 的 Agent 在 `premain` 阶段拦截 HMCL 的主类，把控制权交给 Fabric Loader 的 `KnotClient`；随后内置的 `HMCLGameProvider` 把 HMCL 声明为 Fabric 的 game provider，HMCL 便在 `KnotClassLoader` 下运行。从这一刻起，能加载进 HMCL 的就是普通 Fabric mod：标准 `fabric.mod.json`、`ModInitializer` 入口、Mixin 注入，没有私有格式，也不需要你手动改 HMCL 的 jar。
+
+> 📷 配图建议：一张「JVM 启动 → FLFHMCL Agent 拦截 HMCL 主类 → Fabric Loader → HMCL 主界面」的纵向流程图，标注 premain、KnotClient、HMCLGameProvider 三个节点……（待补图）
+
+对你的实际影响是：装在 HMCL 上的 mod 会改变它的界面、菜单甚至启动行为，所以「我的 HMCL 和别人的不一样」是正常现象。这些差异来自你安装的 mod，而不来自 HMCL 官方。排查问题时，先怀疑最近装上的 mod，而不是先怀疑启动器本体。
+
+## 二、它不是什么
+
+先把边界划清楚，能省掉很多误判：
+
+- **不是另一个启动器。** 下载游戏、管理账户、生成启动参数、维护实例，这些仍然是 HMCL 的工作。FLFHMCL 不做这些，它只是在 HMCL 外面套了一层运行时。
+- **不是跨版本兼容框架。** FLFHMCL 确实做了跨 HMCL 版本的适配，但那是维护手段，不是产品目的。目标是让 HMCL 上的 Fabric 生态能长期维护下去，而不是为了「兼容所有版本」而兼容。
+- **不是 mod 集合或整合包。** 它不自带任何「功能增强」。你看到的每一个新按钮、新页面、新选项，都来自你另外安装的 mod。
+- **不是 HMCL 官方项目。** FLFHMCL 是第三方实现，与 HMCL 开发团队无关。向 HMCL 上游反馈问题前，请先移除 FLFHMCL 复现一次。
+- **不修改 Minecraft。** 它作用于启动器，不作用于游戏本体；游戏目录、存档、版本文件不受它改写。
+
+另外，一些外部业务组件（账户、同步、平台对接等）有各自的仓库与文档，不属于本指南范围，本页也不会涉及它们的配置方式。
+
+## 三、与 HMCL 的关系
+
+FLFHMCL 不 fork HMCL，也不修改 `HMCL-*.jar`，它是在运行时挂载上去的。因此版本对应关系很重要：
+
+- **完整支持**：HMCL 3.14.x、3.15.x、3.16.x、3.17.x；当前维护目标以 3.17.2 为准。
+- **旧版本**：更早的 3.x 版本需要实际启动验证；2.5 / 2.7 由独立的 legacy provider 支持，但它们基于 Swing，界面类组件（如侧栏、页面注入）在那条线上不可用。
+
+还有一点容易踩坑：**「3.16」不是一个固定 API**。同一条 `release/3.16` 分支在不同时间做过多次模型重构，早期的 3.16 快照与 3.16.4 在实例模型上差异明显。所以「我也是 3.16」并不代表一定兼容，请以实际运行的 jar 版本为准，遇到莫名其妙的 `NoSuchMethodError` 时先把版本对齐。
+
+## 四、FLF API 是什么
+
+FLF API 是 HMCL 的「Fabric API 式扩展层」：事件总线、注册表，以及 UI、账户、下载、整合包等方向的稳定接口。它的价值在于**隔离**——mod 不必直接依赖 HMCL 内部类，而是依赖 FLF API 的抽象，于是 HMCL 内部重构时，需要跟着改的是 FLF API，而不是每一个 mod。
+
+对使用者而言，FLF API 通常以一个独立 jar 的形式随环境一起提供，你不需要单独配置它；只有当某个 mod 明确要求某个最低版本时，才需要留意两者是否匹配。上图中的两条分支（mods 与 FLF API）正是这种分层：底层运行时保证「能加载」，上层接口保证「加载后能稳定干活」。
+
+## 五、FLFHMCLauncher 是什么
+
+FLFHMCLauncher 是外壳与高阶入口：环境配置、快速启动、多版本隔离、缓存管理等。它把「准备一个能跑 FLFHMCL 的环境」这件事做成开箱可用，省去手工拼命令行参数的麻烦。
+
+需要注意它的定位——**它不是 FLFHMCL 的核心**。命令行爱好者完全可以跳过它，直接以 `-javaagent` 方式启动 HMCL；用不用外壳，加载行为是一样的。本指南默认你使用外壳，但涉及核心行为的说明对两种方式都成立。
+
+## 六、mclhr 是什么
+
+mclhr 是 FLFHMCL 依赖的底层技术手段之一，负责共享库解析与按需加载（例如按需拉起 JavaFX、Fabric 相关依赖）。自 2.2 起它还承担更多职责：Minecraft 启动计划（版本 JSON、安装器参数）、制品完整性预检、`-javaagent` 补齐、两相 loader-driver 总线（内嵌 Fabric / Forge / NeoForge 驱动）、mod 目录物化，以及驱动包的 SHA-256 校验。
+
+换个说法：mclhr 决定「依赖从哪来、有没有被篡改、怎么拼出启动命令」，FLFHMCL 决定「HMCL 怎么在 Fabric 下跑起来」。两者都坏的时候症状很像（通常是启动即失败），但排查方向不同，这一点在诊断页里会分别说明。
+
+## 七、你最先看到的窗口：Early Loader
+
+装好 FLFHMCL 后，HMCL 主界面出现之前会先弹出一个约 450×260 的深色小窗口，标题是 `FLFHMCL`，副标题是 `Early Loader · Fabric`。这不是崩溃，也不是卡住——它是启动前加载窗口，参考了 NeoForge 的 Early Loader Screen，在 HMCL 主界面显示完成的瞬间自动关闭。
+
+窗口里有一条主进度条（按「已完成子任务 + 当前子任务进度」计算）、按阶段显示的子进度条（当前阶段结束后立即移除、不占位），以及左下角逐条滚动的消息：加载了哪个 mod、注册表是否冻结、有没有 mod 初始化失败。阶段大致分三段：启动环境（JavaFX / Fabric / mods）、初始化 mod、启动 HMCL 主界面。
+
+几个实用开关：
+
+| 系统属性 | 默认 | 用途 |
+|----------|------|------|
+| `-Dflf.earlyLoader=false` | 开启 | 关闭窗口，适合无图形环境的自动化场景 |
+| `-Dflf.earlyLoader.hold=<毫秒>` | `0` | 主界面出现后额外停留，便于截图 |
+
+> 📷 配图建议：Early Loader 窗口实拍，保留主进度条、子进度条与左下角「加载 mod」消息三处，并用箭头标出这三块区域……（待补图）
+
+窗口本身只是「看得见的加载过程」：它创建失败只会记一条 WARN，不影响 HMCL 启动；单个 mod 初始化失败会在左下角显示 `mod 初始化失败: <id>` 并继续执行其余 mod；极快启动时会直接跳过、不闪一下。因此「没看到这个窗口」不等于「没生效」。
+
+## 八、怎么读这本指南
+
+本指南按使用者的真实顺序编排：先能装上，再能启动，接着装 mod，最后才是调优与排错。阅读时请把握一条主线：本页讲「概念与边界」，其余各页讲「操作与排查」。任何一页里出现的路径、属性、日志关键字，都可以回到本页的架构图里找到它属于哪一层——属于 Agent、属于 Fabric Loader、属于 FLF API，还是属于 mclhr。分清了层，绝大多数「为什么它不工作」都能自己定位。
+
+## 九、下一步
+
+按下面的顺序读，遇到问题再跳着翻：
+
+1. [安装与部署](./install)：JDK 与目录要求、文件摆放位置，先把环境摆对；
+2. [首次启动](./first-launch)：第一次启动该看到什么、Early Loader 与日志怎么读；
+3. [实例与 mod](./instances-mods)：装载、替换、移除 mod，以及隔离多个实例；
+4. [诊断与日志](./diagnostics)：按现象对照常见失败模式，找到卡在哪一层；
+5. [设置与更新](./settings-updates)：调优、版本对应关系与升级步骤；
+6. [常见问题](./faq)：零散疑问的集中回答。
+
+如果你其实想写 mod 而不是用 mod，本指南不覆盖开发内容，请转到仓库里的开发指南与 API 文档。最后提醒一次：FLFHMCL 是第三方项目，遇到问题请先确认版本匹配、再确认 mod 清单，这两步能解决大多数困惑。

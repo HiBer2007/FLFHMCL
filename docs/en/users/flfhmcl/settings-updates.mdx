@@ -1,0 +1,41 @@
+---
+title: Settings and Updates
+description: Language, Early Display, update checks, and version alignment for FLFHMCL.
+audience: users
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+FLFHMCL settings mostly affect the startup experience, not game content. When updating, the most important thing is to keep the Agent, HMCL, and FLF API versions aligned.
+
+> 📷 Suggested image: FLFHMCL settings page with language, Early Display, and update options marked. (image pending)
+
+## 1. Language
+
+The setting supports automatic, Chinese, and English. A restart is required; log language may not follow the UI.
+
+## 2. Early Display
+
+You can show/hide the display and keep diagnostics. Hiding it does not skip loading; inspect logs on failure.
+
+## 3. Updates
+
+- back up the instance before updating the Agent;
+- after updating HMCL, confirm Agent support;
+- FLF API is independently versioned; update as needed;
+- do not update only one module.
+
+## 4. Version alignment
+
+| Component | Version |
+|---|---|
+| Agent | 2.1.8 |
+| HMCL | 3.17.2 (current) |
+| FLF API | independent four-part version |
+
+## 5. Rollback
+
+Keep old Agent and HMCL jars; roll back as a set, remove duplicate jars, and verify startup.
+
+> 📷 Suggested image: version alignment table and rollback steps. (image pending)

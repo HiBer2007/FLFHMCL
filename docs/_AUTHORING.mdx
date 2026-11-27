@@ -1,0 +1,47 @@
+# FLFHMCL 文档写作规范
+
+## 范围
+
+本仓库只记录 FLFHMCL 核心运行时：
+
+- Agent / `-javaagent` 启动
+- Fabric Knot / GameProvider
+- Early Display
+- 构建、测试、发布、贡献
+
+不写 NSum Bridge、SSO、SSO Bridge 等外部业务组件。外部组件只在“生态链接”中给出链接，不写功能章节。
+
+## 目录
+
+```text
+docs/
+  zh/{users,pack-authors,developers}/flfhmcl/
+  en/{users,pack-authors,developers}/flfhmcl/
+  public/{zh,en}/
+  _assets/
+```
+
+每个 `.mdx` 页面必须同时存在中文和英文镜像，slug 完全一致。
+
+## 页面要求
+
+- 中文 1500–4000 字，英文完整对应，不做摘要。
+- 开篇说明“本页解决什么问题”。
+- 每页至少包含：前置条件、步骤或架构说明、验证方式、常见问题。
+- 至少 2 处图/截图占位，统一写：
+
+```text
+> 📷 配图建议：<画面说明>（待补图）
+```
+
+- 命令、路径、版本、按钮名必须具体。
+- 版本号策略保持 `FLFAPI主.FLFAPI次.FLFHMCL大.HMCL次级`，不得改写成 SemVer。
+- 不写不存在的组件或能力。
+- 不修改 `HMCL/` 上游目录。
+
+## Nextra
+
+- frontmatter：`title`、`description`、`audience`、`package`、`version`、`toc`。
+- 每个目录提供 `_meta.js`。
+- 使用 MDX Callout/Steps/Tabs/FileTree 等组件时保持可降级为普通 Markdown。
+- 图片放 `docs/public/{zh,en}/...`，图表源放 `docs/_assets/diagrams/`。

@@ -1,0 +1,73 @@
+---
+title: 诊断与日志
+description: 按启动阶段定位 FLFHMCL 故障：Java、Agent、Fabric、HMCL、模组与退出。
+audience: users
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+排查 FLFHMCL 问题时，先确定失败发生在哪一层，再收集对应证据。不要一开始就重装全部组件。
+
+> 📷 配图建议：启动阶段分层图：Java → Agent → Fabric → HMCL → 模组 → 主窗口。（待补图）
+
+## 一、先看阶段
+
+| 阶段 | 现象 | 重点 |
+|---|---|---|
+| Java | 双击无窗口/立即退出 | Java 路径、版本 |
+| Agent | 报 `-javaagent` 错误 | Agent 路径、版本 |
+| Fabric | 模组解析失败 | 重复 id、依赖 |
+| HMCL | 主窗口前崩溃 | HMCL 版本、适配 |
+| 模组 | 主窗口后功能异常 | 最近安装的模组 |
+| 退出 | 窗口关闭但进程残留 | 非 daemon 线程 |
+
+## 二、日志
+
+- 实例日志：`logs/latest.log`；
+- 启动器日志：启动器自己的日志目录；
+- 崩溃报告：`crash-report/`；
+- Early Display 消息：启动阶段的最后一条通常指向失败点。
+
+搜索关键词：
+
+```text
+FLFHMCL
+FLF API
+NoClassDefFoundError
+NoSuchMethodError
+Duplicate mod
+Exception
+```
+
+## 三、错误页
+
+红色错误页表示无法继续；深黄色警告页表示可以继续但存在风险。页面通常提供：
+
+- 打开模组目录；
+- 打开日志；
+- 打开崩溃报告；
+- 退出 FLFHMCL。
+
+不要忽略警告页；它往往预示后续功能异常。
+
+## 四、常见模式
+
+- `NoClassDefFoundError`：类不在加载路径；
+- `NoSuchMethodError`：HMCL/API 版本不匹配；
+- 重复 mod id：同一 jar 放了两份；
+- 卡在 Early Display：Fabric 解析或模组初始化失败；
+- 主窗口关闭后进程残留：非 daemon 线程未停止。
+
+## 五、反馈材料
+
+提交问题时附上：
+
+1. FLFHMCL Agent 版本；
+2. HMCL 版本；
+3. 完整日志；
+4. 崩溃报告；
+5. 最近安装/更新的模组；
+6. 复现步骤。
+
+> 📷 配图建议：错误页与日志中对应异常行的并排截图。（待补图）

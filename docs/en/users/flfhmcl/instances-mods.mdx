@@ -1,0 +1,62 @@
+---
+title: Instances and Mods
+description: Instance directories, mod loading, replacement, removal, and isolation under FLFHMCL.
+audience: users
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+FLFHMCL does not change HMCL's instance model. An instance still consists of `.minecraft`, `.hmcl`, version JSON, and mod directories; FLFHMCL only decides how the HMCL process is loaded under Fabric.
+
+> 📷 Suggested image: an instance directory tree with `.flfhmcl`, `.minecraft`, `.hmcl`, `mods`, and profile marked. (image pending)
+
+## 1. Directories
+
+```text
+<instance>/
+├─ .flfhmcl/
+│  ├─ agents/
+│  ├─ libraries/
+│  ├─ mods/<uuid>/
+│  └─ profile/<uuid>/
+├─ .minecraft/
+└─ .hmcl/
+```
+
+- `.flfhmcl/mods/<uuid>`: FLF mods;
+- `.minecraft/mods`: game mods;
+- `.hmcl`: HMCL configuration;
+- `profile`: launch configuration.
+
+Do not put FLF mods into the game `mods` directory, and do not put game mods into the FLF directory.
+
+## 2. Adding mods
+
+1. Confirm the mod declares a compatible FLF API version.
+2. Place it in the correct directory.
+3. Start and check the log for loading.
+4. Check for duplicate mod IDs.
+5. Confirm the feature in the main window.
+
+## 3. Removing and replacing
+
+- back up configuration before removal;
+- delete the old jar when replacing, to avoid duplicate IDs;
+- after updating, verify dependencies are still satisfied;
+- do not update a submodule without updating core.
+
+## 4. Isolation
+
+Multiple instances should use independent `.flfhmcl` and `.minecraft`. Shared libraries may be reused, but Agents, profiles, and mod directories must not be mixed.
+
+## 5. Troubleshooting
+
+| Symptom | Action |
+|---|---|
+| Mod not loaded | Check the directory and `fabric.addMods` |
+| Missing dependency at startup | Install the matching FLF API module |
+| Duplicate mod ID | Remove duplicate jars |
+| Chinese path issue | Use the current version and check encoding |
+
+> 📷 Suggested image: mod directory next to the "Loading N mods" log line. (image pending)

@@ -1,0 +1,134 @@
+---
+title: 安装 FLFHMCL
+description: 在 Windows 上安装 FLFHMCL 2.1.8：环境准备、Launcher 安装、手动 Agent 安装、安装校验与常见错误处理。
+audience: users
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+FLFHMCL 是 HMCL（Hello Minecraft! Launcher）的 **Fabric 运行时**。它在 JVM 启动阶段把自己挂到 HMCL 前面，让 HMCL 像一个 Fabric 游戏那样被加载，于是普通的 Fabric mod 就能在 HMCL 里运行。本页只做一件事：把 FLFHMCL 2.1.8 装到你的电脑上，并确认它真的生效。装好之后第一次打开会看到什么，请看「首次启动」。
+
+## 一、装之前先准备好这些
+
+### 系统与 Java
+
+FLFHMCL 的安装与运行以 Windows 为主，要求 Windows 10 或 Windows 11。运行 HMCL 的那个 Java 虚拟机必须是 **JDK 17 或更高版本**，实测 JDK 21 与 JDK 25 都能正常工作。JDK 8、JDK 11 会在启动时报 `UnsupportedClassVersionError`，这不是安装步骤写错了，而是 Java 版本太低。
+
+> 注意区分两份 Java：一份是“运行 HMCL 的 Java”，FLFHMCL 对它提出要求；另一份是 HMCL 为每个游戏实例挑选的 Java，那是给 Minecraft 用的，和 FLFHMCL 是否装好无关。
+
+### HMCL 版本
+
+FLFHMCL 2.1.8 对 HMCL **3.14.x、3.15.x、3.16.x、3.17.x** 提供支持，当前维护目标以 3.17.2 为准。请使用 HMCL 官方发布的正式版 jar，不要拿自己改过源码的构建来装——版本对不上时，最典型的现象是启动日志里出现 `@Mixin target ... was not found`。
+
+### 安装前先备份
+
+安装过程会改动启动参数与部分缓存文件，强烈建议先做一次备份：把 HMCL 的配置目录（通常是 `%APPDATA%\.hmcl`）整个复制一份，或者至少导出当前的游戏实例列表。这样即使装完启动不了，也能在几分钟内回到安装前的状态，而不用重新配置账号与实例。
+
+### 选一种安装方式
+
+| 方式 | 适合谁 | 你需要做什么 |
+|------|--------|--------------|
+| Launcher 安装 | 第一次接触 FLFHMCL、不想碰 JVM 参数 | 用 FLFHMCLauncher 启动，参数由它负责 |
+| 手动 Agent 安装 | 已经有一份自己维护的 HMCL | 自己把 `-javaagent` 参数加进启动命令 |
+
+两种方式装出来的东西是同一个 Agent，只是谁来拼启动参数不同。**不要两种同时装**，否则同一个 Agent 会被加载两次，启动时会出现两份同名模块互相覆盖。另外，安装目录最好放在当前用户有完整读写权限的位置，部分安全软件会拦截对 `Program Files` 的写入，导致依赖下载到一半失败。
+
+> 📷 配图建议：安装包解压后的目录结构，突出 `FLFHMCL-2.1.8.jar` 与 `libraries/` 处于同一层（待补图）
+
+## 二、用 Launcher 安装（推荐）
+
+FLFHMCLauncher 是 FLFHMCL 的外壳入口，负责环境准备、快速启动、版本隔离与缓存。它不改变 FLFHMCL 本身的行为，只是替你写好启动参数。
+
+1. 从发布页下载与 2.1.8 对应的 Launcher 压缩包。版本号务必对齐：Launcher 与 Agent 混用不同版本时，可能出现参数认识、jar 不认识的情况。
+2. 解压到一个**纯英文、不含空格**的目录，例如 `D:\Games\FLFHMCL`。不要放在 `C:\Program Files`、桌面或中文路径下：前两者容易遇到写入权限问题，中文路径在个别组件上会解析失败。
+3. 双击目录里的 `FLFHMCLauncher.exe`（或随包提供的启动脚本）。首次运行会让你指定 HMCL jar 或游戏目录；如果你还没有 HMCL，按界面提示让它准备一份。
+4. 确认 HMCL 版本落在 3.14–3.17 之间。拿不准就选最新的 3.17 正式版，例如 3.17.2。
+5. 点击启动。第一次启动会校验依赖、准备 JavaFX，明显比之后慢，属于正常现象。
+
+如果 Launcher 界面与上面描述不完全一致，以你下载到的包内说明为准；本文只保证安装目标一致：HMCL 被 `-javaagent` 挂上 FLFHMCL 后正常起来。
+
+## 三、手动安装 Agent
+
+适合已经有 HMCL、想自己控制启动参数的人。核心只有一句话：**让 HMCL 的 JVM 带上 `-javaagent`**。
+
+1. 下载 `FLFHMCL-2.1.8.jar`，同时保留发布包里的 `libraries/` 目录。两者必须放在同一个目录下，**不要只复制走一个 jar**——Agent 会从这个目录读取运行期依赖，缺了就会报 `libraries/ NOT FOUND`。
+2. 把整个目录放到一个固定位置，例如 `D:\HMCL\`，并确保 HMCL 的 jar 也在附近，方便写路径。
+3. 在 HMCL 里打开「设置 → 启动器 → JVM 参数」，追加一行：
+
+   ```text
+   -javaagent:D:\HMCL\FLFHMCL-2.1.8.jar
+   ```
+
+   路径里带空格时必须整体加英文双引号：
+
+   ```text
+   -javaagent:"D:\My Games\HMCL\FLFHMCL-2.1.8.jar"
+   ```
+
+4. 如果习惯命令行，等价写法是：
+
+   ```bat
+   java -javaagent:FLFHMCL-2.1.8.jar -jar HMCL-3.17.2.jar
+   ```
+
+   注意 `-javaagent` 必须写在 `-jar` **之前**，顺序反了参数不会生效，而且不会有任何提示。
+5. 需要排查问题时，再追加 `-Dflfhmcl.debug=true`，它会让 FLFHMCL 自己的调试日志输出到控制台和日志文件。
+
+> 常见误区：把 `FLFHMCL-2.1.8.jar` 丢进 HMCL 的 mods 目录。那是游戏 mod 的目录，不是启动器扩展目录，放进去不会有任何效果。FLFHMCL 只能通过 JVM 参数加载。
+
+## 四、验证安装是否生效
+
+启动一次，按顺序核对下面三处，全部对上就说明装好了。
+
+**第一处：Early Display 窗口。** HMCL 主界面出现之前，应该先弹出一个深色小窗口，标题是 `FLFHMCL` / `Early Loader · Fabric`，尺寸约 450×260，里面有一条主进度条、当前阶段的子进度条，以及左下角不断滚动的消息。这个窗口属于 Agent 本身，只要装了就一定会有；看不到它不一定代表失败，极快启动时窗口可能一闪而过甚至直接跳过。
+
+**第二处：启动日志的开头。** 正常顺序大致如下：
+
+```text
+[FLF:FLFAgent] premain() invoked
+[FLF:FLFAgent] Registered N jars from libraries/.
+[FLF:FLFAgent] Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...
+[FabricLoader/GameProvider] HMCLGameProvider: found HMCL at .../HMCL-3.17.2.jar
+[FabricLoader] Loading N mods:
+```
+
+`premain() invoked` 说明 `-javaagent` 生效了；`Intercepted ... Main` 说明拦截到了 HMCL 入口；`Loading N mods` 说明 Fabric 已经起来并扫描到了 mod。
+
+**第三处：主界面。** HMCL 正常显示出实例列表与侧栏，Early Display 在主窗口显示后立即关闭。如果窗口顺利关闭、日志也正确，但主界面始终不出现，问题多半不在安装，而在 HMCL 自身的配置或 JavaFX，按第六节的思路继续排查即可。
+
+> 📷 配图建议：启动日志中从 premain 到 Loading N mods 的连续几行，用高亮标出三处关键行（待补图）
+
+## 五、装好之后再做一次全面检查
+
+安装成功不等于环境健康，建议花两分钟把下面几项过一遍：
+
+- 关掉 HMCL 再启动一次，第二次启动明显更快；如果每次都一样慢，说明某个缓存目录没有写权限。
+- 日志里没有 `ERROR` 和 `Exception`。少量 `WARN` 通常无害，但每一条都值得看一眼。
+- 如果你装了 mod，`Loading N mods` 的数量应与实际放进 mods 目录的 jar 数量一致；多出来通常是旧版本残留。
+- 检查 `%APPDATA%\.hmcl\dependencies\` 下存在 JavaFX 相关文件(如 `openjfx`)，缺失时界面相关功能会报 `NoClassDefFoundError: javafx/*`。
+- 把这次生效的 `-javaagent` 参数记在便签里。以后升级 FLFHMCL 或换 HMCL 版本时要改的就是这一行。
+- 先不要在装着 FLFHMCL 的环境里批量装 mod。确认启动链路正常之后，再一个一个加入，出问题时才能立刻判断是哪个 mod 引起的。
+
+## 六、常见安装错误
+
+| 现象 | 常见原因 | 处理 |
+|------|----------|------|
+| 双击后没有任何 FLFHMCL 痕迹，HMCL 却正常打开 | `-javaagent` 没生效：路径写错、加在 `-jar` 之后、或含空格未加引号 | 用绝对路径、整体加双引号，确认参数在 `-jar` 前 |
+| `libraries/ NOT FOUND` | 只复制了 Agent jar，没带 `libraries/`，或两者不在同一层 | 整包解压，保持 jar 与 `libraries/` 同级 |
+| `HMCL not found in classpath` | 启动的不是 HMCL，或用了不支持的版本 | 确认 `-jar` 指向 3.14–3.17 的 HMCL，必要时用 `-Dflfhmcl.hmclMainClass=` 指定主类 |
+| `UnsupportedClassVersionError` | 运行 HMCL 的 Java 低于 17 | 换 JDK 17 以上，优先 21 |
+| `NoClassDefFoundError: javafx/*` | JavaFX 没准备好 | 让 HMCL 正常下载依赖，或换回官方 HMCL 重试 |
+| 启动日志出现重复 mod id | mods 目录里残留旧版本 jar | 删掉旧 jar，只留一份 |
+| Early Display 停在某一步不动 | 该阶段卡住，最后一条消息就是线索 | 打开 `-Dflfhmcl.debug=true` 看详细日志 |
+
+## 七、还是装不上时
+
+先做减法，把问题范围缩小：
+
+1. 加 `-Dflf.earlyLoader=false` 关掉 Early Display。如果关掉后 HMCL 能正常进主界面，问题只在显示层，不影响使用。
+2. 换成一份纯净的官方 HMCL 再试，排除旧配置、旧 mod、旧 JavaFX 缓存的干扰。
+3. 把 JDK 换成 21 再试一次，这是目前兼容性最好的版本。
+4. 反馈问题时一次性带上：HMCL 版本、FLFHMCL 版本、JDK 版本、启动命令（含 `-javaagent` 参数）、以及日志开头一百行。缺了这些信息，问题基本无法定位。
+
+装好并且验证通过之后，就可以看「首次启动」，把账号、实例和主界面走一遍。

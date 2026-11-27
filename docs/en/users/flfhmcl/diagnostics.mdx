@@ -1,0 +1,73 @@
+---
+title: Diagnostics and Logs
+description: Locate FLFHMCL failures by startup stage: Java, Agent, Fabric, HMCL, mods, and exit.
+audience: users
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+When diagnosing FLFHMCL, first determine which layer failed, then collect the corresponding evidence. Do not reinstall everything immediately.
+
+> 📷 Suggested image: startup layer diagram: Java → Agent → Fabric → HMCL → mods → main window. (image pending)
+
+## 1. Identify the stage
+
+| Stage | Symptom | Focus |
+|---|---|---|
+| Java | No window/immediate exit | Java path and version |
+| Agent | `-javaagent` error | Agent path and version |
+| Fabric | Mod resolution failure | Duplicate IDs, dependencies |
+| HMCL | Crash before the main window | HMCL version/adapter |
+| Mods | Features broken after the main window | Recently installed mods |
+| Exit | Window closed but process remains | Non-daemon threads |
+
+## 2. Logs
+
+- instance log: `logs/latest.log`;
+- launcher log: the launcher's own log directory;
+- crash reports: `crash-report/`;
+- Early Display message: the last message usually points to the failure.
+
+Search for:
+
+```text
+FLFHMCL
+FLF API
+NoClassDefFoundError
+NoSuchMethodError
+Duplicate mod
+Exception
+```
+
+## 3. Error pages
+
+A red error page means startup cannot continue; a dark-yellow warning page means startup can continue with risk. The page usually offers:
+
+- open the mod directory;
+- open the log;
+- open the crash report;
+- exit FLFHMCL.
+
+Do not ignore warning pages; they often predict later failures.
+
+## 4. Common patterns
+
+- `NoClassDefFoundError`: class outside the load path;
+- `NoSuchMethodError`: HMCL/API version mismatch;
+- duplicate mod ID: the same jar appears twice;
+- stuck on Early Display: Fabric resolution or mod initialization failed;
+- process remains after the main window closes: a non-daemon thread was not stopped.
+
+## 5. Reporting
+
+Include:
+
+1. FLFHMCL Agent version;
+2. HMCL version;
+3. complete log;
+4. crash report;
+5. recently installed/updated mods;
+6. reproduction steps.
+
+> 📷 Suggested image: error page and the matching exception line in the log, side by side. (image pending)

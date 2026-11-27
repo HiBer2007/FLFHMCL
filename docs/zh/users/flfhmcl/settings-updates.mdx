@@ -1,0 +1,41 @@
+---
+title: 设置与更新
+description: FLFHMCL 的语言、Early Display、更新检查与版本升级注意事项。
+audience: users
+package: flfhmcl
+version: 2.1.8
+toc: true
+---
+
+FLFHMCL 的设置主要影响启动体验，不改变游戏内容。更新时最重要的是保持 Agent、HMCL 和 FLF API 的版本对应。
+
+> 📷 配图建议：FLFHMCL 设置页截图，标注语言、Early Display、更新选项。（待补图）
+
+## 一、语言
+
+设置支持自动、中文、英文。切换后重启生效；日志中的语言可能不随界面切换。
+
+## 二、Early Display
+
+可配置显示/隐藏、保持诊断信息等。关闭显示不会跳过加载，只是不显示窗口；失败时仍应查看日志。
+
+## 三、更新
+
+- 更新 Agent 前备份实例；
+- 更新 HMCL 后确认 Agent 支持；
+- FLF API 独立版本，按需更新；
+- 不要只更新一个模块。
+
+## 四、版本对应
+
+| 组件 | 版本 |
+|---|---|
+| Agent | 2.1.8 |
+| HMCL | 3.17.2（当前） |
+| FLF API | 独立四段版本 |
+
+## 五、回滚
+
+保留旧 Agent 与 HMCL jar；回滚时整套替换，清理重复 jar，重新启动验证。
+
+> 📷 配图建议：版本对应关系表与回滚步骤。（待补图）
