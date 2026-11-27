@@ -37,6 +37,7 @@ public final class SwingEarlyDisplay implements EarlyDisplay {
     private final List<String> messages = new CopyOnWriteArrayList<>();
     private JFrame frame;
     private Panel panel;
+    private Timer repaintTimer;
     private volatile String rootLabel = "正在启动 FLFHMCL";
     private volatile String detailTitle = "";
     private volatile List<String> detailLines = List.of();
@@ -59,11 +60,12 @@ public final class SwingEarlyDisplay implements EarlyDisplay {
             frame.setSize(WIDTH, HEIGHT);
             frame.setLocationRelativeTo(null);
             frame.setVisible(true);
-            new Timer(50, event -> {
+            repaintTimer = new Timer(50, event -> {
                 if (panel != null) {
                     panel.repaint();
                 }
-            }).start();
+            });
+            repaintTimer.start();
         });
     }
 
@@ -370,6 +372,10 @@ public final class SwingEarlyDisplay implements EarlyDisplay {
     @Override
     public void close() {
         SwingUtilities.invokeLater(() -> {
+            if (repaintTimer != null) {
+                repaintTimer.stop();
+                repaintTimer = null;
+            }
             if (frame != null) {
                 frame.dispose();
                 frame = null;

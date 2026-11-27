@@ -13,7 +13,7 @@ lwjgl = "3.3.6"
 # ---- 本工作区模块版本 ----
 # 新命名：FLFAPI主.次.FLFHMCL大.HMCL次级
 # HMCL 3.17 -> 17；HMCL 4.1 -> 1（Fabric 只比较前两段）
-flfhmcl          = "2.1.7"   # FLFHMCL Agent（-javaagent 入口，非 FLFAPI）
+flfhmcl          = "2.1.8"   # FLFHMCL Agent（-javaagent 入口，非 FLFAPI）
 flfTitle         = "1.2.2.17"
 flfTest          = "1.0.2.17"
 flfTestTwo       = "1.0.2.17"
@@ -64,5 +64,6 @@ gson            = { module = "com.google.code.gson:gson", version.ref = "gson" }
 guava           = { module = "com.google.guava:guava", version.ref = "guava" }
 sat4j-core      = { module = "org.ow2.sat4j:org.ow2.sat4j.core", version.ref = "sat4j" }
 sat4j-pb        = { module = "org.ow2.sat4j:org.ow2.sat4j.pb", version.ref = "sat4j" }
+
 
 
