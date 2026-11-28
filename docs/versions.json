@@ -1,11 +1,19 @@
 {
-  "current": "2.1.8",
+  "current": "2.1.9",
   "versions": [
+    {
+      "id": "2.1.9",
+      "label": "FLFHMCL 2.1.9",
+      "status": "current",
+      "ref": "docs/bilingual",
+      "docsPath": "docs",
+      "locales": ["zh", "en"]
+    },
     {
       "id": "2.1.8",
       "label": "FLFHMCL 2.1.8",
-      "status": "current",
-      "ref": "docs/bilingual",
+      "status": "archived",
+      "ref": "docs-2.1.8",
       "docsPath": "docs",
       "locales": ["zh", "en"]
     },

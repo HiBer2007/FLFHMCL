@@ -315,8 +315,21 @@ public final class FLFAgent {
                         Class<?> kc = Class.forName(KNOT_CLIENT_CLASS);
                         Method m = kc.getMethod("main", String[].class);
                         String gd = System.getProperty(GAME_DIR_PROP, ".");
+                        // Fabric 的 GameDir 是 HMCL 这个被托管程序的工作目录，不是
+                        // Minecraft 实例目录。优先使用 hmcl.home / hmcl.dir；缺失时
+                        // 从实例 .minecraft 的兄弟目录推导 .hmcl。
+                        String hmclHome = System.getProperty("hmcl.home");
+                        if (hmclHome == null || hmclHome.isBlank()) {
+                            hmclHome = System.getProperty("hmcl.dir");
+                        }
+                        if (hmclHome == null || hmclHome.isBlank()) {
+                            Path minecraft = Paths.get(gd).toAbsolutePath().normalize();
+                            Path parent = minecraft.getParent();
+                            hmclHome = (parent != null ? parent.resolve(".hmcl") : Paths.get(".hmcl"))
+                                    .toString();
+                        }
                         String mc = System.getProperty(MAIN_CLASS_PROP, "org.jackhuang.hmcl.Launcher");
-                        m.invoke(null, (Object) new String[]{"--gameDir", gd, "--hmclMainClass", mc});
+                        m.invoke(null, (Object) new String[]{"--gameDir", hmclHome, "--hmclMainClass", mc});
                         LOG.info("Fabric Loader returned.");
                     } catch (Exception e) {
                         LOG.error("Bootstrap failed: %s", messageWithCause(e));

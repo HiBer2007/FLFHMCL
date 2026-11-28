@@ -1,13 +1,13 @@
 ---
 title: 安装 FLFHMCL
-description: 在 Windows 上安装 FLFHMCL 2.1.8：环境准备、Launcher 安装、手动 Agent 安装、安装校验与常见错误处理。
+description: 在 Windows 上安装 FLFHMCL 2.1.9：环境准备、Launcher 安装、手动 Agent 安装、安装校验与常见错误处理。
 audience: users
 package: flfhmcl
-version: 2.1.8
+version: 2.1.9
 toc: true
 ---
 
-FLFHMCL 是 HMCL（Hello Minecraft! Launcher）的 **Fabric 运行时**。它在 JVM 启动阶段把自己挂到 HMCL 前面，让 HMCL 像一个 Fabric 游戏那样被加载，于是普通的 Fabric mod 就能在 HMCL 里运行。本页只做一件事：把 FLFHMCL 2.1.8 装到你的电脑上，并确认它真的生效。装好之后第一次打开会看到什么，请看「首次启动」。
+FLFHMCL 是 HMCL（Hello Minecraft! Launcher）的 **Fabric 运行时**。它在 JVM 启动阶段把自己挂到 HMCL 前面，让 HMCL 像一个 Fabric 游戏那样被加载，于是普通的 Fabric mod 就能在 HMCL 里运行。本页只做一件事：把 FLFHMCL 2.1.9 装到你的电脑上，并确认它真的生效。装好之后第一次打开会看到什么，请看「首次启动」。
 
 ## 一、装之前先准备好这些
 
@@ -19,7 +19,7 @@ FLFHMCL 的安装与运行以 Windows 为主，要求 Windows 10 或 Windows 11�
 
 ### HMCL 版本
 
-FLFHMCL 2.1.8 对 HMCL **3.14.x、3.15.x、3.16.x、3.17.x** 提供支持，当前维护目标以 3.17.2 为准。请使用 HMCL 官方发布的正式版 jar，不要拿自己改过源码的构建来装——版本对不上时，最典型的现象是启动日志里出现 `@Mixin target ... was not found`。
+FLFHMCL 2.1.9 对 HMCL **3.14.x、3.15.x、3.16.x、3.17.x** 提供支持，当前维护目标以 3.17.2 为准。请使用 HMCL 官方发布的正式版 jar，不要拿自己改过源码的构建来装——版本对不上时，最典型的现象是启动日志里出现 `@Mixin target ... was not found`。
 
 ### 安装前先备份
 
@@ -36,7 +36,7 @@ FLFHMCL 2.1.8 对 HMCL **3.14.x、3.15.x、3.16.x、3.17.x** 提供支持，当�
 
 ```mermaid
 flowchart TD
-    R["安装目录，例如 D:\HMCL<br/>纯英文、不含空格、当前用户可写"] --> J["FLFHMCL-2.1.8.jar<br/>Agent 本体，-javaagent 指向它"]
+    R["安装目录，例如 D:\HMCL<br/>纯英文、不含空格、当前用户可写"] --> J["FLFHMCL-2.1.9.jar<br/>Agent 本体，-javaagent 指向它"]
     R --> L["libraries/<br/>Agent 的运行期依赖"]
     R --> H["HMCL-3.17.2.jar<br/>被挂载的启动器"]
     J -.->|"同层读取依赖"| L
@@ -47,7 +47,7 @@ flowchart TD
 
 FLFHMCLauncher 是 FLFHMCL 的外壳入口，负责环境准备、快速启动、版本隔离与缓存。它不改变 FLFHMCL 本身的行为，只是替你写好启动参数。
 
-1. 从发布页下载与 2.1.8 对应的 Launcher 压缩包。版本号务必对齐：Launcher 与 Agent 混用不同版本时，可能出现参数认识、jar 不认识的情况。
+1. 从发布页下载与 2.1.9 对应的 Launcher 压缩包。版本号务必对齐：Launcher 与 Agent 混用不同版本时，可能出现参数认识、jar 不认识的情况。
 2. 解压到一个**纯英文、不含空格**的目录，例如 `D:\Games\FLFHMCL`。不要放在 `C:\Program Files`、桌面或中文路径下：前两者容易遇到写入权限问题，中文路径在个别组件上会解析失败。
 3. 双击目录里的 `FLFHMCLauncher.exe`（或随包提供的启动脚本）。首次运行会让你指定 HMCL jar 或游戏目录；如果你还没有 HMCL，按界面提示让它准备一份。
 4. 确认 HMCL 版本落在 3.14–3.17 之间。拿不准就选最新的 3.17 正式版，例如 3.17.2。
@@ -59,30 +59,30 @@ FLFHMCLauncher 是 FLFHMCL 的外壳入口，负责环境准备、快速启动�
 
 适合已经有 HMCL、想自己控制启动参数的人。核心只有一句话：**让 HMCL 的 JVM 带上 `-javaagent`**。
 
-1. 下载 `FLFHMCL-2.1.8.jar`，同时保留发布包里的 `libraries/` 目录。两者必须放在同一个目录下，**不要只复制走一个 jar**——Agent 会从这个目录读取运行期依赖，缺了就会报 `libraries/ NOT FOUND`。
+1. 下载 `FLFHMCL-2.1.9.jar`，同时保留发布包里的 `libraries/` 目录。两者必须放在同一个目录下，**不要只复制走一个 jar**——Agent 会从这个目录读取运行期依赖，缺了就会报 `libraries/ NOT FOUND`。
 2. 把整个目录放到一个固定位置，例如 `D:\HMCL\`，并确保 HMCL 的 jar 也在附近，方便写路径。
 3. 在 HMCL 里打开「设置 → 启动器 → JVM 参数」，追加一行：
 
    ```text
-   -javaagent:D:\HMCL\FLFHMCL-2.1.8.jar
+   -javaagent:D:\HMCL\FLFHMCL-2.1.9.jar
    ```
 
    路径里带空格时必须整体加英文双引号：
 
    ```text
-   -javaagent:"D:\My Games\HMCL\FLFHMCL-2.1.8.jar"
+   -javaagent:"D:\My Games\HMCL\FLFHMCL-2.1.9.jar"
    ```
 
 4. 如果习惯命令行，等价写法是：
 
    ```bat
-   java -javaagent:FLFHMCL-2.1.8.jar -jar HMCL-3.17.2.jar
+   java -javaagent:FLFHMCL-2.1.9.jar -jar HMCL-3.17.2.jar
    ```
 
    注意 `-javaagent` 必须写在 `-jar` **之前**，顺序反了参数不会生效，而且不会有任何提示。
 5. 需要排查问题时，再追加 `-Dflfhmcl.debug=true`，它会让 FLFHMCL 自己的调试日志输出到控制台和日志文件。
 
-> 常见误区：把 `FLFHMCL-2.1.8.jar` 丢进 HMCL 的 mods 目录。那是游戏 mod 的目录，不是启动器扩展目录，放进去不会有任何效果。FLFHMCL 只能通过 JVM 参数加载。
+> 常见误区：把 `FLFHMCL-2.1.9.jar` 丢进 HMCL 的 mods 目录。那是游戏 mod 的目录，不是启动器扩展目录，放进去不会有任何效果。FLFHMCL 只能通过 JVM 参数加载。
 
 ## 四、验证安装是否生效
 

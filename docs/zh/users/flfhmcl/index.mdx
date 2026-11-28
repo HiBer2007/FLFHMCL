@@ -3,11 +3,11 @@ title: FLFHMCL 是什么
 description: 面向使用者的 FLFHMCL 概念入门：它给 HMCL 带来了 Fabric 运行时，与 HMCL、FLF API、FLFHMCLauncher、mclhr 的关系，以及本指南的阅读顺序。
 audience: users
 package: flfhmcl
-version: 2.1.8
+version: 2.1.9
 toc: true
 ---
 
-FLFHMCL 是给 HMCL（Hello Minecraft! Launcher）提供 Fabric 运行时的加载器。如果你只是想在 HMCL 里用上某些 Fabric mod 带来的界面或功能，并且从别处下载到了一个 `FLFHMCL-2.1.8.jar`，那么本文就是你需要的起点：它不教你写代码，只把「你正在用的东西到底是什么」讲清楚，然后告诉你接下来该读哪一页。
+FLFHMCL 是给 HMCL（Hello Minecraft! Launcher）提供 Fabric 运行时的加载器。如果你只是想在 HMCL 里用上某些 Fabric mod 带来的界面或功能，并且从别处下载到了一个 `FLFHMCL-2.1.9.jar`，那么本文就是你需要的起点：它不教你写代码，只把「你正在用的东西到底是什么」讲清楚，然后告诉你接下来该读哪一页。
 
 ![FLFHMCL 接管后的 HMCL 主界面](../../../public/zh/flfhmcl/hmcl-main.png)
 
@@ -30,7 +30,7 @@ HMCL（无扩展接口）
 
 ```mermaid
 flowchart TD
-    A["JVM 启动：java -javaagent:FLFHMCL-2.1.8.jar"] --> B["FLFAgent.premain()<br/>注册 libraries/ 依赖，拉起 Early Display"]
+    A["JVM 启动：java -javaagent:FLFHMCL-2.1.9.jar"] --> B["FLFAgent.premain()<br/>注册 libraries/ 依赖，拉起 Early Display"]
     B --> C["ClassFileTransformer 拦截<br/>org.jackhuang.hmcl.Main"]
     C --> D["KnotClient.main()<br/>控制权交给 Fabric Loader"]
     D --> E["HMCLGameProvider<br/>把 HMCL 声明为 Fabric game"]

@@ -3,11 +3,11 @@ title: What is FLFHMCL
 description: A user-facing introduction to FLFHMCL, its relationship to HMCL, FLF API, FLFHMCLauncher, and mclhr, and how to read this guide.
 audience: users
 package: flfhmcl
-version: 2.1.8
+version: 2.1.9
 toc: true
 ---
 
-FLFHMCL is the loader that gives HMCL (Hello Minecraft! Launcher) a Fabric runtime. If you only want to use Fabric mods that add interface or behavior to HMCL, and you downloaded a `FLFHMCL-2.1.8.jar`, this is the right starting point: it explains what you are running, not how to write code.
+FLFHMCL is the loader that gives HMCL (Hello Minecraft! Launcher) a Fabric runtime. If you only want to use Fabric mods that add interface or behavior to HMCL, and you downloaded a `FLFHMCL-2.1.9.jar`, this is the right starting point: it explains what you are running, not how to write code.
 
 ![HMCL main window after FLFHMCL takes over](../../../public/en/flfhmcl/hmcl-main.png)
 
@@ -15,7 +15,7 @@ FLFHMCL is the loader that gives HMCL (Hello Minecraft! Launcher) a Fabric runti
 
 ```mermaid
 flowchart TD
-    A["JVM start: java -javaagent:FLFHMCL-2.1.8.jar"] --> B["FLFAgent.premain()<br/>registers libraries/, starts Early Display"]
+    A["JVM start: java -javaagent:FLFHMCL-2.1.9.jar"] --> B["FLFAgent.premain()<br/>registers libraries/, starts Early Display"]
     B --> C["ClassFileTransformer intercepts<br/>org.jackhuang.hmcl.Main"]
     C --> D["KnotClient.main()<br/>control handed to Fabric Loader"]
     D --> E["HMCLGameProvider<br/>declares HMCL as a Fabric game"]

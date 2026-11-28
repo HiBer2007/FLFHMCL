@@ -10,13 +10,13 @@ FLFHMCL、FLF API、FLFHMCLauncher、mclhr 四个文档库各有自己的 `docs/
 
 | 线 | 是什么 | 存放在哪 | 可否修改 |
 |---|---|---|---|
-| 当前版本 | 正在维护的最新文档，当前为 `2.1.8` | 文档分支 `docs/bilingual` 上的 `docs/` | 可以，按 `docs/_AUTHORING.mdx` 与 PLAN 改 |
-| 归档版本 | 历史版本快照：`2.1.7`、`2.1.6` | 归档 ref `docs-<version>` 上的同一个 `docs/` | 冻结，只允许补“已过时”标记 |
+| 当前版本 | 正在维护的最新文档，当前为 `2.1.9` | 文档分支 `docs/bilingual` 上的 `docs/` | 可以，按 `docs/_AUTHORING.mdx` 与 PLAN 改 |
+| 归档版本 | 历史版本快照：`2.1.8`、`2.1.7`、`2.1.6` | 归档 ref `docs-<version>` 上的同一个 `docs/` | 冻结，只允许补“已过时”标记 |
 
 - 工作树里永远只有一份页面：`docs/zh/**` 与 `docs/en/**`，中英同 slug 一一镜像。
-- 历史版本不以目录形式出现在工作树里：没有 `docs/2.1.7/`、`docs/2.1.6/` 这类路径。
+- 历史版本不以目录形式出现在工作树里：没有 `docs/2.1.8/`、`docs/2.1.7/`、`docs/2.1.6/` 这类路径。
 - 版本号只是标识符，不进入页面路径。
-- 当前版本 ref 是 `docs/bilingual`，归档 ref 是 `docs-2.1.7`、`docs-2.1.6`；这些名字必须与 `versions.json` 里的 `ref` 逐字一致。
+- 当前版本 ref 是 `docs/bilingual`，归档 ref 是 `docs-2.1.8`、`docs-2.1.7`、`docs-2.1.6`；这些名字必须与 `versions.json` 里的 `ref` 逐字一致。
 - 版本号唯一来源是 `gradle/libs.versions.toml` 的 `flfhmcl`；归档 ref 按这个值命名，不按页面 frontmatter 猜。
 
 ## 二、`docs/versions.json` 是版本选择器的唯一数据源
@@ -28,7 +28,7 @@ FLFHMCL、FLF API、FLFHMCLauncher、mclhr 四个文档库各有自己的 `docs/
 | `current` | 当前文档版本号 | 必须等于 `versions[]` 中 `status` 为 `current` 那条的 `id` |
 | `versions[]` | 选择器条目 | 顺序即展示顺序：当前在前，归档按版本号降序 |
 | `versions[].id` | 版本号 | 全清单唯一，同一版本不得出现两次 |
-| `versions[].label` | 展示名 | 固定 `<产品> <版本号>`，例如 `FLFHMCL 2.1.7` |
+| `versions[].label` | 展示名 | 固定 `<产品> <版本号>`，例如 `FLFHMCL 2.1.8` |
 | `versions[].status` | 状态 | 只有 `current`、`archived` 两个取值；`current` 有且只有一条 |
 | `versions[].ref` | 该版本页面所在的 Git ref | 当前版本写文档分支名，归档写 `docs-<version>` |
 | `versions[].docsPath` | 文档根目录 | 相对仓库根，恒为 `docs` |
@@ -47,16 +47,16 @@ FLFHMCL、FLF API、FLFHMCLauncher、mclhr 四个文档库各有自己的 `docs/
 归档版本 = 仓库里的一个 ref，名字固定 `docs-<version>`：
 
 ```text
-git tag docs-2.1.7 <2.1.7 最后一次发布文档的提交>   # 不可变，推荐
-git branch docs-2.1.7 <同一提交>                     # 允许后续补“已过时”标记
-git push origin docs-2.1.7
+git tag docs-2.1.8 <2.1.8 最后一次发布文档的提交>   # 不可变，推荐
+git branch docs-2.1.8 <同一提交>                     # 允许后续补“已过时”标记
+git push origin docs-2.1.8
 ```
 
 为什么不复制目录：
 
 - 复制出来的 `docs/<version>/...` 会和当前页面**路由碰撞**：同一 slug 在 Nextra 里出现两次，`_meta.js`、图片相对路径、站内链接、sitemap 与搜索索引都要再做一份。
 - 副本没有权威性：在副本上改字会让“历史版本”变成第二份“当前文档”，PLAN §7 要求的“不得覆盖当前语义”就失效了。
-- Git ref 天然按版本隔离，tag 天然不可变；比较两个版本只要 `git diff docs-2.1.7..docs/bilingual -- docs`。
+- Git ref 天然按版本隔离，tag 天然不可变；比较两个版本只要 `git diff docs-2.1.8..docs/bilingual -- docs`。
 
 为什么 ref 名用连字符 `docs-<version>` 而不是 `docs/<version>`：
 
@@ -77,7 +77,7 @@ PLAN §3 定稿后的目录契约：
 | `<实例>/.minecraft` | HMCL 要启动的 Minecraft 实例，通过 `-Dflfhmcl.gameDir` 传给 Agent |
 | `<实例>/.flfhmcl` | FLFHMCL 私有运行时（`-Dflf.home`、`-Dflf.modsDir`） |
 
-这三个目录禁止互换。归档版本（`2.1.7`、`2.1.6`）里的页面只要还写着“`--gameDir` 就是 `.minecraft`”“HMCL 工作目录是 `.minecraft`”“在 `.flfhmcl` 下再造一个 HMCL 运行时目录”之类的旧说法，就必须显式标为**已过时**（obsolete）：
+这三个目录禁止互换。归档版本（`2.1.8`、`2.1.7`、`2.1.6`）里的页面只要还写着“`--gameDir` 就是 `.minecraft`”“HMCL 工作目录是 `.minecraft`”“在 `.flfhmcl` 下再造一个 HMCL 运行时目录”之类的旧说法，就必须显式标为**已过时**（obsolete）：
 
 1. 在归档 ref 内的页面顶部加可见标记，二选一：
    - frontmatter 加 `obsolete: true`；
@@ -86,7 +86,7 @@ PLAN §3 定稿后的目录契约：
 3. 这些旧页面**不得复用**：不得把正文复制回当前分支，不得拿归档页当新页模板，不得引用其中的目录约定；当前分支只以 `PLAN.md` 和源码为准。
 4. 归档 ref 里只允许加“过时标记”，不改正文语义；要修语义就在当前分支修。
 
-> 备注：`2.1.7`、`2.1.6` 是否含旧说法要逐页核对，含旧说法的页面按本节标记后再冻结。
+> 备注：`2.1.7`、`2.1.6` 是否含旧说法要逐页核对，含旧说法的页面按本节标记后再冻结；`2.1.8` 由修正后的当前分支直接归档，不需要补标记。
 
 ## 五、新增一个版本
 
@@ -109,7 +109,7 @@ PLAN §3 定稿后的目录契约：
 - 页面 frontmatter 的 `version:` 是**页面元数据**：声明这页面向哪个版本，便于脚本做一致性检查。
 - **选择器**只认 `docs/versions.json`：加语言、调顺序、加归档都只改清单，不改页面。
 - 两者不一致时以清单为准（它是选择器的事实源），并在下一次文档提交里把页面 `version` 对齐到 `current`。
-- 不要为了“多版本”给页面加 `versions:` 之类的 frontmatter 数组，也不要用 URL 前缀（`/v2.1.7/...`）实现版本切换。
+- 不要为了“多版本”给页面加 `versions:` 之类的 frontmatter 数组，也不要用 URL 前缀（`/v2.1.8/...`）实现版本切换。
 
 ## 七、校验清单
 
@@ -142,7 +142,7 @@ Get-ChildItem docs -Directory | Where-Object Name -Match '^\d+\.'   # 必须为�
 
 ## 八、常见问题
 
-- **能不能直接建 `docs/2.1.7/` 放旧页面？** 不能，会和当前页撞路由，也违背 PLAN §7。
+- **能不能直接建 `docs/2.1.8/` 放旧页面？** 不能，会和当前页撞路由，也违背 PLAN §7。
 - **归档版本要不要跟着改正文？** 不要，归档只补“已过时”标记。
 - **归档 ref 还没建，选择器会怎样？** 该版本链接 404；发布清单前必须跑 §七 第 4 项。
 - **新旧版本 ref 名会撞吗？** 不会：每个版本一个平级名字 `docs-<version>`，只新增不改名。

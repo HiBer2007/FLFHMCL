@@ -3,7 +3,7 @@ title: 设置与更新
 description: FLFHMCL 的语言、Early Display、更新检查与版本升级注意事项。
 audience: users
 package: flfhmcl
-version: 2.1.8
+version: 2.1.9
 toc: true
 ---
 
@@ -32,7 +32,7 @@ FLFHMCL 的设置主要影响启动体验，不改变游戏内容。更新时最
 
 | 组件 | 版本 |
 |---|---|
-| Agent | 2.1.8 |
+| Agent | 2.1.9 |
 | HMCL | 3.17.2（当前） |
 | FLF API | 独立四段版本 |
 
@@ -43,7 +43,7 @@ FLFHMCL 的设置主要影响启动体验，不改变游戏内容。更新时最
 ```mermaid
 flowchart TD
     V["版本对应 必须整套匹配"] --> V1["HMCL 3.17.2"]
-    V --> V2["Agent 2.1.8 与 libraries/ 同一次发布"]
+    V --> V2["Agent 2.1.9 与 libraries/ 同一次发布"]
     V --> V3["FLF API 2.2.2.17 核心与子模块"]
     V1 --> R["回滚 整套替换而不是降级单个 jar"]
     V2 --> R
@@ -165,11 +165,11 @@ flowchart TD
 
 ## 十、版本对应详表
 
-FLF API 的版本号是四段式：`FLFAPI 主.次.FLFHMCL 大.HMCL 次级`。以 `2.2.2.17` 为例，前两段是 FLF API 的 2.2，第三段是兼容的 FLFHMCL 大版本，最后一段 17 对应 HMCL 3.17。它不是 SemVer，不表达兼容承诺，只说明这一版是为哪一对 API 与 HMCL 编的。FLFHMCL Agent 自身仍是独立的 `2.1.8`，不要把它写成四段 API 版本。
+FLF API 的版本号是四段式：`FLFAPI 主.次.FLFHMCL 大.HMCL 次级`。以 `2.2.2.17` 为例，前两段是 FLF API 的 2.2，第三段是兼容的 FLFHMCL 大版本，最后一段 17 对应 HMCL 3.17。它不是 SemVer，不表达兼容承诺，只说明这一版是为哪一对 API 与 HMCL 编的。FLFHMCL Agent 自身仍是独立的 `2.1.9`，不要把它写成四段 API 版本。
 
 | 组件 | 当前版本 | 与 HMCL 的关系 |
 |---|---|---|
-| FLFHMCL Agent | 2.1.8 | 三段式，靠运行期检测兼容 |
+| FLFHMCL Agent | 2.1.9 | 三段式，靠运行期检测兼容 |
 | HMCL | 3.17.2 | 编译目标，3.14.x 到 3.17.x 为维护线 |
 | FLF API 核心 | 2.2.2.17 | 抽象层地基，子模块都依赖它 |
 | FLF UI API | 2.4.2.17 | 依赖核心，不满足时预检查会点名 |

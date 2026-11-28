@@ -3,7 +3,7 @@ title: 诊断与日志
 description: 按启动阶段定位 FLFHMCL 故障：Java、Agent、Fabric、HMCL、模组与退出。
 audience: users
 package: flfhmcl
-version: 2.1.8
+version: 2.1.9
 toc: true
 ---
 
@@ -142,7 +142,7 @@ Agent 自己不写日志文件：`log4j2.xml` 只配置了 Console appender，`F
 2. 从启动器导出日志；如果是手工命令行，重定向到文件，别让窗口滚动丢掉开头：
 
 ```powershell
-cmd /c "java -javaagent:FLFHMCL-2.1.8.jar -jar HMCL-3.17.2.jar > flf-start.log 2>&1"
+cmd /c "java -javaagent:FLFHMCL-2.1.9.jar -jar HMCL-3.17.2.jar > flf-start.log 2>&1"
 ```
 
 3. 复制整份 `logs/latest.log`，不要截图。搜 `Error`、`Exception`、`Caused by` 时取最早的一条，而不是最后一条。
@@ -265,11 +265,11 @@ jcmd <pid> Thread.print
 一次把材料给全，比来回补十次快。复制下面这段填空：
 
 ```text
-FLFHMCL Agent: 2.1.8
+FLFHMCL Agent: 2.1.9
 HMCL: 3.17.2
 JDK: 17.0.13（厂商）
 系统: Windows 11 24H2
-启动命令: java -javaagent:...\FLFHMCL-2.1.8.jar -jar ...\HMCL-3.17.2.jar
+启动命令: java -javaagent:...\FLFHMCL-2.1.9.jar -jar ...\HMCL-3.17.2.jar
 退出码: 1
 失败阶段与最后一条标记: Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...
 最近改动: 升级 Agent / 新装模组 / 换 Java / 改路径（只留实际做过的）

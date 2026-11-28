@@ -3,7 +3,7 @@ title: FAQ
 description: Common FLFHMCL questions about startup, mods, versions, and process lifetime.
 audience: users
 package: flfhmcl
-version: 2.1.8
+version: 2.1.9
 toc: true
 ---
 
@@ -70,7 +70,7 @@ The fix is to change the Java that runs HMCL, not the Java used for game instanc
 
 The full meaning is: the Agent found itself but not the library directory next to it (or at the configured path), so Fabric Loader will not be available at all.
 
-Lookup order is the directory from `-Dflf.libraries.dir`, then `libraries/` next to the Agent jar, then `libraries/` in the working directory, then `build/libraries`. The usual failure is copying `FLFHMCL-2.1.8.jar` alone without the `libraries/` directory from the release package. Re-extract the whole package and keep the jar next to the library directory. You can also point `-Dflf.libraries.dir` at it explicitly, separating several directories with semicolons.
+Lookup order is the directory from `-Dflf.libraries.dir`, then `libraries/` next to the Agent jar, then `libraries/` in the working directory, then `build/libraries`. The usual failure is copying `FLFHMCL-2.1.9.jar` alone without the `libraries/` directory from the release package. Re-extract the whole package and keep the jar next to the library directory. You can also point `-Dflf.libraries.dir` at it explicitly, separating several directories with semicolons.
 
 ## A red "Error loading mods" page blocks startup
 

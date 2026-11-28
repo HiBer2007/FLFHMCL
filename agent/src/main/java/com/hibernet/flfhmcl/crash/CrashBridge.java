@@ -95,7 +95,7 @@ public final class CrashBridge {
         builder.append("FLFHMCL: ").append(System.getProperty("flf.version", "unknown")).append('\n');
         builder.append("Instance: ").append(System.getProperty("flf.instance", "")).append('\n');
         builder.append("Profile: ").append(System.getProperty("flf.profile", "")).append('\n');
-        builder.append("GameDir: ").append(System.getProperty("flfhmcl.gameDir", "")).append('\n');
+        builder.append("MinecraftDir: ").append(System.getProperty("flfhmcl.gameDir", "")).append('\n');
         builder.append("Thread: ").append(thread).append('\n');
         builder.append("Java: ").append(System.getProperty("java.version"))
                 .append(" (").append(System.getProperty("java.vendor")).append(")\n");

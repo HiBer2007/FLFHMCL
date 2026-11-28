@@ -3,7 +3,7 @@ title: Settings and Updates
 description: Language, Early Display, update checks, and version alignment for FLFHMCL.
 audience: users
 package: flfhmcl
-version: 2.1.8
+version: 2.1.9
 toc: true
 ---
 
@@ -32,7 +32,7 @@ You can show/hide the display and keep diagnostics. Hiding it does not skip load
 
 | Component | Version |
 |---|---|
-| Agent | 2.1.8 |
+| Agent | 2.1.9 |
 | HMCL | 3.17.2 (current) |
 | FLF API | independent four-part version |
 
@@ -43,7 +43,7 @@ Keep old Agent and HMCL jars; roll back as a set, remove duplicate jars, and ver
 ```mermaid
 flowchart TD
     V["version alignment · replace as a set"] --> V1["HMCL 3.17.2"]
-    V --> V2["Agent 2.1.8 with libraries/ from one publish"]
+    V --> V2["Agent 2.1.9 with libraries/ from one publish"]
     V --> V3["FLF API 2.2.2.17 core with its submodules"]
     V1 --> R["rollback · restore the whole set, not one jar"]
     V2 --> R
@@ -165,11 +165,11 @@ Updating only one module cannot work because the pairs are coupled: Agent with l
 
 ## 10. Version alignment details
 
-FLF API uses a four-part version: `FLFAPI major.minor.FLFHMCL major.HMCL minor`. For `2.2.2.17`, the first two parts are FLF API 2.2, the third is the compatible FLFHMCL major line, and the last part 17 maps to HMCL 3.17. It is not SemVer and carries no compatibility promise; it only says which API and HMCL pair the build was made for. The FLFHMCL Agent itself remains independently versioned as `2.1.8`; do not write the Agent version as a four-part API version.
+FLF API uses a four-part version: `FLFAPI major.minor.FLFHMCL major.HMCL minor`. For `2.2.2.17`, the first two parts are FLF API 2.2, the third is the compatible FLFHMCL major line, and the last part 17 maps to HMCL 3.17. It is not SemVer and carries no compatibility promise; it only says which API and HMCL pair the build was made for. The FLFHMCL Agent itself remains independently versioned as `2.1.9`; do not write the Agent version as a four-part API version.
 
 | Component | Current version | Relation to HMCL |
 |---|---|---|
-| FLFHMCL Agent | 2.1.8 | Three-part; compatibility is detected at runtime |
+| FLFHMCL Agent | 2.1.9 | Three-part; compatibility is detected at runtime |
 | HMCL | 3.17.2 | Compile target; 3.14.x through 3.17.x is the maintenance line |
 | FLF API core | 2.2.2.17 | Abstraction-layer foundation every submodule depends on |
 | FLF UI API | 2.4.2.17 | Depends on the core; the pre-check names it when unsatisfied |

@@ -3,7 +3,7 @@ title: FLFHMCL Modpack Author Guide
 description: Ship the FLFHMCL Agent, pin HMCL/Agent versions, generate launch commands, and verify packs.
 audience: pack-authors
 package: flfhmcl
-version: 2.1.8
+version: 2.1.9
 toc: true
 ---
 
@@ -16,7 +16,7 @@ The diagram below sketches the whole layout first; the sections that follow expa
 ```mermaid
 graph TD
     ROOT["MyPack/: the pack root (instance root)"]
-    ROOT --> AGENT["FLFHMCL-2.1.8.jar<br/>-javaagent, -cp and fabric.addMods all point here"]
+    ROOT --> AGENT["FLFHMCL-2.1.9.jar<br/>-javaagent, -cp and fabric.addMods all point here"]
     ROOT --> LIBS["libraries/<br/>registered by premain, must sit next to the Agent"]
     ROOT --> HMCLJAR["runtime/hmcl/HMCL-3.17.2.jar<br/>reached only through -Dflf.hmcl.jar, never on -cp"]
     ROOT --> HOME[".flfhmcl/<br/>-Dflf.home: FLFHMCL private runtime"]
@@ -37,7 +37,7 @@ Three anchors decide where everything else goes: `--gameDir` points at HMCL's wo
 
 ```text
 MyPack/                                   <- the pack root (instance root)
-├─ FLFHMCL-2.1.8.jar                      <- Agent: -javaagent, -cp and fabric.addMods all point here
+├─ FLFHMCL-2.1.9.jar                      <- Agent: -javaagent, -cp and fabric.addMods all point here
 ├─ libraries/                             <- registered by the Agent's premain; must sit next to the Agent jar
 │  ├─ fabric-loader-0.19.3.jar            <- Knot, mod discovery, dependency resolution
 │  ├─ sponge-mixin-0.17.3+mixin.0.8.7.jar <- Mixin, the only way into HMCL classes
@@ -84,7 +84,7 @@ Version constraints form a chain: the Agent release decides which HMCL main clas
 
 | Component | Baseline here | Constrained by | Notes |
 |---|---|---|---|
-| FLFHMCL Agent | 2.1.8 | This page's baseline | `-javaagent` entry; Knot direct launch since 2.1.6 |
+| FLFHMCL Agent | 2.1.9 | This page's baseline | `-javaagent` entry; Knot direct launch since 2.1.6 |
 | HMCL | 3.14 – 3.17.2 | Upstream releases | Current maintenance target is 3.17.2 |
 | Fabric Loader | 0.19.3 | Shipped in the Agent's `libraries/` | Fixed by the pack, does not follow HMCL |
 | Sponge Mixin | 0.17.3+mixin.0.8.7 | Same | HMCL has no obfuscation maps, so Mixin must use `remap = false` |
@@ -122,14 +122,14 @@ setlocal
 
 rem Pack root: the script's own directory, note the trailing backslash
 set "ROOT=%~dp0"
-set "AGENT=%ROOT%FLFHMCL-2.1.8.jar"
+set "AGENT=%ROOT%FLFHMCL-2.1.9.jar"
 set "HMCL=%ROOT%runtime\hmcl\HMCL-3.17.2.jar"
 
 rem Every JVM option must come before the main class
 java ^
   -Xmx2G ^
   -Dflfhmcl.debug=false ^
-  -Dflf.version=2.1.8 ^
+  -Dflf.version=2.1.9 ^
   -Dflf.home="%ROOT%.flfhmcl" ^
   -Dflf.libraries.dir="%ROOT%libraries" ^
   -Dflf.instance=MyPack-3.17.2 ^
@@ -264,9 +264,9 @@ Run this table to completion before publishing. Every row has a decidable outcom
 | # | Scenario | Action | Expected result |
 |---|---|---|---|
 | 1 | Fresh install | Lay out an empty directory as in section 1 and start it | The log shows `premain() invoked` and then `Loading Done! (0 min, N s)`; HMCL's main window appears |
-| 2 | Overwrite upgrade | Get 3.16.4 plus an older Agent working, then switch to 3.17.2 plus 2.1.8 | The log reports `flfhmcl.hmclVersion` as 3.17.2 and contains no `ERROR` |
+| 2 | Overwrite upgrade | Get 3.16.4 plus an older Agent working, then switch to 3.17.2 plus 2.1.9 | The log reports `flfhmcl.hmclVersion` as 3.17.2 and contains no `ERROR` |
 | 3 | Missing Agent | Drop `-javaagent` and start with `-jar` only | HMCL opens normally with no FLF features; no `[FLF:...]` prefixes appear in the log |
-| 4 | HMCL mismatch | Pair 2.1.8 with 3.13.2 | The early window lists the incompatibility, or the log shows `@Mixin target ... was not found`; the main window never appears |
+| 4 | HMCL mismatch | Pair 2.1.9 with 3.13.2 | The early window lists the incompatibility, or the log shows `@Mixin target ... was not found`; the main window never appears |
 | 5 | Non-ASCII and spaced paths | Start the pack from a directory whose name contains non-ASCII characters and a space | Startup succeeds, the logged path is the full non-ASCII path, and the mod count matches the directory |
 | 6 | Duplicate mod | Ship two different versions of the same FLF mod | The log reports the duplicate mod id as skipped and HMCL still reaches its main window |
 | 7 | Incomplete list | Remove the Agent entry from `fabric.addMods` | Mods depending on `flfhmcl` fail to resolve and are skipped; the others still load |
@@ -292,7 +292,7 @@ Tick every item before publishing; skip one and do not publish.
 Checksum (Windows):
 
 ```powershell
-Get-FileHash .\FLFHMCL-2.1.8.jar -Algorithm SHA-256 | Select-Object Algorithm, Hash, Path
+Get-FileHash .\FLFHMCL-2.1.9.jar -Algorithm SHA-256 | Select-Object Algorithm, Hash, Path
 ```
 
 Example output (the hash only illustrates the format):
@@ -300,20 +300,20 @@ Example output (the hash only illustrates the format):
 ```text
 Algorithm Hash                                                             Path
 --------- ----                                                             ----
-SHA256    9F2C4B1E7A0D3C5B8E6F1A2D4C7B9E0F3A5D8C1B4E7F2A9D6C3B8E5F1A7D0C  D:\My Packs\Example\FLFHMCL-2.1.8.jar
+SHA256    9F2C4B1E7A0D3C5B8E6F1A2D4C7B9E0F3A5D8C1B4E7F2A9D6C3B8E5F1A7D0C  D:\My Packs\Example\FLFHMCL-2.1.9.jar
 ```
 
 Ship a `SHA256SUMS` file next to the jars, one "hash followed by two spaces and the file name" per line:
 
 ```text
-9f2c4b1e7a0d3c5b8e6f1a2d4c7b9e0f3a5d8c1b4e7f2a9d6c3b8e5f1a7d0c  FLFHMCL-2.1.8.jar
+9f2c4b1e7a0d3c5b8e6f1a2d4c7b9e0f3a5d8c1b4e7f2a9d6c3b8e5f1a7d0c  FLFHMCL-2.1.9.jar
 a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90  HMCL-3.17.2.jar
 ```
 
 ```powershell
 # Verify: a matching hash is the only proof the download is intact
 $expected = (Get-Content .\SHA256SUMS)[0].Split('  ')[0]
-(Get-FileHash .\FLFHMCL-2.1.8.jar -Algorithm SHA-256).Hash.ToLower() -eq $expected
+(Get-FileHash .\FLFHMCL-2.1.9.jar -Algorithm SHA-256).Hash.ToLower() -eq $expected
 ```
 
 Whenever a jar changes, recompute the hash and re-sync the release notes and metadata source; reusing an old hash is the most common publishing accident.

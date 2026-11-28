@@ -3,7 +3,7 @@ title: FLFHMCL 开发者文档
 description: Agent、GameProvider、Early Display、类加载、诊断、构建与发布。
 audience: developers
 package: flfhmcl
-version: 2.1.8
+version: 2.1.9
 toc: true
 ---
 
@@ -136,7 +136,7 @@ flowchart LR
 
 ## 十、完整启动时序：从 premain 到进程退出
 
-第二节给出的是八步概览；排错时还需要知道每一步由哪个类负责、失败时进程停在哪个阶段。下面的时序对应 Agent 2.1.8 的实际执行顺序：`premain` 先注册依赖并拉起 Early Display，然后拦截 HMCL 入口类把控制权交给 Knot；`HMCLGameProvider` 负责发现 HMCL、解析版本、等 JavaFX 就绪并执行 mod 入口点；主窗口出现后 Early Display 关闭，进程由 HMCL 结束。
+第二节给出的是八步概览；排错时还需要知道每一步由哪个类负责、失败时进程停在哪个阶段。下面的时序对应 Agent 2.1.9 的实际执行顺序：`premain` 先注册依赖并拉起 Early Display，然后拦截 HMCL 入口类把控制权交给 Knot；`HMCLGameProvider` 负责发现 HMCL、解析版本、等 JavaFX 就绪并执行 mod 入口点；主窗口出现后 Early Display 关闭，进程由 HMCL 结束。
 
 ```mermaid
 sequenceDiagram
@@ -232,7 +232,7 @@ sequenceDiagram
 
 ```text
 <实例根>/
-├─ FLFHMCL-2.1.8.jar        -javaagent，进入系统层
+├─ FLFHMCL-2.1.9.jar        -javaagent，进入系统层
 ├─ libraries/               追加到系统层（Fabric、Mixin、ASM、Log4j、JavaFX）
 ├─ runtime/hmcl/HMCL-3.17.2.jar   解锁后进入 Knot 层
 ├─ .hmcl/                   --gameDir：HMCL 工作目录
@@ -433,7 +433,7 @@ pwsh -NoProfile -File scripts\run-testbed.ps1 -Channel stable
 
 ## 十六、发布清单、版本与校验和
 
-版本策略是 `FLFAPI主.FLFAPI次.FLFHMCL大.HMCL次级`，不要把 agent 版本写成 SemVer。当前 agent 是 `2.1.8`，产物名 `FLFHMCL-2.1.8.jar`；HMCL 3.17 对应第四段 `17`，4.1 对应 `1`（Fabric 版本比较只看前两段）。兼容声明按 HMCL 版本写：3.4.202 到 3.17.0.364 实测通过，2.5/2.7 由 legacy provider 接管，3.0 到 3.3 不支持。
+版本策略是 `FLFAPI主.FLFAPI次.FLFHMCL大.HMCL次级`，不要把 agent 版本写成 SemVer。当前 agent 是 `2.1.9`，产物名 `FLFHMCL-2.1.9.jar`；HMCL 3.17 对应第四段 `17`，4.1 对应 `1`（Fabric 版本比较只看前两段）。兼容声明按 HMCL 版本写：3.4.202 到 3.17.0.364 实测通过，2.5/2.7 由 legacy provider 接管，3.0 到 3.3 不支持。
 
 四段版本的读法：
 
@@ -441,7 +441,7 @@ pwsh -NoProfile -File scripts\run-testbed.ps1 -Channel stable
 |---|---|
 | `2.2.2.17` | FLF API 主 2、次 2、FLFHMCL 大版本 2、面向 HMCL 3.17 |
 | `1.2.2.17` | flf-title 1.2、FLFHMCL 大版本 2、面向 HMCL 3.17 |
-| `2.1.8` | agent 自己的版本，独立编号，不带 HMCL 段 |
+| `2.1.9` | agent 自己的版本，独立编号，不带 HMCL 段 |
 
 发布前按顺序过一遍：
 

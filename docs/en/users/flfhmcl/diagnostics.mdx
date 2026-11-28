@@ -3,7 +3,7 @@ title: Diagnostics and Logs
 description: Locate FLFHMCL failures by startup stage: Java, Agent, Fabric, HMCL, mods, and exit.
 audience: users
 package: flfhmcl
-version: 2.1.8
+version: 2.1.9
 toc: true
 ---
 
@@ -142,7 +142,7 @@ Collect in these five steps to avoid a screenshot with the key line outside the 
 2. Export the log from the launcher; if you start from a command line, redirect it to a file so the scrollback does not drop the beginning:
 
 ```powershell
-cmd /c "java -javaagent:FLFHMCL-2.1.8.jar -jar HMCL-3.17.2.jar > flf-start.log 2>&1"
+cmd /c "java -javaagent:FLFHMCL-2.1.9.jar -jar HMCL-3.17.2.jar > flf-start.log 2>&1"
 ```
 
 3. Copy the whole `logs/latest.log` instead of a screenshot. When searching for `Error`, `Exception` or `Caused by`, take the earliest hit, not the last one.
@@ -265,11 +265,11 @@ Search the output for `daemon`: a thread without the `daemon` marker is what kee
 Sending everything at once is faster than ten rounds of follow-ups. Copy and fill in this template:
 
 ```text
-FLFHMCL Agent: 2.1.8
+FLFHMCL Agent: 2.1.9
 HMCL: 3.17.2
 JDK: 17.0.13 (vendor)
 OS: Windows 11 24H2
-Launch command: java -javaagent:...\FLFHMCL-2.1.8.jar -jar ...\HMCL-3.17.2.jar
+Launch command: java -javaagent:...\FLFHMCL-2.1.9.jar -jar ...\HMCL-3.17.2.jar
 Exit code: 1
 Failed stage and last marker: Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...
 Recent changes: Agent upgrade / new mod / JDK switch / path change (only what you actually did)

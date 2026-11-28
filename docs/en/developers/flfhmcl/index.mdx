@@ -3,7 +3,7 @@ title: FLFHMCL Developer Documentation
 description: Agent, GameProvider, Early Display, class loading, diagnostics, builds, and releases.
 audience: developers
 package: flfhmcl
-version: 2.1.8
+version: 2.1.9
 toc: true
 ---
 
@@ -136,7 +136,7 @@ flowchart LR
 
 ## 10. Full startup sequence: from premain to process exit
 
-Section 2 gave the eight-step overview; troubleshooting needs to know which class owns each step and where the process stops on failure. The sequence below matches the real order in Agent 2.1.8: `premain` registers dependencies and brings up Early Display, then intercepts the HMCL entry class and hands control to Knot; `HMCLGameProvider` locates HMCL, resolves the version, waits for JavaFX, and runs the mod entrypoints; once the main window appears, Early Display closes and HMCL ends the process.
+Section 2 gave the eight-step overview; troubleshooting needs to know which class owns each step and where the process stops on failure. The sequence below matches the real order in Agent 2.1.9: `premain` registers dependencies and brings up Early Display, then intercepts the HMCL entry class and hands control to Knot; `HMCLGameProvider` locates HMCL, resolves the version, waits for JavaFX, and runs the mod entrypoints; once the main window appears, Early Display closes and HMCL ends the process.
 
 ```mermaid
 sequenceDiagram
@@ -232,7 +232,7 @@ A minimal directory layout to compare against the table above:
 
 ```text
 <instance root>/
-├─ FLFHMCL-2.1.8.jar        -javaagent, joins the system layer
+├─ FLFHMCL-2.1.9.jar        -javaagent, joins the system layer
 ├─ libraries/               appended to the system layer (Fabric, Mixin, ASM, Log4j, JavaFX)
 ├─ runtime/hmcl/HMCL-3.17.2.jar   joins the Knot layer after unlock
 ├─ .hmcl/                   --gameDir: HMCL working directory
@@ -433,7 +433,7 @@ Three common build failures:
 
 ## 16. Release checklist, versioning, and checksums
 
-The versioning scheme is `FLFAPI-major.FLFAPI-minor.FLFHMCL-major.HMCL-minor`; do not rewrite the agent version as SemVer. The current agent is `2.1.8` and the artifact is `FLFHMCL-2.1.8.jar`; HMCL 3.17 maps to the fourth segment `17` and 4.1 maps to `1` (Fabric compares only the first two segments). Compatibility statements are per HMCL version: 3.4.202 to 3.17.0.364 tested, 2.5/2.7 handled by the legacy provider, 3.0 to 3.3 unsupported.
+The versioning scheme is `FLFAPI-major.FLFAPI-minor.FLFHMCL-major.HMCL-minor`; do not rewrite the agent version as SemVer. The current agent is `2.1.9` and the artifact is `FLFHMCL-2.1.9.jar`; HMCL 3.17 maps to the fourth segment `17` and 4.1 maps to `1` (Fabric compares only the first two segments). Compatibility statements are per HMCL version: 3.4.202 to 3.17.0.364 tested, 2.5/2.7 handled by the legacy provider, 3.0 to 3.3 unsupported.
 
 How to read the four-segment versions:
 
@@ -441,7 +441,7 @@ How to read the four-segment versions:
 |---|---|
 | `2.2.2.17` | FLF API major 2, minor 2, FLFHMCL major 2, targeting HMCL 3.17 |
 | `1.2.2.17` | flf-title 1.2, FLFHMCL major 2, targeting HMCL 3.17 |
-| `2.1.8` | the agent's own version, numbered independently, without an HMCL segment |
+| `2.1.9` | the agent's own version, numbered independently, without an HMCL segment |
 
 Walk the release checklist in order:
 

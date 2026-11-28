@@ -3,7 +3,7 @@ title: 常见问题
 description: FLFHMCL 用户最常遇到的启动、模组、版本和进程问题。
 audience: users
 package: flfhmcl
-version: 2.1.8
+version: 2.1.9
 toc: true
 ---
 
@@ -70,7 +70,7 @@ flowchart TD
 
 这句的完整含义是：Agent 找到了自己，却没找到同级或指定位置的库目录，于是 Fabric Loader 根本不会可用。
 
-查找顺序是：`-Dflf.libraries.dir` 指定的目录、Agent jar 同级的 `libraries/`、当前目录的 `libraries/`、`build/libraries`。最常见的失败是只把 `FLFHMCL-2.1.8.jar` 单独复制出来，没带发布包里的 `libraries/`。整包重新解压，保持 jar 与库目录同级即可。也可以用 `-Dflf.libraries.dir` 明确指向库目录，多个目录用分号分隔。
+查找顺序是：`-Dflf.libraries.dir` 指定的目录、Agent jar 同级的 `libraries/`、当前目录的 `libraries/`、`build/libraries`。最常见的失败是只把 `FLFHMCL-2.1.9.jar` 单独复制出来，没带发布包里的 `libraries/`。整包重新解压，保持 jar 与库目录同级即可。也可以用 `-Dflf.libraries.dir` 明确指向库目录，多个目录用分号分隔。
 
 ## 启动被“模组加载失败”红色页拦住
 
