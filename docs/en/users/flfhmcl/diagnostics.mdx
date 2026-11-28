@@ -130,9 +130,9 @@ The Agent writes no log file of its own: `log4j2.xml` only defines a console app
 
 | File | Location | Notes |
 |---|---|---|
-| Startup log | `logs/latest.log` under the instance working directory (`--gameDir`) | the usual case; "Open log file" looks here first |
-| HMCL global log | `.hmcl/logs/latest.log` | HMCL's own directory; check it when there is no instance log |
-| Working-directory log | `logs/latest.log` under the process working directory | used when you start by hand without `--gameDir` |
+| Startup log | `.hmcl/logs/latest.log` in the instance (HMCL working directory, `--gameDir`) | the usual case; HMCL's own startup record |
+| FLF home log | `logs/latest.log` under `flf.home` | "Open log file" looks here first; `flf.home` is recommended to be `<instance>/.flfhmcl` |
+| Working-directory log | `logs/latest.log` under the process working directory | used when you start by hand and `flf.home` is unset |
 | Crash report | `crash-report` under `-Dhmcl.home`, otherwise `~/.hmcl/crash-report` | file name `flfhmcl-crash-yyyyMMdd-HHmmss.txt` |
 | Agent console | the launcher console window or a redirected file | the only output during `premain`; once missed, it is gone |
 
@@ -153,10 +153,10 @@ Crash reports dump every system property, including user names, install paths an
 
 ```mermaid
 flowchart LR
-    BTN1["Open log file"] --> P1["instance logs/latest.log"]
+    BTN1["Open log file"] --> P1["flf.home/logs/latest.log"]
     BTN1 --> P2[".hmcl/logs/latest.log"]
     BTN1 --> P3["working directory logs/latest.log"]
-    BTN2["Open crash report"] --> P4["instance crash-report/flfhmcl-crash-yyyyMMdd-HHmmss.txt"]
+    BTN2["Open crash report"] --> P4["flf.home/crash-report/flfhmcl-crash-yyyyMMdd-HHmmss.txt"]
     BTN2 --> P5[".hmcl/crash-report"]
 ```
 
@@ -176,7 +176,7 @@ Early Display only ever stops on two pages, and their colours, titles and button
 
 Three details are easy to misread. First, only the error page registers the ESC shortcut; ESC does nothing on the warning page and you must click a button on purpose, so a warning cannot be skipped by accident. Second, the warning page has only three buttons: it offers no "Open Mods Folder" and no "Open crash report", because startup has not gone far enough for a crash report to exist yet. Third, "Open log file" and "Open crash report" only work when the file exists, so a button that does nothing usually means the path is wrong, not that the button is broken; check the directories in section 7.
 
-The buttons resolve paths in a fixed order, which explains why one may not open: `Open Mods Folder` uses `-Dflf.modsDir` first, then the parent of the first jar in `fabric.addMods`, then `mods` under the working directory; `Open log file` tries the instance directory, `.hmcl`, then `logs/latest.log` under the working directory; `Open crash report` tries `crash-report` under the instance directory and under `.hmcl`.
+The buttons resolve paths in a fixed order, which explains why one may not open: `Open Mods Folder` uses `-Dflf.modsDir` first, then the parent of the first jar in `fabric.addMods`, then `mods` under the working directory; `Open log file` tries `<flf.home>/logs/latest.log`, `<flf.home>/.hmcl/logs/latest.log`, then `logs/latest.log` under the working directory; `Open crash report` tries `crash-report` under `<flf.home>` and under `<flf.home>/.hmcl`.
 
 The page language comes from `-Dflf.language=zh|en` or `language` in `.flfhmcl/config/flfhmcl.json`, and follows the system language when neither is set. When reporting, capture the whole page: its title and subtitle are enough to classify it.
 

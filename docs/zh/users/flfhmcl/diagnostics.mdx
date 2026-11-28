@@ -130,9 +130,9 @@ Agent 自己不写日志文件：`log4j2.xml` 只配置了 Console appender，`F
 
 | 文件 | 位置 | 说明 |
 |---|---|---|
-| 启动日志 | 实例工作目录（`--gameDir`）下的 `logs/latest.log` | 最常见；「打开日志文件」首先找它 |
-| HMCL 全局日志 | `.hmcl/logs/latest.log` | HMCL 自己的目录；没有实例日志时看这里 |
-| 当前目录日志 | 进程当前目录下的 `logs/latest.log` | 手工命令启动且没指定 `--gameDir` 时落在这里 |
+| 启动日志 | 实例的 `.hmcl/logs/latest.log`（HMCL 工作目录，`--gameDir`） | 最常见；HMCL 自己的启动记录 |
+| FLF 主目录日志 | `<flf.home>/logs/latest.log` | 「打开日志文件」首先找它；`<flf.home>` 推荐 `<实例>/.flfhmcl` |
+| 当前目录日志 | 进程当前目录下的 `logs/latest.log` | 手工命令且没有设置 `flf.home` 时可能落到这里 |
 | 崩溃报告 | `-Dhmcl.home` 下的 `crash-report`，否则 `~/.hmcl/crash-report` | 文件名 `flfhmcl-crash-yyyyMMdd-HHmmss.txt` |
 | Agent 控制台 | 启动器控制台窗口或被重定向的文件 | `premain` 阶段唯一输出，错过就没了 |
 
@@ -153,10 +153,10 @@ cmd /c "java -javaagent:FLFHMCL-2.1.8.jar -jar HMCL-3.17.2.jar > flf-start.log 2
 
 ```mermaid
 flowchart LR
-    BTN1["打开日志文件"] --> P1["实例目录 logs/latest.log"]
+    BTN1["打开日志文件"] --> P1["flf.home/logs/latest.log"]
     BTN1 --> P2[".hmcl/logs/latest.log"]
     BTN1 --> P3["当前目录 logs/latest.log"]
-    BTN2["打开崩溃报告"] --> P4["实例目录 crash-report/flfhmcl-crash-yyyyMMdd-HHmmss.txt"]
+    BTN2["打开崩溃报告"] --> P4["flf.home/crash-report/flfhmcl-crash-yyyyMMdd-HHmmss.txt"]
     BTN2 --> P5[".hmcl/crash-report"]
 ```
 
@@ -176,7 +176,7 @@ Early Display 只有两种「停下来」的页面，颜色、标题与按钮数
 
 三个容易误判的细节。第一，只有错误页注册了 ESC 快捷键，警告页按 ESC 没有反应，必须点按钮；这是故意的，避免手滑跳过警告。第二，警告页只有 3 个按钮：不提供「打开模组文件夹」与「打开崩溃报告」，此时启动还没深入，崩溃报告通常不存在。第三，「打开日志文件」「打开崩溃报告」只在文件已存在时生效，点上去没反应一般意味着路径不对，而不是按钮坏了，去第七节核对目录。
 
-按钮取路径的规则也要知道，才能判断它为什么打不开：`打开模组文件夹` 先用 `-Dflf.modsDir`，没有就取 `fabric.addMods` 里第一个 jar 的父目录，再没有才用当前目录下的 `mods`；`打开日志文件` 依次尝试实例目录、`.hmcl` 目录、当前目录下的 `logs/latest.log`；`打开崩溃报告` 依次尝试实例目录与 `.hmcl` 下的 `crash-report`。
+按钮取路径的规则也要知道，才能判断它为什么打不开：`打开模组文件夹` 先用 `-Dflf.modsDir`，没有就取 `fabric.addMods` 里第一个 jar 的父目录，再没有才用当前目录下的 `mods`；`打开日志文件` 依次尝试 `<flf.home>/logs/latest.log`、`<flf.home>/.hmcl/logs/latest.log`、当前目录下的 `logs/latest.log`；`打开崩溃报告` 依次尝试 `<flf.home>` 与 `<flf.home>/.hmcl` 下的 `crash-report`。
 
 页面语言由 `-Dflf.language=zh|en` 或 `.flfhmcl/config/flfhmcl.json` 里的 `language` 决定，都没设时跟随系统语言。反馈截图时把整张页面带上，标题与副标题足以分类。
 

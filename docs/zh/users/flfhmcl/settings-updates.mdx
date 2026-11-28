@@ -67,7 +67,7 @@ FLFHMCL 的设置只有两层：命令行 `-D` 系统属性，以及配置文件
 <FLF 主目录>/flfhmcl.json
 ```
 
-`<FLF 主目录>` 由 `flf.home` 决定，未设置时是 `<游戏目录>/.flfhmcl`。配置里只认两个字符串键：`language` 与 `earlyDisplay`；值类型写错或 JSON 损坏时静默回退，不会报错。
+`<FLF 主目录>` 由 `flf.home` 决定：推荐显式设为 `<实例>/.flfhmcl`；未设置时 Agent 回退到 `<flfhmcl.gameDir>/.flfhmcl`，再回退 `./.flfhmcl`。配置里只认两个字符串键：`language` 与 `earlyDisplay`；值类型写错或 JSON 损坏时静默回退，不会报错。
 
 | 属性 | 默认值 | 作用 |
 |---|---|---|
@@ -75,7 +75,7 @@ FLFHMCL 的设置只有两层：命令行 `-D` 系统属性，以及配置文件
 | `flf.earlyDisplay` | `auto` | 早期窗口后端：`auto`、`swing`、`lwjgl`、`glfw`、`sdl`、`none`/`off` |
 | `flf.earlyDisplay.exe` | 空 | 指定原生早期窗口可执行文件，只在带原生实现的发布包里有效 |
 | `flf.modsDir` | `fabric.addMods` 第一个 jar 的父目录，否则 `./mods` | 诊断页“打开模组文件夹”指向的目录 |
-| `flf.home` | `<游戏目录>/.flfhmcl` | FLF 主目录，派生 `libraries`、`profile`、`instances`、`config` |
+| `flf.home` | 空；回退 `<flfhmcl.gameDir>/.flfhmcl`，再回退 `./.flfhmcl`（推荐显式设为 `<实例>/.flfhmcl`） | FLF 主目录，派生 `libraries`、`profile`、`instances`、`config` |
 | `flf.libraries.dir` | Agent 同级的 `libraries/`，其次 `./libraries`、`build/libraries` | 显式库目录，多个用分号分隔 |
 | `flf.loader.version` | 空 | 只注册指定版本的 `fabric-loader`，其余 jar 跳过 |
 | `flf.profile` | 空 | 实例 profile 目录，从中读取 `mclhr.json` |
@@ -84,7 +84,7 @@ FLFHMCL 的设置只有两层：命令行 `-D` 系统属性，以及配置文件
 | `flf.hmcl.jar` | 空，回退 `fabric.gameJarPath` | 直接以 Knot 启动时显式指出 HMCL jar |
 | `flf.knot.direct` | `false` | 设为 `true` 时不拦截入口类、不改写 `main`，仅用于对照实验 |
 | `flfhmcl.hmclMainClass` | `org.jackhuang.hmcl.Launcher` | 交给 Fabric Loader 的 HMCL 主类 |
-| `flfhmcl.gameDir` | 当前工作目录 | 传给 Knot 的游戏目录，也是 `flf.home` 的基准 |
+| `flfhmcl.gameDir` | 当前工作目录 | Minecraft 实例目录（`<实例>/.minecraft`），供 Agent 定位库与启动配置；不要与 Fabric 的 `--gameDir` 混用 |
 | `flfhmcl.debug` | `false` | 打开 Agent 自身的 DEBUG 输出 |
 | `flfhmcl.legacy.title` | `true` | HMCL 2.x 时是否给窗口标题追加修改标记 |
 | `flfhmcl.legacy.initMods` | `false` | HMCL 2.x 时是否触发 mod 初始化 |

@@ -98,14 +98,14 @@ Here is every path FLFHMCL actually reads or writes. Align a manual deployment w
 │  ├─ instances/<instance id>/   # legacy manifest location, read for compatibility only
 │  ├─ logs/launcher.log          # the launcher's own log
 │  └─ crash-report/              # launcher-side crash reports
-├─ .minecraft/                   # -Dflfhmcl.gameDir: game data directory
+├─ .minecraft/                   # -Dflfhmcl.gameDir: the Minecraft instance directory (worlds, game mods)
 │  ├─ mods/                      # game mods
 │  ├─ versions/<version>/        # version JSON and game jar
 │  ├─ libraries/                 # game libraries; the Agent falls back here when no store is found
 │  ├─ saves/  config/  resourcepacks/  shaderpacks/
 │  ├─ logs/latest.log            # line-based log shared by the game and the Agent
 │  └─ crash-reports/
-├─ .hmcl/                        # HMCL global configuration and JavaFX dependency cache
+├─ .hmcl/                        # --gameDir: HMCL working directory (accounts, settings, instance list, logs, mods/ scan)
 └─ .launcher/<instance id>/      # .minecraft and .hmcl owned by an isolated instance
 ```
 
@@ -119,7 +119,7 @@ flowchart TD
     L2 --> T2["active after Launch game"]
 ```
 
-Two things are easy to misread. First, `.flfhmcl` sits wherever `-Dflf.home` says: with a launcher install it may be in the launcher root rather than the instance root, so do not assume the instance folder must contain one. Second, an isolated instance keeps its game directory under `.launcher/<instance id>/`, and that `.minecraft` is the value of `--gameDir`. The `<instance id>` in this tree is the directory name: the instance UUID when it has one, otherwise the instance ID itself.
+Two things are easy to misread. First, `.flfhmcl` sits wherever `-Dflf.home` says: with a launcher install it may be in the launcher root rather than the instance root, so do not assume the instance folder must contain one. Second, an isolated instance keeps its Minecraft directory under `.launcher/<instance id>/`, and that `.minecraft` is the value of `-Dflfhmcl.gameDir`, while Fabric's `--gameDir` always points at that instance's `.hmcl`. The `<instance id>` in this tree is the directory name: the instance UUID when it has one, otherwise the instance ID itself. Fabric's `mods/` scan directory is `<gameDir>/mods` (that is, `.hmcl/mods`); FLF mods still load from `.flfhmcl/mods/<uuid>` through `fabric.addMods`.
 
 ## 7. Who reads each file
 
@@ -272,7 +272,7 @@ Most people end up with two or three instances for the reasons below, and each o
 | importing a modpack | the import forces isolation under `.launcher/<instance id>/` | layer settings from the pack do not apply, so put FLF mods into the instance directory |
 | testing several saves in one instance | one instance, switching saves | do not copy a whole instance for a save; a missing save is a path problem, not a mod problem |
 
-Two habits help: when switching instances, confirm that `--gameDir` and `-Dflf.home` point at the instance you mean, and name instances so you can tell them apart, because locating by name beats reinstalling.
+Two habits help: when switching instances, confirm that `--gameDir` points at that instance's `.hmcl`, `-Dflfhmcl.gameDir` points at its `.minecraft`, and `-Dflf.home` is that instance's private runtime; and name instances so you can tell them apart, because locating by name beats reinstalling.
 
 ## 14. Ten-row troubleshooting table
 

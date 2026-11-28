@@ -88,7 +88,7 @@ Recommended: read every warning, note which mod and which target class, then cli
 
 Check four things in order: is the jar inside a directory covered by `fabric.addMods`; did the `Loading N mods:` count in the log grow by one; is there a duplicate mod id; does the page functionality need `flf-ui-api`, which is not installed.
 
-Also keep the two directory kinds apart: jars in `.minecraft/mods` are game mods and never load into the HMCL process; only jars in the FLF mod directory are loaded by Fabric on the HMCL side. A `@Mixin target ... was not found` line means the mod loaded but its injection target does not exist in this HMCL version.
+Also keep the two directory kinds apart: jars in `.minecraft/mods` are game mods and never load into the HMCL process; only jars in the FLF mod directory (or in the `<gameDir>/mods` folder Fabric scans, that is `.hmcl/mods`) are loaded by Fabric on the HMCL side. A `@Mixin target ... was not found` line means the mod loaded but its injection target does not exist in this HMCL version.
 
 ## How to satisfy a missing mod dependency
 
@@ -133,8 +133,8 @@ Three kinds, kept apart on purpose:
 
 | File | Location | Content |
 |---|---|---|
-| Instance log | `logs/latest.log` in the instance directory | The full HMCL and Fabric startup record; the main battlefield |
-| Launcher log | the `logs` directory under the HMCL configuration directory | HMCL's own actions, independent of instances |
+| Instance log | `.hmcl/logs/latest.log` in the instance (HMCL working directory, `--gameDir`) | The full HMCL and Fabric startup record; the main battlefield |
+| Launcher log | `logs/launcher.log` under `flf.home` | FLFHMCLauncher's own actions, independent of instances |
 | Crash report | `crash-report/` under the HMCL configuration directory | `flfhmcl-crash-<timestamp>.txt` with versions, instance, Java, system properties, and the full stack trace |
 
 Messages in the early window are a summary, and the lines at the bottom are often cut off; the full record is always in the log file. When no window can appear, or `none` is set, Agent output goes to standard output, so redirect the launch script into a file to keep it.

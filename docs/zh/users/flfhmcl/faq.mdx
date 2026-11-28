@@ -88,7 +88,7 @@ flowchart TD
 
 按顺序核对四件事：jar 是否在 `fabric.addMods` 覆盖的目录里；启动日志的 `Loading N mods:` 数量有没有比之前多一；有没有重复 mod id；页面类功能是否缺 `flf-ui-api`。
 
-还要注意两类目录不能混用：放进 `.minecraft/mods` 的是游戏模组，它们不会加载进 HMCL 进程；只有落到 FLF 模组目录的 jar 才会被 HMCL 侧的 Fabric 加载。日志里出现 `@Mixin target ... was not found`，说明模组装上了但注入目标类在当前 HMCL 版本不存在。
+还要注意两类目录不能混用：放进 `.minecraft/mods` 的是游戏模组，它们不会加载进 HMCL 进程；只有落到 FLF 模组目录（或 Fabric 扫描的 `<gameDir>/mods`，即 `.hmcl/mods`）的 jar 才会被 HMCL 侧的 Fabric 加载。日志里出现 `@Mixin target ... was not found`，说明模组装上了但注入目标类在当前 HMCL 版本不存在。
 
 ## 模组依赖缺失怎么补
 
@@ -133,8 +133,8 @@ flowchart TD
 
 | 文件 | 位置 | 内容 |
 |---|---|---|
-| 实例日志 | 实例目录下 `logs/latest.log` | HMCL 与 Fabric 的完整启动记录，主战场 |
-| 启动器日志 | HMCL 配置目录下的 `logs` | HMCL 自身的操作记录，与实例无关 |
+| 实例日志 | 实例的 `.hmcl/logs/latest.log`（HMCL 工作目录，`--gameDir`） | HMCL 与 Fabric 的完整启动记录，主战场 |
+| 启动器日志 | `<flf.home>` 下的 `logs/launcher.log` | FLFHMCLauncher 自身的操作记录，与实例无关 |
 | 崩溃报告 | HMCL 配置目录下的 `crash-report/` | `flfhmcl-crash-时间戳.txt`，含版本、实例、Java、系统属性与完整堆栈 |
 
 早期窗口里的消息只是摘要，写到窗口底部的那几行常常被截断；完整内容一定在日志文件里。窗口打不开、或者设置了 `none` 时，Agent 的输出落在标准输出，用启动脚本重定向到文件即可保留。

@@ -98,14 +98,14 @@ flowchart LR
 │  ├─ instances/<实例 id>/       ← 旧版清单位置，只做兼容读取
 │  ├─ logs/launcher.log          ← 启动器自己的日志
 │  └─ crash-report/              ← 启动器侧崩溃报告
-├─ .minecraft/                   ← -Dflfhmcl.gameDir：游戏数据目录
+├─ .minecraft/                   ← -Dflfhmcl.gameDir：Minecraft 实例目录（世界、游戏模组）
 │  ├─ mods/                      ← 游戏模组
 │  ├─ versions/<版本>/           ← 版本 JSON 与游戏 jar
 │  ├─ libraries/                 ← 游戏库；Agent 找不到库时也会回退到这里
 │  ├─ saves/  config/  resourcepacks/  shaderpacks/
 │  ├─ logs/latest.log            ← 游戏与 Agent 共用的日志
 │  └─ crash-reports/
-├─ .hmcl/                        ← HMCL 全局配置与 JavaFX 依赖缓存
+├─ .hmcl/                        ← --gameDir：HMCL 工作目录（账号、设置、实例列表、日志与 mods/ 扫描）
 └─ .launcher/<实例 id>/          ← 隔离实例专属的 .minecraft 与 .hmcl
 ```
 
@@ -119,7 +119,7 @@ flowchart TD
     L2 --> T2["点启动游戏之后生效"]
 ```
 
-两处容易看错：`.flfhmcl` 的位置由 `-Dflf.home` 决定，用启动器安装时可能在启动器根目录而非实例根目录；隔离实例的游戏目录在 `.launcher/<实例 id>/` 下，那里的 `.minecraft` 才是 `--gameDir` 的值。树里的 `<实例 id>` 就是目录名：实例带 UUID 时用 UUID，否则用实例 id 本身。
+两处容易看错：`.flfhmcl` 的位置由 `-Dflf.home` 决定，用启动器安装时可能在启动器根目录而非实例根目录；隔离实例的 Minecraft 目录在 `.launcher/<实例 id>/` 下，那里的 `.minecraft` 才是 `-Dflfhmcl.gameDir` 的值，而 Fabric 的 `--gameDir` 始终指向该实例的 `.hmcl`。树里的 `<实例 id>` 就是目录名：实例带 UUID 时用 UUID，否则用实例 id 本身。Fabric 的 `mods/` 扫描目录是 `<gameDir>/mods`（即 `.hmcl/mods`）；FLF 模组仍从 `.flfhmcl/mods/<uuid>` 经 `fabric.addMods` 加载。
 
 ## 七、谁读取哪个文件
 
@@ -272,7 +272,7 @@ flowchart TD
 | 导入整合包 | 导入后强制隔离，落在 `.launcher/<实例 id>/` | 包里的层设置不生效，FLF 模组装进实例自己的目录 |
 | 一个实例多份存档测试 | 一个实例，切换存档 | 不要为存档复制整份实例，读不到是路径问题不是模组问题 |
 
-两条经验：切换实例时确认 `--gameDir` 与 `-Dflf.home` 指向的是这一个实例；给实例起能看懂的名字，靠名字定位比重装快。
+两条经验：切换实例时确认 `--gameDir` 指向该实例的 `.hmcl`、`-Dflfhmcl.gameDir` 指向该实例的 `.minecraft`，并确认 `-Dflf.home` 是该实例的私有运行时；给实例起能看懂的名字，靠名字定位比重装快。
 
 ## 十四、十条故障排查表
 

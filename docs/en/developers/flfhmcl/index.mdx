@@ -231,15 +231,17 @@ Before debugging a class-loading problem, decide which layer should own the clas
 A minimal directory layout to compare against the table above:
 
 ```text
-<working dir>/
+<instance root>/
 ├─ FLFHMCL-2.1.8.jar        -javaagent, joins the system layer
 ├─ libraries/               appended to the system layer (Fabric, Mixin, ASM, Log4j, JavaFX)
 ├─ runtime/hmcl/HMCL-3.17.2.jar   joins the Knot layer after unlock
-├─ mods/                    mods directory and jars referenced by fabric.addMods
-└─ .hmcl/crash-report/      crash reports
+├─ .hmcl/                   --gameDir: HMCL working directory
+│  ├─ mods/                 mods Fabric scans under <gameDir>/mods
+│  └─ crash-report/         crash reports
+└─ .minecraft/              -Dflfhmcl.gameDir: the Minecraft instance directory
 ```
 
-Jars in `libraries/` sit on the system layer, while the HMCL jar and `mods/` sit on the Knot layer. That is why a mod can `import javafx.*` directly, yet HMCL classes only accept Mixin injection after they join the Knot layer.
+Jars in `libraries/` sit on the system layer, while the HMCL jar and `.hmcl/mods` sit on the Knot layer. That is why a mod can `import javafx.*` directly, yet HMCL classes only accept Mixin injection after they join the Knot layer. Fabric's `--gameDir` is HMCL's working directory (`<instance>/.hmcl`), so the `mods/` it scans is `.hmcl/mods`; FLF mods still load from `.flfhmcl/mods/<uuid>` through `fabric.addMods`.
 
 Duplicate mods are handled on three levels:
 
@@ -290,7 +292,7 @@ Five steps actually happen between launch and a chosen provider:
 
 1. Fabric Loader uses `ServiceLoader` to read the two classes from `META-INF/services` and calls them in declaration order;
 2. each provider gets `getGameId` and `isEnabled` first, then `locateGame`;
-3. `locateGame` parses `--gameDir` and `--hmclMainClass`, scans the explicit jar and the classpath, and records the jar list once a signature class matches;
+3. `locateGame` parses `--gameDir` (HMCL's working directory, that is `<instance>/.hmcl`) and `--hmclMainClass`, scans the explicit jar and the classpath, and records the jar list once a signature class matches;
 4. on a hit it detects the main class and version, sets `flfhmcl.hmclVersion`, installs the Mixin warning watcher, and runs the early mod compatibility scan;
 5. if every provider returns `false`, Fabric throws the "no provider could locate its game" error, and both failure lines are present in the log.
 
@@ -374,7 +376,7 @@ Crash reports come from `CrashReporterMixin` injecting into HMCL's `CrashReporte
 |---|---|
 | File name | `flfhmcl-crash-yyyyMMdd-HHmmss.txt` |
 | Directory | `crash-report` under `-Dhmcl.home`, otherwise `~/.hmcl/crash-report` |
-| Contents | time, FLFHMCL version, instance, profile, gameDir, thread, Java and OS, stack trace, all system properties |
+| Contents | time, FLFHMCL version, instance, profile, Minecraft instance directory (`flfhmcl.gameDir`), thread, Java and OS, stack trace, all system properties |
 | Behaviour | write the report, call registered `FLFCrashHandler`s, then `System.exit(1)` |
 | Caveat | the native HMCL crash window is replaced; system properties may contain paths and user names, so redact before sharing |
 

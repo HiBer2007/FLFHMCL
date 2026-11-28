@@ -67,7 +67,7 @@ Configuration files are read in order; the first one that exists wins:
 <FLF home>/flfhmcl.json
 ```
 
-`<FLF home>` comes from `flf.home` and defaults to `<game dir>/.flfhmcl`. Only two string keys are recognized: `language` and `earlyDisplay`. A wrong value type or broken JSON falls back silently instead of reporting an error.
+`<FLF home>` comes from `flf.home`: set it explicitly to `<instance>/.flfhmcl`; when unset the Agent falls back to `<flfhmcl.gameDir>/.flfhmcl`, then to `./.flfhmcl`. Only two string keys are recognized: `language` and `earlyDisplay`. A wrong value type or broken JSON falls back silently instead of reporting an error.
 
 | Property | Default | Effect |
 |---|---|---|
@@ -75,7 +75,7 @@ Configuration files are read in order; the first one that exists wins:
 | `flf.earlyDisplay` | `auto` | Early-window backend: `auto`, `swing`, `lwjgl`, `glfw`, `sdl`, `none`/`off` |
 | `flf.earlyDisplay.exe` | empty | Path to a native early-window executable; only meaningful in packages that ship the native implementation |
 | `flf.modsDir` | parent of the first jar in `fabric.addMods`, else `./mods` | Directory opened by the "Open Mods Folder" button on the diagnostics page |
-| `flf.home` | `<game dir>/.flfhmcl` | FLF home; `libraries`, `profile`, `instances`, and `config` derive from it |
+| `flf.home` | empty; falls back to `<flfhmcl.gameDir>/.flfhmcl`, then `./.flfhmcl` (set `<instance>/.flfhmcl` explicitly) | FLF home; `libraries`, `profile`, `instances`, and `config` derive from it |
 | `flf.libraries.dir` | `libraries/` next to the Agent, then `./libraries`, `build/libraries` | Explicit library directories, separated by semicolons |
 | `flf.loader.version` | empty | Register only the named `fabric-loader` version and skip other jars |
 | `flf.profile` | empty | Instance profile directory to read `mclhr.json` from |
@@ -84,7 +84,7 @@ Configuration files are read in order; the first one that exists wins:
 | `flf.hmcl.jar` | empty, falls back to `fabric.gameJarPath` | Explicit HMCL jar when starting through Knot directly |
 | `flf.knot.direct` | `false` | When `true`, the entry class is not intercepted and `main` is not rewritten; for controlled experiments only |
 | `flfhmcl.hmclMainClass` | `org.jackhuang.hmcl.Launcher` | HMCL main class handed to Fabric Loader |
-| `flfhmcl.gameDir` | current working directory | Game directory passed to Knot and the base for `flf.home` |
+| `flfhmcl.gameDir` | current working directory | Minecraft instance directory (`<instance>/.minecraft`) used by the Agent to locate libraries and launch config; not the same value as Fabric's `--gameDir` |
 | `flfhmcl.debug` | `false` | Enables the Agent's own DEBUG output |
 | `flfhmcl.legacy.title` | `true` | Whether HMCL 2.x window titles get the modified marker |
 | `flfhmcl.legacy.initMods` | `false` | Whether mod initialization runs under HMCL 2.x |

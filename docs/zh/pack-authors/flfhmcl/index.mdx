@@ -15,13 +15,13 @@ FLFHMCL 是 HMCL 的 Fabric 运行时。整合包作者需要把 Agent 与匹配
 
 ```mermaid
 graph TD
-    ROOT["MyPack/：--gameDir 实例工作目录"]
+    ROOT["MyPack/：整合包根目录（实例根）"]
     ROOT --> AGENT["FLFHMCL-2.1.8.jar<br/>-javaagent、-cp、fabric.addMods 都指向它"]
     ROOT --> LIBS["libraries/<br/>premain 阶段注册的依赖，必须与 Agent 同级"]
     ROOT --> HMCLJAR["runtime/hmcl/HMCL-3.17.2.jar<br/>只由 -Dflf.hmcl.jar 指向，不进 -cp"]
-    ROOT --> HOME[".flfhmcl/<br/>-Dflf.home 私有工作区"]
-    ROOT --> MC[".minecraft/<br/>世界与游戏模组"]
-    ROOT --> HMCLCFG[".hmcl/<br/>HMCL 全局配置与 JavaFX 缓存"]
+    ROOT --> HOME[".flfhmcl/<br/>-Dflf.home：FLFHMCL 私有运行时"]
+    ROOT --> MC[".minecraft/<br/>-Dflfhmcl.gameDir：Minecraft 实例目录"]
+    ROOT --> HMCLCFG[".hmcl/<br/>--gameDir：HMCL 工作目录，Fabric 扫描 mods/"]
     ROOT --> DIAG["logs/ 与 crash-report/<br/>排错第一现场，不随包发布"]
     ROOT --> SCRIPT["start.bat<br/>每实例一份，以相对路径展开"]
     HOME --> HLIB["libraries/<br/>共享库仓"]
@@ -33,10 +33,10 @@ graph TD
 
 ## 一、包内目录结构
 
-整合包里只有两个锚点决定其余一切：启动命令里的 `--gameDir` 决定实例工作目录，`-Dflf.home` 决定 Agent 自己的私有目录（缺省为 `<gameDir>/.flfhmcl`）。先把这两个位置钉死，文件放哪里就没有歧义。
+整合包里有三个锚点决定其余一切：`--gameDir` 指向 HMCL 的工作目录（`<实例>/.hmcl`，也是 Fabric 扫描 `mods/` 的位置）；`-Dflfhmcl.gameDir` 指向 Minecraft 实例目录（`<实例>/.minecraft`）；`-Dflf.home` 指向 FLFHMCL 私有运行时（推荐 `<实例>/.flfhmcl`）。三者互不重叠，先把它们钉死，文件放哪里就没有歧义。Fabric 的目录扫描是 `<gameDir>/mods`（即 `.hmcl/mods`），FLF/HMCL 模组则由启动器写入 `-Dfabric.addMods`，源目录是 `.flfhmcl/mods/<uuid>`。
 
 ```text
-MyPack/                                   ← --gameDir，实例工作目录
+MyPack/                                   ← 整合包根目录（实例根）
 ├─ FLFHMCL-2.1.8.jar                      ← Agent：-javaagent、-cp、fabric.addMods 都指向它
 ├─ libraries/                             ← Agent 在 premain 阶段注册的依赖，必须与 Agent jar 同级
 │  ├─ fabric-loader-0.19.3.jar            ← Knot、模组发现、依赖解析
@@ -59,9 +59,9 @@ MyPack/                                   ← --gameDir，实例工作目录
 │  ├─ mods/<uuid>/                        ← 本实例要加载的 FLF 模组
 │  ├─ profile/<uuid>/mclhr.json           ← 实例库清单（库坐标 + SHA-1），由启动器生成
 │  └─ config/flfhmcl.json                 ← 早期窗口语言、后端等可选配置
-├─ .minecraft/                            ← 游戏数据；游戏模组仍放 .minecraft/mods
-├─ .hmcl/                                 ← HMCL 全局配置与 JavaFX 依赖缓存
-├─ logs/latest.log                        ← 启动日志；诊断窗口「打开日志文件」指向这里
+├─ .minecraft/                            ← -Dflfhmcl.gameDir：Minecraft 实例目录；游戏模组在 .minecraft/mods
+├─ .hmcl/                                 ← --gameDir：HMCL 工作目录；Fabric 扫描 .hmcl/mods
+├─ logs/latest.log                        ← 启动器日志或重定向输出；HMCL 启动日志在 .hmcl/logs/latest.log
 └─ crash-report/                          ← 崩溃报告
 ```
 
@@ -71,9 +71,9 @@ MyPack/                                   ← --gameDir，实例工作目录
 | `libraries/` | Agent 的 `premain` | ✅ | 编译期与运行期共用同一份依赖集；缺了报 `libraries/ NOT FOUND` |
 | `HMCL-<ver>.jar` | `-Dflf.hmcl.jar` → `HMCLGameProvider` | ✅ | 被识别为 Fabric 的「游戏」，在 `unlockClassPath()` 之后进入 KnotClassLoader |
 | `.flfhmcl/libraries/` | mclhr | 建议 | 多实例共享库仓，可用 `-Dflf.libraries.dir` 指到别处 |
-| `.flfhmcl/mods/<uuid>/` | 启动器 → `fabric.addMods` | 建议 | 与游戏模组分开，避免把 FLF 模组塞进 `.minecraft/mods` |
+| `.flfhmcl/mods/<uuid>/` | 启动器 → `fabric.addMods` | 建议 | 与游戏模组分开；FLF 模组走 `fabric.addMods`，不依赖 `.hmcl/mods` 扫描 |
 | `.flfhmcl/profile/<uuid>/mclhr.json` | Agent 的 `instanceManifest()` | 可选 | 让 Agent 按清单解析库；缺失时回退扫描 `libraries/` |
-| `.minecraft/`、`.hmcl/` | HMCL | ✅ | HMCL 自己的实例与全局配置，FLFHMCL 不做改动 |
+| `.minecraft/`、`.hmcl/` | HMCL | ✅ | `.minecraft/` 是 HMCL 启动的 Minecraft 实例；`.hmcl/` 是 HMCL 自身工作目录（`--gameDir`） |
 | `logs/`、`crash-report/` | HMCL、Agent 诊断窗口 | 自动 | 排错的第一现场，不要打进发布包 |
 
 两条硬规则。第一，`libraries/` 必须与 Agent jar 同级：Agent 用它自己 code source 的父目录去找 `libraries/`，找不到才回退到当前工作目录和 `build/libraries`，所以把 Agent 放进子目录时，要么在同级带一份库目录，要么显式给出 `-Dflf.libraries.dir`。第二，同一个目录里只允许出现一个 Agent 版本：多版本共存时，同一个 mod id 会出现两份，日志里就会出现「重复 mod id，已跳过」。
@@ -133,6 +133,7 @@ java ^
   -Dflf.home="%ROOT%.flfhmcl" ^
   -Dflf.libraries.dir="%ROOT%libraries" ^
   -Dflf.instance=MyPack-3.17.2 ^
+  -Dflfhmcl.gameDir="%ROOT%.minecraft" ^
   -Dflf.knot.direct=true ^
   -Dflf.hmcl.jar="%HMCL%" ^
   "-Dfabric.addMods=%AGENT%" ^
@@ -140,7 +141,7 @@ java ^
   -javaagent:"%AGENT%" ^
   -cp "%AGENT%" ^
   net.fabricmc.loader.impl.launch.knot.KnotClient ^
-  --gameDir "%ROOT%." ^
+  --gameDir "%ROOT%.hmcl" ^
   --hmclMainClass org.jackhuang.hmcl.Launcher
 ```
 
@@ -149,7 +150,7 @@ java ^
 1. `-D`、`-javaagent`、`-cp` 全部写在主类之前；主类之后的一切都是 KnotClient 的程序参数，最终会被当成 HMCL 自己的参数；
 2. `-javaagent` 必须在主类之前——JVM 只在启动阶段读 agent，写在后面等于没写；
 3. `-cp` 里只放 Agent jar；HMCL jar 用 `-Dflf.hmcl.jar` 传，塞进 `-cp` 会让 HMCL 先被系统类加载器加载，Mixin 反而失效；
-4. `--gameDir` 决定 `mods/` 扫描目录和 `flf.home` 的默认位置，写错就会「启动成功但一个模组都没有」。
+4. `--gameDir` 指向 HMCL 的工作目录（`%ROOT%.hmcl`），Fabric 在它下面的 `mods/` 扫描模组；`-Dflfhmcl.gameDir` 指向 `%ROOT%.minecraft`，供 Agent 定位 Minecraft 实例。前者写错会「启动成功但一个模组都没有」，后者写错会让库与启动清单落到错误的实例。
 
 | 参数 | 必需 | 作用 |
 |---|---|---|
@@ -158,8 +159,9 @@ java ^
 | `-Dflf.hmcl.jar=<jar>` | ✅（Knot 直启） | 直启时 classpath 里没有 HMCL，靠它定位 |
 | `-Dfabric.addMods=<list>` | ✅ | 至少包含 Agent 自己，规则见下一节 |
 | `-cp <agent.jar>` | ✅ | 主类与 Fabric 的 bootstrap 依赖来自 Agent 一侧 |
-| `--gameDir <dir>`、`--hmclMainClass <cls>` | 建议 | 实例目录；主类默认 `org.jackhuang.hmcl.Launcher` |
-| `-Dflf.home=<dir>` | 建议 | Agent 私有目录，缺省 `<gameDir>/.flfhmcl` |
+| `--gameDir <dir>`、`--hmclMainClass <cls>` | 建议 | HMCL 工作目录（`<实例>/.hmcl`）；主类默认 `org.jackhuang.hmcl.Launcher` |
+| `-Dflf.home=<dir>` | 建议 | FLFHMCL 私有运行时目录，推荐 `<实例>/.flfhmcl`；未设置时代码回退到 `<flfhmcl.gameDir>/.flfhmcl` |
+| `-Dflfhmcl.gameDir=<dir>` | 建议 | Minecraft 实例目录（`<实例>/.minecraft`），Agent 据此定位库与启动配置 |
 | `-Dflf.libraries.dir=<dir>` | 建议 | 指定库目录，多仓用 `;` 分隔（不是 `:`） |
 | `-Dflf.instance=<id>` | 建议 | 实例标识，写进崩溃报告，也用于定位 `profile/<id>/mclhr.json` |
 | `-Dflf.profile=<dir>` | 可选 | 直接指定含 `mclhr.json` 的目录 |
@@ -204,7 +206,7 @@ rem 之后把 "-Dfabric.addMods=%ADDMODS%" 作为一个整体参数传给 java
 | Linux 上仍用 `;` 分隔 | 整串被当成一个不存在的路径，模组全部不加载 | 用 `:`，或统一改成目录条目 |
 | 值里夹引号，或含空格却未整体引用 | 参数被切成多个 token，后面的路径全丢 | 整个 `-D...=` 加双引号，路径内部不再加 |
 | 只写相对路径 | 换工作目录后全部失效 | 用 `%~dp0` 展开成绝对路径 |
-| 模组放在 `<gameDir>/mods` 之外却没列进来 | 静默不加载，没有任何报错 | 要么放进 `mods/` 让 Loader 自己扫，要么逐个列进清单 |
+| 模组放在 `fabric.addMods` 与 `<gameDir>/mods`（即 `.hmcl/mods`）之外 | 静默不加载，没有任何报错 | 要么放进 `.hmcl/mods` 让 Loader 自己扫，要么逐个列进清单 |
 | 把 HMCL jar 也列进来 | 重复加载或版本冲突 | HMCL 只走 `-Dflf.hmcl.jar` |
 | 沿用上一次生成的缓存列表 | 增删模组不生效 | 用目录条目，或每次启动重新生成 |
 
@@ -369,7 +371,7 @@ sequenceDiagram
 
     V->>A: -javaagent 与 -cp 都指向同一个 Agent jar
     A->>A: 注册 libraries/，拦截 HMCL 入口类
-    A->>K: 交出控制权，--gameDir 固定实例目录
+    A->>K: 交出控制权，--gameDir 指向该实例的 .hmcl
     K->>K: 按 -Dfabric.addMods 装载 Agent 与实例模组
     K->>P: 发现 GameProvider
     P->>P: 用 -Dflf.hmcl.jar 定位 HMCL，不进 -cp

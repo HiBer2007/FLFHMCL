@@ -1,0 +1,34 @@
+{
+  "current": "2.1.8",
+  "versions": [
+    {
+      "id": "2.1.8",
+      "label": "FLFHMCL 2.1.8",
+      "status": "current",
+      "ref": "docs/bilingual",
+      "docsPath": "docs",
+      "locales": ["zh", "en"]
+    },
+    {
+      "id": "2.1.7",
+      "label": "FLFHMCL 2.1.7",
+      "status": "archived",
+      "ref": "docs-2.1.7",
+      "docsPath": "docs",
+      "locales": ["zh", "en"]
+    },
+    {
+      "id": "2.1.6",
+      "label": "FLFHMCL 2.1.6",
+      "status": "archived",
+      "ref": "docs-2.1.6",
+      "docsPath": "docs",
+      "locales": ["zh", "en"]
+    }
+  ],
+  "convention": {
+    "currentRef": "docs/bilingual",
+    "archiveRefPattern": "docs-<version>",
+    "semantics": "Historical versions are Git refs, never copied over current pages."
+  }
+}

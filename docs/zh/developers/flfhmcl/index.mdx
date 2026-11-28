@@ -231,15 +231,17 @@ sequenceDiagram
 一个最小目录布局可以对照上面的三层表：
 
 ```text
-<工作目录>/
+<实例根>/
 ├─ FLFHMCL-2.1.8.jar        -javaagent，进入系统层
 ├─ libraries/               追加到系统层（Fabric、Mixin、ASM、Log4j、JavaFX）
 ├─ runtime/hmcl/HMCL-3.17.2.jar   解锁后进入 Knot 层
-├─ mods/                    mods 目录与 fabric.addMods 指向的 jar
-└─ .hmcl/crash-report/      崩溃报告
+├─ .hmcl/                   --gameDir：HMCL 工作目录
+│  ├─ mods/                 Fabric 在 <gameDir>/mods 下扫描的模组
+│  └─ crash-report/         崩溃报告
+└─ .minecraft/              -Dflfhmcl.gameDir：Minecraft 实例目录
 ```
 
-`libraries/` 里的 jar 在系统层，HMCL jar 与 `mods/` 在 Knot 层；这也是为什么 mod 能直接 `import javafx.*`，却只有在 HMCL 类进入 Knot 层之后才能被 Mixin 注入。
+`libraries/` 里的 jar 在系统层，HMCL jar 与 `.hmcl/mods` 在 Knot 层；这也是为什么 mod 能直接 `import javafx.*`，却只有在 HMCL 类进入 Knot 层之后才能被 Mixin 注入。Fabric 的 `--gameDir` 是 HMCL 的工作目录（`<实例>/.hmcl`），所以它扫描的 `mods/` 是 `.hmcl/mods`；FLF 模组仍由 `fabric.addMods` 从 `.flfhmcl/mods/<uuid>` 加载。
 
 重复 mod 的处理分三层：
 
@@ -290,7 +292,7 @@ HMCL 2.x 与 3.x 是两个不同的代码库。Agent 提供两个 `GameProvider`
 
 1. Fabric Loader 用 `ServiceLoader` 读取 `META-INF/services` 中的两个类，按声明顺序调用；
 2. 对每个 Provider 先调 `getGameId` 与 `isEnabled`，再调 `locateGame`；
-3. `locateGame` 解析 `--gameDir`、`--hmclMainClass`，扫描显式 jar 与 classpath，命中特征类后记录 jar 列表；
+3. `locateGame` 解析 `--gameDir`（HMCL 工作目录，即 `<实例>/.hmcl`）与 `--hmclMainClass`，扫描显式 jar 与 classpath，命中特征类后记录 jar 列表；
 4. 命中后探测主类与版本，写 `flfhmcl.hmclVersion`，安装 Mixin 警告监听并做 mod 兼容性预检查；
 5. 全部 Provider 都返回 `false` 时，Fabric 抛出“没有一个 Provider 能定位游戏”，此时日志里一定同时出现两行失败原因。
 
@@ -374,7 +376,7 @@ flowchart TD
 |---|---|
 | 文件名 | `flfhmcl-crash-yyyyMMdd-HHmmss.txt` |
 | 目录 | `-Dhmcl.home` 下的 `crash-report`，否则 `~/.hmcl/crash-report` |
-| 内容 | 时间、FLFHMCL 版本、实例、profile、gameDir、线程、Java 与操作系统、堆栈、全部系统属性 |
+| 内容 | 时间、FLFHMCL 版本、实例、profile、Minecraft 实例目录（`flfhmcl.gameDir`）、线程、Java 与操作系统、堆栈、全部系统属性 |
 | 行为 | 写报告、调用注册的 `FLFCrashHandler`、`System.exit(1)` |
 | 注意 | 接管后不再显示 HMCL 原生崩溃窗口；系统属性可能含路径与用户名，外发前先脱敏 |
 
