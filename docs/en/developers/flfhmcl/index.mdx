@@ -9,7 +9,25 @@ toc: true
 
 FLFHMCL is a JVM `-javaagent` that intercepts HMCL's main class at `premain` and hands control to Fabric Loader's Knot. HMCL is declared as a Fabric GameProvider, so ordinary Fabric mods can load inside HMCL and extend it with Mixin.
 
-> 📷 Suggested image: JVM startup sequence from premain to KnotClient, HMCLGameProvider, and the HMCL main window. (image pending)
+```mermaid
+flowchart TD
+    A["JVM starts: -javaagent FLFHMCL jar"] --> B["premain: register libraries and JavaFX, start Early Display"]
+    B --> C["addTransformer intercepts the HMCL entry class"]
+    C --> D["KnotClient.main(gameDir, hmclMainClass)"]
+    D --> E["ServiceLoader tries both GameProviders in declaration order"]
+    E --> F["locateGame: scan jars and classpath, detect main class and version"]
+    F --> G["set flfhmcl.hmclVersion; Knot resolves mods and applies Mixin"]
+    G --> H["launch: wait for the Mixin warning page confirmation"]
+    H --> I["daemon FLF-ModInitializer waits for the JavaFX toolkit"]
+    H --> J["reflective call to the HMCL main class"]
+    J --> K["HMCL starts JavaFX, main window appears"]
+    I --> L["run mod entrypoints on the FX thread once the toolkit is ready"]
+    L --> M["awaitMainWindow polls the main window every 200 ms"]
+    K --> M
+    M --> N["Early Display complete(): print Loading Done! and close"]
+    N --> O["the JVM exits after the main window closes"]
+    E -.-> P["HMCL2GameProvider: legacy Swing, complete() before the old main class"]
+```
 
 ## 1. Modules
 
@@ -100,7 +118,19 @@ Use testbed for real startup verification.
 - modifying upstream HMCL;
 - relying on outdated documentation.
 
-> 📷 Suggested image: Agent startup log and Early Display close timing side by side. (image pending)
+```mermaid
+flowchart LR
+    subgraph GOOD[Correct close path]
+        G1["complete() calls Timer.stop() then dispose()"] --> G2["log: Loading Done! (0 min, 3 s)"]
+        G2 --> G3["window disappears, no thread survives"]
+        G3 --> G4["the JVM ends with the main window, exit code 0"]
+    end
+    subgraph BAD[Path that misses stop]
+        B1["dispose() alone, the 50 ms repaint Timer keeps running"] --> B2["the same Loading Done! line appears"]
+        B2 --> B3["a non-daemon Timer thread holds the JVM open"]
+        B3 --> B4["window is gone but the process lingers and must be killed"]
+    end
+```
 
 > FLF API is an independent project; external components such as NSum/SSO are outside this page.
 
@@ -159,7 +189,27 @@ Shutdown has three distinct branches:
 - exiting from a diagnostic page: the exit flag is set, `System.exit(1)` runs, and `halt(1)` forces the process down if it has not finished within 400 milliseconds;
 - an uncaught crash: `CrashBridge` writes the report and calls `System.exit(1)`; main-window detection and Early Display no longer run.
 
-> 📷 Suggested image: startup log from one run, annotated with premain, HMCL discovery, Early Display, and Loading Done. (image pending)
+```mermaid
+sequenceDiagram
+    autonumber
+    participant L as stdout startup log
+    Note over L: the agent writes stdout only, logs/latest.log appears once Fabric takes over
+    Note over L: Stage 1 · premain and Early Display
+    L->>L: premain() invoked, args=...
+    L->>L: Early Display: SwingEarlyDisplay
+    L->>L: Registered N JavaFX jars via mclhr.
+    L->>L: premain() done. Awaiting class load...
+    Note over L: Stage 2 · intercept the entry class and hand over to Knot
+    L->>L: Intercepted org.jackhuang.hmcl.Main — bootstrapping Fabric Loader...
+    Note over L: Stage 3 · locate HMCL
+    L->>L: HMCLGameProvider: launching HMCL via KnotClassLoader
+    L->>L: HMCLGameProvider: game located, main class = ..., jars = N
+    Note over L: Stage 4 · mod entrypoints
+    L->>L: HMCLGameProvider: entrypoint summary (N mods, 0 failures)
+    Note over L: Stage 5 · main window and shutdown
+    L->>L: Loading Done! (0 min, 3 s)
+    L->>L: Fabric Loader returned. (after HMCL exits)
+```
 
 ## 11. Class loading and classpath: three layers
 
@@ -288,7 +338,23 @@ stateDiagram-v2
 - The progress page draws at most 4 sub-meters and 4 message lines; extras keep updating invisibly. `push` returns `null` on a windowless backend, so callers must null-check it or risk a `NullPointerException`.
 - The root bar is always an indeterminate animation while only sub-meters carry real percentages. If a sub-meter never moves, check whether the stage calls `meter.setAbsolute` before blaming the rendering.
 
-> 📷 Suggested image: Early Display error page (red) and warning page (deep yellow) side by side, with the four buttons labelled. (image pending)
+```mermaid
+flowchart TD
+    T["Diagnostic source"] --> E0["fail() or incompatible(): failed pre-check, startup error"]
+    T --> W0["MixinWarningWatcher: catches a Mixin injection failure"]
+    E0 --> EP["Error page (dark red) · title Error loading mods<br/>shows the error count"]
+    W0 --> WP["Warning page (deep yellow) · title Mod loading warnings<br/>shows the warning count and the continue hint"]
+    EP --> EB1["Open Mods Folder"]
+    EP --> EB2["Open log file"]
+    EP --> EB3["Open crash report"]
+    EP --> EB4["Exit FLFHMCL (or ESC) → exitProcess(1)"]
+    WP --> WB1["Continue to HMCL → releases startup"]
+    WP --> WB2["Open log file"]
+    WP --> WB3["Exit FLFHMCL → exitProcess(1)"]
+    EP --> HOLD["user does nothing → holdForDiagnostics() blocks"]
+    style EP fill:#7f1d1d,color:#ffffff
+    style WP fill:#8a6d00,color:#ffffff
+```
 
 ## 14. Logging, crash reports, and exit codes
 

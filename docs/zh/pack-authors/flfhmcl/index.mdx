@@ -11,7 +11,25 @@ FLFHMCL 是 HMCL 的 Fabric 运行时。整合包作者需要把 Agent 与匹配
 
 与「安装 FLFHMCL」不同，本页假设你要把这份环境交付给别人：目录要能整包复制，版本要能一一对上，启动命令要能在别人的机器上原样跑起来，出了问题还要能凭日志判断卡在哪一层。下面按「摆目录 → 对版本 → 拼命令 → 构模组列表 → 划隔离 → 走快速启动 → 跑测试 → 发布校验 → 排错」的顺序展开，每一节都给出可以直接照抄的形态。
 
-> 📷 配图建议：整合包目录树，标注 HMCL jar、Agent、库、实例与启动脚本。（待补图）
+下图先画出整包骨架，后面各节再逐项展开：
+
+```mermaid
+graph TD
+    ROOT["MyPack/：--gameDir 实例工作目录"]
+    ROOT --> AGENT["FLFHMCL-2.1.8.jar<br/>-javaagent、-cp、fabric.addMods 都指向它"]
+    ROOT --> LIBS["libraries/<br/>premain 阶段注册的依赖，必须与 Agent 同级"]
+    ROOT --> HMCLJAR["runtime/hmcl/HMCL-3.17.2.jar<br/>只由 -Dflf.hmcl.jar 指向，不进 -cp"]
+    ROOT --> HOME[".flfhmcl/<br/>-Dflf.home 私有工作区"]
+    ROOT --> MC[".minecraft/<br/>世界与游戏模组"]
+    ROOT --> HMCLCFG[".hmcl/<br/>HMCL 全局配置与 JavaFX 缓存"]
+    ROOT --> DIAG["logs/ 与 crash-report/<br/>排错第一现场，不随包发布"]
+    ROOT --> SCRIPT["start.bat<br/>每实例一份，以相对路径展开"]
+    HOME --> HLIB["libraries/<br/>共享库仓"]
+    HOME --> HMODS["mods/uuid/<br/>本实例的 FLF 模组"]
+    HOME --> HPROF["profile/uuid/mclhr.json<br/>库坐标与 SHA-1"]
+    HOME --> HCONF["config/flfhmcl.json<br/>早期窗口与后端设置"]
+    SCRIPT -.->|"启动"| AGENT
+```
 
 ## 一、包内目录结构
 
@@ -208,7 +226,17 @@ rem 之后把 "-Dfabric.addMods=%ADDMODS%" 作为一个整体参数传给 java
 
 三条硬规则。第一，实例应各自独立 `.flfhmcl`、`.minecraft`、`.hmcl`，共享只发生在版本完全一致、且以只读方式使用的前提下。第二，Agent 永远跟着实例走，不要在实例之间共享同一个 Agent jar，否则升级一个就等于升级全部。第三，共享库仓只放只读、带校验的库，任何会被写回的文件都留在实例内部。另外，`profile` 与 `mods` 的 uuid 必须成对使用，混搭会得到「库能解析、模组不认识」这种很难查的组合。
 
-> 📷 配图建议：两个实例共享同一 `.flfhmcl/libraries`，但各自持有 Agent、mods 与 profile 的目录对比图。（待补图）
+下图把上表落成两个实例并存的形态：库仓只读共享，Agent、mods 与 profile 各自持有：
+
+```mermaid
+graph TD
+    GLIB[".flfhmcl/libraries/<br/>全局只读共享库仓"]
+    A_AGENT["实例 A 的 Agent jar（独占）"] --> A_MODS["实例 A 的 .flfhmcl/mods/uuid-A"] --> A_PROF["实例 A 的 profile/uuid-A/mclhr.json"]
+    B_AGENT["实例 B 的 Agent jar（独占）"] --> B_MODS["实例 B 的 .flfhmcl/mods/uuid-B"] --> B_PROF["实例 B 的 profile/uuid-B/mclhr.json"]
+    A_PROF -.->|"只读引用"| GLIB
+    B_PROF -.->|"只读引用"| GLIB
+    A_AGENT --x|"禁止：两个实例共用一个 Agent"| B_AGENT
+```
 
 ## 六、快速启动与动态重扫
 
@@ -328,6 +356,26 @@ Loading Done! (0 min, 4 s)
 
 再补三条与本页前面章节一致的要求：清单必须与目录内容一致（第四节）；实例之间不共享 Agent（第五节）；升级时按第二节的顺序整套替换，而不是只换一个 jar。
 
-> 📷 配图建议：整合包启动命令中 `-javaagent` 与 `fabric.addMods` 的对应关系截图。（待补图）
+发布前把启动命令里各参数的去向核对一遍，对应关系如下图：
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant V as java 启动命令
+    participant A as Agent premain
+    participant K as KnotClient
+    participant P as HMCLGameProvider
+    participant H as HMCL 主类
+
+    V->>A: -javaagent 与 -cp 都指向同一个 Agent jar
+    A->>A: 注册 libraries/，拦截 HMCL 入口类
+    A->>K: 交出控制权，--gameDir 固定实例目录
+    K->>K: 按 -Dfabric.addMods 装载 Agent 与实例模组
+    K->>P: 发现 GameProvider
+    P->>P: 用 -Dflf.hmcl.jar 定位 HMCL，不进 -cp
+    P->>H: 反射调用 HMCL 主类
+    Note over H: 日志出现 Loading Done!，此后进程由 HMCL 接管
+    Note over V,K: 同一个 Agent jar 兼任三个角色：-javaagent、-cp、fabric.addMods 第一项
+```
 
 > FLF API 与 NSum/SSO 等外部组件不在本文范围。

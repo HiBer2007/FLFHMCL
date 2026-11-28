@@ -9,7 +9,25 @@ toc: true
 
 FLFHMCL 是一个 JVM `-javaagent`，在 `premain` 阶段拦截 HMCL 主类，把控制权交给 Fabric Loader 的 Knot。HMCL 被声明为 Fabric 的 GameProvider，因此普通 Fabric mod 可以在 HMCL 中加载并用 Mixin 扩展。
 
-> 📷 配图建议：JVM 启动时序图，premain → KnotClient → HMCLGameProvider → HMCL 主窗口。（待补图）
+```mermaid
+flowchart TD
+    A["JVM 启动：-javaagent FLFHMCL jar"] --> B["premain：注册 libraries 与 JavaFX，启动 Early Display"]
+    B --> C["addTransformer 拦截 HMCL 入口类"]
+    C --> D["KnotClient.main(gameDir, hmclMainClass)"]
+    D --> E["ServiceLoader 按声明顺序尝试两个 GameProvider"]
+    E --> F["locateGame：扫描 jar 与 classpath，探测主类与版本"]
+    F --> G["写 flfhmcl.hmclVersion；Knot 解析 mods 并应用 Mixin"]
+    G --> H["launch：等待 Mixin 警告页确认"]
+    H --> I["守护线程 FLF-ModInitializer 等 JavaFX toolkit 就绪"]
+    H --> J["反射调用 HMCL 主类 main"]
+    J --> K["HMCL 启动 JavaFX，主窗口显示"]
+    I --> L["toolkit 就绪后在 FX 线程执行 mod 入口点"]
+    L --> M["awaitMainWindow 每 200 ms 轮询主窗口"]
+    K --> M
+    M --> N["Early Display complete()：打印 Loading Done! 并关窗"]
+    N --> O["主窗口关闭后 JVM 退出"]
+    E -.-> P["HMCL2GameProvider：legacy Swing，先 complete() 再调用旧主类"]
+```
 
 ## 一、模块
 
@@ -100,7 +118,19 @@ testbed 用于实际启动验证。
 - 修改 HMCL 上游；
 - 依赖旧版文档。
 
-> 📷 配图建议：Agent 启动日志与 Early Display 关闭时机的对照截图。（待补图）
+```mermaid
+flowchart LR
+    subgraph GOOD[正常关闭路径]
+        G1["complete() 先 Timer.stop() 再 dispose()"] --> G2["日志：Loading Done! (0 min, 3 s)"]
+        G2 --> G3["窗口消失，没有存活线程"]
+        G3 --> G4["JVM 随主窗口结束，退出码 0"]
+    end
+    subgraph BAD[遗漏 stop 的残留路径]
+        B1["只调用 dispose()，50 ms 重绘 Timer 仍在运行"] --> B2["日志同样出现 Loading Done!"]
+        B2 --> B3["非 daemon 的 Timer 线程拖住 JVM"]
+        B3 --> B4["窗口已消失但进程残留，只能强制结束"]
+    end
+```
 
 > FLF API 是独立项目；NSum/SSO 等外部组件不在本文范围。
 
@@ -159,7 +189,27 @@ sequenceDiagram
 - 从诊断页退出：先置退出标记，再 `System.exit(1)`，400 毫秒内没退成就由 `halt(1)` 强制结束；
 - 未捕获崩溃：`CrashBridge` 写好报告后 `System.exit(1)`，此时不会再走主窗口检测，也不会再显示 Early Display。
 
-> 📷 配图建议：一次完整启动的日志截图，按阶段标出 premain、找到 HMCL、Early Display、Loading Done。（待补图）
+```mermaid
+sequenceDiagram
+    autonumber
+    participant L as stdout 启动日志
+    Note over L: agent 阶段只写 stdout，logs/latest.log 在 Fabric 接手后才由它写入
+    Note over L: 阶段 1 · premain 与 Early Display
+    L->>L: premain() invoked, args=...
+    L->>L: Early Display: SwingEarlyDisplay
+    L->>L: Registered N JavaFX jars via mclhr.
+    L->>L: premain() done. Awaiting class load...
+    Note over L: 阶段 2 · 拦截入口并转入 Knot
+    L->>L: Intercepted org.jackhuang.hmcl.Main — bootstrapping Fabric Loader...
+    Note over L: 阶段 3 · 定位 HMCL
+    L->>L: HMCLGameProvider: launching HMCL via KnotClassLoader
+    L->>L: HMCLGameProvider: game located, main class = ..., jars = N
+    Note over L: 阶段 4 · mod 入口点
+    L->>L: HMCLGameProvider: mod 主入口点已执行（N 个，失败 0 个）
+    Note over L: 阶段 5 · 主窗口与收尾
+    L->>L: Loading Done! (0 min, 3 s)
+    L->>L: Fabric Loader returned.（HMCL 退出后）
+```
 
 ## 十一、类加载与 classpath：三层边界
 
@@ -288,7 +338,23 @@ stateDiagram-v2
 - 进度页最多绘制 4 条子进度和 4 行消息，多出来的仍在更新但不显示。`push` 在无窗口后端上返回 `null`，调用方必须判空，否则会直接抛空指针。
 - 根进度条始终是不确定态动画，子进度条才是真实百分比；如果子进度一直不动，先确认对应阶段的 `meter.setAbsolute` 是否被调用，而不是怀疑绘制。
 
-> 📷 配图建议：Early Display 红色错误页与深黄色警告页并排对照，标出四个按钮。（待补图）
+```mermaid
+flowchart TD
+    T["诊断来源"] --> E0["fail() 或 incompatible()：预检查不兼容、启动异常"]
+    T --> W0["MixinWarningWatcher：捕获 Mixin 注入失败"]
+    E0 --> EP["错误页（深红）· 标题「模组加载失败」<br/>显示错误条数"]
+    W0 --> WP["警告页（深黄）· 标题「模组加载警告」<br/>显示警告条数与可继续提示"]
+    EP --> EB1["打开模组文件夹"]
+    EP --> EB2["打开日志文件"]
+    EP --> EB3["打开崩溃报告"]
+    EP --> EB4["退出 FLFHMCL（或 ESC）→ exitProcess(1)"]
+    WP --> WB1["继续进入 HMCL → 放行启动"]
+    WP --> WB2["打开日志文件"]
+    WP --> WB3["退出 FLFHMCL → exitProcess(1)"]
+    EP --> HOLD["用户不操作 → holdForDiagnostics() 阻塞等待"]
+    style EP fill:#7f1d1d,color:#ffffff
+    style WP fill:#8a6d00,color:#ffffff
+```
 
 ## 十四、日志、崩溃报告与退出码
 

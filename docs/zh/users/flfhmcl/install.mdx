@@ -34,7 +34,14 @@ FLFHMCL 2.1.8 对 HMCL **3.14.x、3.15.x、3.16.x、3.17.x** 提供支持，当�
 
 两种方式装出来的东西是同一个 Agent，只是谁来拼启动参数不同。**不要两种同时装**，否则同一个 Agent 会被加载两次，启动时会出现两份同名模块互相覆盖。另外，安装目录最好放在当前用户有完整读写权限的位置，部分安全软件会拦截对 `Program Files` 的写入，导致依赖下载到一半失败。
 
-> 📷 配图建议：安装包解压后的目录结构，突出 `FLFHMCL-2.1.8.jar` 与 `libraries/` 处于同一层（待补图）
+```mermaid
+flowchart TD
+    R["安装目录，例如 D:\HMCL<br/>纯英文、不含空格、当前用户可写"] --> J["FLFHMCL-2.1.8.jar<br/>Agent 本体，-javaagent 指向它"]
+    R --> L["libraries/<br/>Agent 的运行期依赖"]
+    R --> H["HMCL-3.17.2.jar<br/>被挂载的启动器"]
+    J -.->|"同层读取依赖"| L
+    J -.->|"挂载"| H
+```
 
 ## 二、用 Launcher 安装（推荐）
 
@@ -93,11 +100,21 @@ FLFHMCLauncher 是 FLFHMCL 的外壳入口，负责环境准备、快速启动�
 [FabricLoader] Loading N mods:
 ```
 
-`premain() invoked` 说明 `-javaagent` 生效了；`Intercepted ... Main` 说明拦截到了 HMCL 入口；`Loading N mods` 说明 Fabric 已经起来并扫描到了 mod。
+`premain() invoked` 说明 `-javaagent` 生效了；`Intercepted ... Main` 说明拦截到了 HMCL 入口；`Loading N mods` 说明 Fabric 已经起来并扫描到了 mod。这三处就是判断安装成功的关键行，在日志里按下面的顺序出现：
+
+```mermaid
+flowchart TD
+    S["启动日志开头，自上而下逐行核对"] --> L1["FLFAgent · premain() invoked"]
+    L1 --> K1{{"关键行 1：-javaagent 已生效"}}
+    K1 --> L2["FLFAgent · Registered N jars from libraries/."]
+    L2 --> L3["FLFAgent · Intercepted org/jackhuang/hmcl/Main"]
+    L3 --> K2{{"关键行 2：已拦截 HMCL 入口类"}}
+    K2 --> L4["GameProvider · HMCLGameProvider: found HMCL at ..."]
+    L4 --> L5["FabricLoader · Loading N mods:"]
+    L5 --> K3{{"关键行 3：Fabric 已启动并扫描到 mod"}}
+```
 
 **第三处：主界面。** HMCL 正常显示出实例列表与侧栏，Early Display 在主窗口显示后立即关闭。如果窗口顺利关闭、日志也正确，但主界面始终不出现，问题多半不在安装，而在 HMCL 自身的配置或 JavaFX，按第六节的思路继续排查即可。
-
-> 📷 配图建议：启动日志中从 premain 到 Loading N mods 的连续几行，用高亮标出三处关键行（待补图）
 
 ## 五、装好之后再做一次全面检查
 

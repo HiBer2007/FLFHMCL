@@ -40,7 +40,21 @@ You can show/hide the display and keep diagnostics. Hiding it does not skip load
 
 Keep old Agent and HMCL jars; roll back as a set, remove duplicate jars, and verify startup.
 
-> 📷 Suggested image: version alignment table and rollback steps. (image pending)
+```mermaid
+flowchart TD
+    V["version alignment · replace as a set"] --> V1["HMCL 3.17.2"]
+    V --> V2["Agent 2.1.8 with libraries/ from one publish"]
+    V --> V3["FLF API 2.2.2.17 core with its submodules"]
+    V1 --> R["rollback · restore the whole set, not one jar"]
+    V2 --> R
+    V3 --> R
+    R --> R1["1 stop cleanly and end leftover processes"]
+    R1 --> R2["2 move newly added jars out"]
+    R2 --> R3["3 swap Agent and libraries as a set"]
+    R3 --> R4["4 roll back FLF API and submodules"]
+    R4 --> R5["5 roll back the HMCL jar"]
+    R5 --> R6["6 clean duplicate jars and verify with debug on"]
+```
 
 ## 6. Complete settings reference
 
@@ -125,7 +139,15 @@ The diagnostics page has two colors with completely different meanings:
 
 The red page usually offers four buttons: open mods folder, open log file, open crash report, exit FLFHMCL. A button that does nothing usually means the target path does not exist rather than a broken button.
 
-> 📷 Suggested image: red error page next to the dark-yellow warning page, with the "Continue to HMCL" button marked. (image pending)
+```mermaid
+flowchart TD
+    T["a condition Early Display will not ignore"] --> Q{"can startup continue"}
+    Q -->|no| E["red error page · four buttons"]
+    E --> E1["open mods folder, open log file, open crash report, exit FLFHMCL"]
+    Q -->|yes| W["dark-yellow warning page · three buttons"]
+    W --> W1["continue to HMCL, open log file, exit FLFHMCL"]
+    W1 --> W2["startup resumes only after Continue to HMCL"]
+```
 
 ## 9. The correct update order
 

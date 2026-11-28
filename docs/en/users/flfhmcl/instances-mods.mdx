@@ -9,7 +9,20 @@ toc: true
 
 FLFHMCL does not change HMCL's instance model. An instance still consists of `.minecraft`, `.hmcl`, version JSON, and mod directories; FLFHMCL only decides how the HMCL process is loaded under Fabric.
 
-> 📷 Suggested image: an instance directory tree with `.flfhmcl`, `.minecraft`, `.hmcl`, `mods`, and profile marked. (image pending)
+```mermaid
+flowchart TD
+    R["Instance root"]
+    R --> A[".flfhmcl private workspace"]
+    R --> B[".minecraft game data"]
+    R --> C[".hmcl HMCL configuration"]
+    A --> A1["agents/ and hmcl/"]
+    A --> A2["libraries/ shared store"]
+    A --> A3["mods/instance id/ FLF mods"]
+    A --> A4["profile/instance id/ launch config"]
+    B --> B1["mods/ game mods"]
+    B --> B2["versions/ and libraries/"]
+    C --> C1["accounts and JavaFX dependency cache"]
+```
 
 ## 1. Directories
 
@@ -59,7 +72,14 @@ Multiple instances should use independent `.flfhmcl` and `.minecraft`. Shared li
 | Duplicate mod ID | Remove duplicate jars |
 | Chinese path issue | Use the current version and check encoding |
 
-> 📷 Suggested image: mod directory next to the "Loading N mods" log line. (image pending)
+```mermaid
+flowchart LR
+    S1["jars in .flfhmcl/mods/instance id"] --> S2["launcher writes fabric.addMods"]
+    S2 --> S3["Early Display reports each loaded mod"]
+    S3 --> S4["log shows Loading N mods"]
+    S2 -.->|count mismatch| X1["jar not listed because the directory is wrong"]
+    S4 -.->|N too small| X2["duplicate id or missing dependency"]
+```
 
 ## 6. The complete instance directory tree
 
@@ -89,7 +109,15 @@ Here is every path FLFHMCL actually reads or writes. Align a manual deployment w
 └─ .launcher/<instance id>/      # .minecraft and .hmcl owned by an isolated instance
 ```
 
-> 📷 Suggested image: an Explorer screenshot of the instance root with `.flfhmcl/mods/<instance id>` and `.minecraft/mods` circled. (image pending)
+```mermaid
+flowchart TD
+    ROOT["Instance root"] --> FM[".flfhmcl/mods/instance id"]
+    ROOT --> GM[".minecraft/mods"]
+    FM --> L1["Fabric Loader bootstrapped by the Agent"]
+    GM --> L2["Fabric Loader inside the game process"]
+    L1 --> T1["active during HMCL startup"]
+    L2 --> T2["active after Launch game"]
+```
 
 Two things are easy to misread. First, `.flfhmcl` sits wherever `-Dflf.home` says: with a launcher install it may be in the launcher root rather than the instance root, so do not assume the instance folder must contain one. Second, an isolated instance keeps its game directory under `.launcher/<instance id>/`, and that `.minecraft` is the value of `--gameDir`. The `<instance id>` in this tree is the directory name: the instance UUID when it has one, otherwise the instance ID itself.
 
@@ -130,7 +158,16 @@ To tell which kind a jar is, unzip it and read `fabric.mod.json`: `depends` with
 
 The most common mistake is dropping an FLF mod into `.minecraft/mods`: nothing changes in HMCL and the game then fails with `ClassNotFoundException` or a missing Mixin target. The reverse case, a game mod in the FLF directory, fails early during HMCL startup instead.
 
-> 📷 Suggested image: two Explorer windows side by side, `.flfhmcl/mods/<instance id>` on the left and `.minecraft/mods` on the right, with the same `depends` snippet from `fabric.mod.json` between them. (image pending)
+```mermaid
+flowchart TD
+    J["one jar file"] --> U["unzip and read fabric.mod.json"]
+    U --> D{"which ids are in depends"}
+    D -->|hmcl| F[".flfhmcl/mods/instance id or mods/general"]
+    D -->|flf-api| F
+    D -->|minecraft| G[".minecraft/mods"]
+    D -->|fabricloader| G
+    D -->|neither| L["library jar that belongs in no mod directory"]
+```
 
 ## 9. Adding a mod: steps and verification
 
@@ -213,7 +250,15 @@ Only two rules decide the real paths. For mods, `mode` decides: `shared` maps to
 
 Only the library layer is worth sharing unconditionally: `.flfhmcl/libraries/` holds flat-named jars that are independent of any instance, and deleting it only triggers a new resolution. The Agent and HMCL can also be shared, but each of their directories must keep a single version.
 
-> 📷 Suggested image: three instances side by side with their private directories, the shared `mods/general`, and an isolated instance under `.launcher/<instance id>`. (image pending)
+```mermaid
+flowchart TD
+    A["instance A private · .flfhmcl/mods/instance A"]
+    B["instance B shared · .flfhmcl/mods/general"]
+    C["instance C isolated · .launcher/instance C/.minecraft and .hmcl"]
+    A --> LIB[".flfhmcl/libraries shared by all three"]
+    B --> LIB
+    C --> LIB
+```
 
 ## 13. Multiple instances in practice
 

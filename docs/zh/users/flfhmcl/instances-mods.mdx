@@ -9,7 +9,20 @@ toc: true
 
 FLFHMCL 不改变 HMCL 的实例概念。实例仍然由 `.minecraft`、`.hmcl`、版本 JSON 和模组目录组成；FLFHMCL 只决定 HMCL 进程如何被 Fabric 加载。
 
-> 📷 配图建议：一个实例的目录树，标注 `.flfhmcl`、`.minecraft`、`.hmcl`、`mods` 与 profile。（待补图）
+```mermaid
+flowchart TD
+    R["实例根目录"]
+    R --> A[".flfhmcl 私有工作区"]
+    R --> B[".minecraft 游戏数据"]
+    R --> C[".hmcl HMCL 配置"]
+    A --> A1["agents/ 与 hmcl/"]
+    A --> A2["libraries/ 共享库"]
+    A --> A3["mods/实例 id/ FLF 模组"]
+    A --> A4["profile/实例 id/ 启动配置"]
+    B --> B1["mods/ 游戏模组"]
+    B --> B2["versions/ 与 libraries/"]
+    C --> C1["账号 与 JavaFX 依赖缓存"]
+```
 
 ## 一、目录
 
@@ -59,7 +72,14 @@ FLFHMCL 不改变 HMCL 的实例概念。实例仍然由 `.minecraft`、`.hmcl`�
 | 重复 mod id | 删除重复 jar |
 | 中文路径异常 | 使用当前版本并检查编码 |
 
-> 📷 配图建议：模组目录与日志中“Loading N mods”的对应截图。（待补图）
+```mermaid
+flowchart LR
+    S1[".flfhmcl/mods/实例 id 里的 jar"] --> S2["启动器写入 fabric.addMods"]
+    S2 --> S3["Early Display 显示加载 mod 消息"]
+    S3 --> S4["日志出现 Loading N mods"]
+    S2 -.->|数量不符| X1["jar 不在列表里 目录放错"]
+    S4 -.->|N 偏小| X2["重复 id 或依赖缺失"]
+```
 
 ## 六、完整的实例目录树
 
@@ -89,7 +109,15 @@ FLFHMCL 不改变 HMCL 的实例概念。实例仍然由 `.minecraft`、`.hmcl`�
 └─ .launcher/<实例 id>/          ← 隔离实例专属的 .minecraft 与 .hmcl
 ```
 
-> 📷 配图建议：实例根目录的资源管理器截图，用标注框圈出 `.flfhmcl/mods/<实例 id>` 与 `.minecraft/mods`。（待补图）
+```mermaid
+flowchart TD
+    ROOT["实例根目录"] --> FM[".flfhmcl/mods/实例 id"]
+    ROOT --> GM[".minecraft/mods"]
+    FM --> L1["Agent 引导的 Fabric Loader"]
+    GM --> L2["游戏进程内的 Fabric Loader"]
+    L1 --> T1["HMCL 启动阶段生效"]
+    L2 --> T2["点启动游戏之后生效"]
+```
 
 两处容易看错：`.flfhmcl` 的位置由 `-Dflf.home` 决定，用启动器安装时可能在启动器根目录而非实例根目录；隔离实例的游戏目录在 `.launcher/<实例 id>/` 下，那里的 `.minecraft` 才是 `--gameDir` 的值。树里的 `<实例 id>` 就是目录名：实例带 UUID 时用 UUID，否则用实例 id 本身。
 
@@ -130,7 +158,16 @@ FLFHMCL 不改变 HMCL 的实例概念。实例仍然由 `.minecraft`、`.hmcl`�
 
 最常见的错放是把 FLF 模组丢进 `.minecraft/mods`：HMCL 毫无变化，游戏启动时报 `ClassNotFoundException` 或 Mixin 目标缺失。反过来把游戏模组放进 FLF 目录，HMCL 启动初期即失败。
 
-> 📷 配图建议：并排两个资源管理器窗口，左侧 `.flfhmcl/mods/<实例 id>`、右侧 `.minecraft/mods`，中间放同一份 `fabric.mod.json` 的 `depends` 片段对照。（待补图）
+```mermaid
+flowchart TD
+    J["一个 jar 文件"] --> U["解开读 fabric.mod.json"]
+    U --> D{"depends 里有哪些 id"}
+    D -->|hmcl| F[".flfhmcl/mods/实例 id 或 mods/general"]
+    D -->|flf-api| F
+    D -->|minecraft| G[".minecraft/mods"]
+    D -->|fabricloader| G
+    D -->|都没有| L["库 jar 不放进模组目录"]
+```
 
 ## 九、添加模组：分步与验证
 
@@ -213,7 +250,15 @@ Select-String -Path ".minecraft\logs\latest.log" -Pattern "^\s+- " | Select-Obje
 
 只有库层值得无条件共享：`.flfhmcl/libraries/` 是扁平命名的 jar，与实例无关，删掉只是下次重新解析。Agent 与 HMCL 也可共用同一份，但每个目录只留一个版本。
 
-> 📷 配图建议：三个实例的目录并排对比，标注私有目录、共享目录 `mods/general`，以及在 `.launcher/<实例 id>` 下的隔离实例。（待补图）
+```mermaid
+flowchart TD
+    A["实例 A 私有 · .flfhmcl/mods/实例 A"]
+    B["实例 B 共享 · .flfhmcl/mods/general"]
+    C["实例 C 隔离 · .launcher/实例 C/.minecraft 与 .hmcl"]
+    A --> LIB[".flfhmcl/libraries 三个实例共用的库"]
+    B --> LIB
+    C --> LIB
+```
 
 ## 十三、多实例并存
 

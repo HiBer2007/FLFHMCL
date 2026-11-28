@@ -11,7 +11,16 @@ toc: true
 
 Check Java first, then the Agent path and HMCL version. `NoSuchMethodError` in the log usually means a version mismatch.
 
-> 📷 Suggested image: `NoSuchMethodError` line next to HMCL version information. (image pending)
+```mermaid
+flowchart TD
+    S["launcher exits immediately"] --> Q1{"NoSuchMethodError in the log"}
+    Q1 -->|yes| Q2{"first two version parts match the last working run"}
+    Q2 -->|yes| F1["HMCL and Agent are misaligned · align by the version table"]
+    Q2 -->|no| F2["core and submodules differ · restore the set"]
+    Q1 -->|no| Q3{"premain() invoked in the log"}
+    Q3 -->|no| F3["-javaagent never applied · check the path and its position"]
+    Q3 -->|yes| F4["follow the stage order on the diagnostics page"]
+```
 
 ## Stuck on Early Display
 
@@ -37,7 +46,19 @@ Use the current version; older components may not support UTF-8. If it still fai
 
 Include the Agent version, HMCL version, complete log, crash report, recent changes, and reproduction steps.
 
-> 📷 Suggested image: example log and version information screenshot. (image pending)
+```mermaid
+flowchart TD
+    R["one complete report"] --> A["Agent version and jar file name"]
+    R --> B["HMCL version such as HMCL-3.17.2.jar"]
+    R --> C["complete logs/latest.log"]
+    R --> D["the matching flfhmcl-crash-*.txt in crash-report"]
+    R --> E["recent changes and reproduction steps"]
+    A --> G["version combination, log head and tail, reproduction steps"]
+    B --> G
+    C --> G
+    D --> G
+    E --> G
+```
 
 ## `UnsupportedClassVersionError` at startup
 
@@ -137,4 +158,14 @@ Do not attach the whole game directory or account configuration, and never paste
 
 One more habit pays off: state when startup last worked, and which jars changed in between. Version problems almost always narrow to a single file along that timeline; "it suddenly stopped working" forces the investigation to start from zero.
 
-> 📷 Suggested image: lines of `logs/latest.log` annotated against the keyword table. (image pending)
+```mermaid
+flowchart TD
+    K1["premain() invoked"] --> K2["Intercepted org/jackhuang/hmcl/Main"]
+    K2 --> K3["HMCLGameProvider: found HMCL at ..."]
+    K3 --> K4["Loading N mods:"]
+    K4 --> K5["Loading Done!"]
+    K5 --> OK["startup succeeded and the main window appeared"]
+    K1 -.->|missing| X1["-javaagent not applied or the wrong Java was started"]
+    K3 -.->|HMCL not found reported| X2["use the official jar or set the main class"]
+    K4 -.->|count mismatch| X3["duplicate mod id or missing dependency"]
+```

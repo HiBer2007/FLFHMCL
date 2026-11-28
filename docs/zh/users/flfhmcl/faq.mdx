@@ -11,7 +11,16 @@ toc: true
 
 先看 Java 是否能运行，再看 Agent 路径与 HMCL 版本。日志中的 `NoSuchMethodError` 通常表示版本不匹配。
 
-> 📷 配图建议：日志中 `NoSuchMethodError` 与 HMCL 版本信息的对照截图。（待补图）
+```mermaid
+flowchart TD
+    S["启动后立即退出"] --> Q1{"日志里有 NoSuchMethodError"}
+    Q1 -->|有| Q2{"四段版本前两段与上次一致"}
+    Q2 -->|一致| F1["HMCL 与 Agent 错位 按对应表对齐"]
+    Q2 -->|不一致| F2["核心与子模块不同代 成套换回"]
+    Q1 -->|没有| Q3{"日志里有 premain() invoked"}
+    Q3 -->|没有| F3["-javaagent 未生效 查路径与顺序"]
+    Q3 -->|有| F4["按诊断页的阶段顺序定位"]
+```
 
 ## 卡在 Early Display
 
@@ -37,7 +46,19 @@ toc: true
 
 附 Agent 版本、HMCL 版本、完整日志、崩溃报告、最近改动与复现步骤。
 
-> 📷 配图建议：日志与版本信息截图示例。（待补图）
+```mermaid
+flowchart TD
+    R["一次反馈带齐六项"] --> A["Agent 版本与 jar 文件名"]
+    R --> B["HMCL 版本 例如 HMCL-3.17.2.jar"]
+    R --> C["完整 logs/latest.log"]
+    R --> D["crash-report 里对应的 flfhmcl-crash-*.txt"]
+    R --> E["最近改动与复现步骤"]
+    A --> G["版本组合 日志首尾 复现步骤"]
+    B --> G
+    C --> G
+    D --> G
+    E --> G
+```
 
 ## 启动时报 `UnsupportedClassVersionError`
 
@@ -137,4 +158,14 @@ toc: true
 
 还有一个习惯值得养成：写清“最后一次能正常启动是什么时候”，以及这中间换过哪些 jar。版本类问题几乎都能靠这条时间线缩小到某一个文件；只写“突然不能用了”，排查就只能从零开始。
 
-> 📷 配图建议：`logs/latest.log` 中关键词速查表对应行的标注截图。（待补图）
+```mermaid
+flowchart TD
+    K1["premain() invoked"] --> K2["Intercepted org/jackhuang/hmcl/Main"]
+    K2 --> K3["HMCLGameProvider: found HMCL at ..."]
+    K3 --> K4["Loading N mods:"]
+    K4 --> K5["Loading Done!"]
+    K5 --> OK["启动成功 主窗口已出现"]
+    K1 -.->|缺失| X1["-javaagent 未生效 或启动的不是目标 Java"]
+    K3 -.->|报 HMCL not found| X2["换官方 jar 或指定主类"]
+    K4 -.->|数量不符| X3["重复 mod id 或依赖缺失"]
+```

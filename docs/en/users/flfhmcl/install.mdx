@@ -34,7 +34,14 @@ Installation changes launch arguments and some cache files, so make a backup fir
 
 Both methods install the same Agent; only the party assembling the launch arguments differs. **Do not use both at once**, or the same Agent is loaded twice and two modules with the same name overwrite each other at startup. Also, put the install directory somewhere the current user can fully read and write; some security software blocks writes to `Program Files`, which makes dependency downloads fail halfway through.
 
-> 📷 Suggested image: the extracted install package layout, highlighting that `FLFHMCL-2.1.8.jar` and `libraries/` sit at the same level (image pending)
+```mermaid
+flowchart TD
+    R["Install directory, e.g. D:\HMCL<br/>plain ASCII, no spaces, writable by the current user"] --> J["FLFHMCL-2.1.8.jar<br/>the Agent itself, pointed at by -javaagent"]
+    R --> L["libraries/<br/>runtime dependencies of the Agent"]
+    R --> H["HMCL-3.17.2.jar<br/>the launcher being attached to"]
+    J -.->|"reads dependencies from the same level"| L
+    J -.->|"attaches to"| H
+```
 
 ## 2. Install with the Launcher (recommended)
 
@@ -93,11 +100,21 @@ Start once and check the following three things in order. If all three match, th
 [FabricLoader] Loading N mods:
 ```
 
-`premain() invoked` means `-javaagent` took effect; `Intercepted ... Main` means the HMCL entry point was intercepted; `Loading N mods` means Fabric came up and discovered mods.
+`premain() invoked` means `-javaagent` took effect; `Intercepted ... Main` means the HMCL entry point was intercepted; `Loading N mods` means Fabric came up and discovered mods. Those three are the key lines that prove the installation worked; they appear in the log in this order:
+
+```mermaid
+flowchart TD
+    S["start of the startup log, read top to bottom"] --> L1["FLFAgent · premain() invoked"]
+    L1 --> K1{{"key line 1: -javaagent took effect"}}
+    K1 --> L2["FLFAgent · Registered N jars from libraries/."]
+    L2 --> L3["FLFAgent · Intercepted org/jackhuang/hmcl/Main"]
+    L3 --> K2{{"key line 2: HMCL entry class intercepted"}}
+    K2 --> L4["GameProvider · HMCLGameProvider: found HMCL at ..."]
+    L4 --> L5["FabricLoader · Loading N mods:"]
+    L5 --> K3{{"key line 3: Fabric came up and found the mods"}}
+```
 
 **Third: the main window.** HMCL shows its instance list and sidebar normally, and Early Display closes as soon as the main window appears. If the window closes cleanly and the log looks right but the main window never appears, the problem is most likely HMCL's own configuration or JavaFX rather than the installation; keep troubleshooting with the ideas in section 6.
-
-> 📷 Suggested image: consecutive log lines from premain to Loading N mods, with the three key lines highlighted (image pending)
 
 ## 5. Run a full check after installing
 

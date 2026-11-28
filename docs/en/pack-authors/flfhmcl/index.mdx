@@ -11,7 +11,25 @@ FLFHMCL is the Fabric runtime for HMCL. Pack authors must ship the Agent with a 
 
 Unlike "Install FLFHMCL", this page assumes you are handing the environment to someone else: the directory must survive being copied as a whole, every version must line up, the launch command must run unchanged on another machine, and failures must be traceable from the log. The sections below follow the order "lay out the directory → align versions → assemble the command → build the mod list → draw isolation lines → generate quick start → run tests → publish with checksums → troubleshoot", and every section gives a form you can copy directly.
 
-> 📷 Suggested image: pack directory tree with HMCL jar, Agent, libraries, instance, and launch script annotated. (image pending)
+The diagram below sketches the whole layout first; the sections that follow expand each part.
+
+```mermaid
+graph TD
+    ROOT["MyPack/: the --gameDir instance directory"]
+    ROOT --> AGENT["FLFHMCL-2.1.8.jar<br/>-javaagent, -cp and fabric.addMods all point here"]
+    ROOT --> LIBS["libraries/<br/>registered by premain, must sit next to the Agent"]
+    ROOT --> HMCLJAR["runtime/hmcl/HMCL-3.17.2.jar<br/>reached only through -Dflf.hmcl.jar, never on -cp"]
+    ROOT --> HOME[".flfhmcl/<br/>-Dflf.home private workspace"]
+    ROOT --> MC[".minecraft/<br/>worlds and game mods"]
+    ROOT --> HMCLCFG[".hmcl/<br/>HMCL global config and JavaFX cache"]
+    ROOT --> DIAG["logs/ and crash-report/<br/>first place to debug, never shipped"]
+    ROOT --> SCRIPT["start.bat<br/>one per instance, expands relative paths"]
+    HOME --> HLIB["libraries/<br/>shared library store"]
+    HOME --> HMODS["mods/uuid/<br/>FLF mods of this instance"]
+    HOME --> HPROF["profile/uuid/mclhr.json<br/>library coordinates and SHA-1"]
+    HOME --> HCONF["config/flfhmcl.json<br/>early-window and backend settings"]
+    SCRIPT -.->|"launches"| AGENT
+```
 
 ## 1. Location in the pack
 
@@ -208,7 +226,17 @@ A single pack often has to coexist with several instances on one machine (differ
 
 Three hard rules. First, every instance should own its `.flfhmcl`, `.minecraft` and `.hmcl`; sharing happens only between identical versions and only read-only. Second, the Agent always travels with the instance; sharing one Agent jar across instances means upgrading one upgrades all of them. Third, the shared store holds read-only, checksummed libraries only, and anything that gets written back stays inside the instance. In addition, the `profile` and `mods` uuids must be used as a pair; mixing them produces the nasty "libraries resolve, mods are unknown" combination.
 
-> 📷 Suggested image: two instances sharing one `.flfhmcl/libraries` while each keeps its own Agent, mods and profile directories. (image pending)
+The diagram below turns the table into two coexisting instances: one shared store, everything else owned per instance.
+
+```mermaid
+graph TD
+    GLIB[".flfhmcl/libraries/<br/>global read-only shared store"]
+    A_AGENT["instance A: its own Agent jar"] --> A_MODS["instance A: .flfhmcl/mods/uuid-A"] --> A_PROF["instance A: profile/uuid-A/mclhr.json"]
+    B_AGENT["instance B: its own Agent jar"] --> B_MODS["instance B: .flfhmcl/mods/uuid-B"] --> B_PROF["instance B: profile/uuid-B/mclhr.json"]
+    A_PROF -.->|"read-only reference"| GLIB
+    B_PROF -.->|"read-only reference"| GLIB
+    A_AGENT --x|"forbidden: sharing one Agent jar"| B_AGENT
+```
 
 ## 6. Quick start and dynamic rescan
 
@@ -328,6 +356,26 @@ Without the third line HMCL was never located; without the fourth the run stalle
 
 Three more requirements that follow the earlier sections: the mod list must match the directory contents (section 4); instances must not share an Agent (section 5); upgrades replace the whole set in the order given in section 2 instead of swapping a single jar.
 
-> 📷 Suggested image: launch command showing `-javaagent` and `fabric.addMods` alignment. (image pending)
+Before publishing, check where each launch argument ends up against the diagram below.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant V as java command
+    participant A as Agent premain
+    participant K as KnotClient
+    participant P as HMCLGameProvider
+    participant H as HMCL main class
+
+    V->>A: -javaagent and -cp both point at the same Agent jar
+    A->>A: register libraries/ and intercept HMCL's entry class
+    A->>K: hand over to Knot, and --gameDir fixes the instance directory
+    K->>K: load the Agent and instance mods listed in -Dfabric.addMods
+    K->>P: discover the GameProvider
+    P->>P: locate HMCL through -Dflf.hmcl.jar, never on -cp
+    P->>H: reflectively invoke the HMCL main class
+    Note over H: the log shows Loading Done! and HMCL owns the process
+    Note over V,K: one Agent jar plays three roles: -javaagent, -cp and the first fabric.addMods entry
+```
 
 > FLF API and external components such as NSum/SSO are outside this page.

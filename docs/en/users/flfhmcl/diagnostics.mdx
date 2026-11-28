@@ -9,7 +9,17 @@ toc: true
 
 When diagnosing FLFHMCL, first determine which layer failed, then collect the corresponding evidence. Do not reinstall everything immediately.
 
-> 📷 Suggested image: startup layer diagram: Java → Agent → Fabric → HMCL → mods → main window. (image pending)
+```mermaid
+flowchart TD
+    J["Java starts the process"] --> A["Agent premain registers libraries and JavaFX"]
+    A --> F["Fabric Loader resolves mods"]
+    F --> H["HMCL entry intercepted and bootstrapped"]
+    H --> M["FLF mods initialized"]
+    M --> W["HMCL main window appears"]
+    A -.->|failure| E1["red error page naming the last stage"]
+    F -.->|dependency mismatch| E1
+    M -.->|non-fatal| E2["dark-yellow warning page with continue"]
+```
 
 ## 1. Identify the stage
 
@@ -104,7 +114,15 @@ A minimal healthy startup sample, six lines in order:
 [FLF:FLFAgent] Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...
 ```
 
-> 📷 Suggested image: those six lines in order in `logs/latest.log`, each annotated with its stage. (image pending)
+```mermaid
+flowchart TD
+    L1["Agent load · premain() invoked, args=null"] --> L2["Early Display · Early Display: SwingEarlyDisplay"]
+    L2 --> L3["Library registration · Registered N jars from libraries/."]
+    L3 --> L4["JavaFX registration · Registered N JavaFX jars via mclhr."]
+    L4 --> L5["Agent done · premain() done. Awaiting class load..."]
+    L5 --> L6["Interception · Intercepted org/jackhuang/hmcl/Main"]
+    L6 --> L7["Fabric takeover · Loading N mods and Loading Done!"]
+```
 
 ## 7. Where log files live and how to collect them
 
@@ -133,7 +151,14 @@ cmd /c "java -javaagent:FLFHMCL-2.1.8.jar -jar HMCL-3.17.2.jar > flf-start.log 2
 
 Crash reports dump every system property, including user names, install paths and the instance uuid. Remove those before sending a report out.
 
-> 📷 Suggested image: `logs/latest.log` and `crash-report/flfhmcl-crash-*.txt` in Explorer. (image pending)
+```mermaid
+flowchart LR
+    BTN1["Open log file"] --> P1["instance logs/latest.log"]
+    BTN1 --> P2[".hmcl/logs/latest.log"]
+    BTN1 --> P3["working directory logs/latest.log"]
+    BTN2["Open crash report"] --> P4["instance crash-report/flfhmcl-crash-yyyyMMdd-HHmmss.txt"]
+    BTN2 --> P5[".hmcl/crash-report"]
+```
 
 ## 8. Error page versus warning page: when each appears and what its buttons do
 
@@ -155,7 +180,16 @@ The buttons resolve paths in a fixed order, which explains why one may not open:
 
 The page language comes from `-Dflf.language=zh|en` or `language` in `.flfhmcl/config/flfhmcl.json`, and follows the system language when neither is set. When reporting, capture the whole page: its title and subtitle are enough to classify it.
 
-> 📷 Suggested image: the red error page and the dark-yellow warning page side by side, highlighting the different button counts. (image pending)
+```mermaid
+flowchart TD
+    T["a problem found during startup"] --> Q{"can startup continue"}
+    Q -->|no| E["red error page · Error loading mods"]
+    Q -->|yes| W["dark-yellow warning page · Mod loading warnings"]
+    E --> EB["four buttons · Open Mods Folder, Open log file, Open crash report, Exit FLFHMCL"]
+    W --> WB["three buttons · Continue to HMCL, Open log file, Exit FLFHMCL"]
+    E --> EE["diagnostic hold loops every 60 s, exit code 1"]
+    W --> WE["startup is released only by Continue to HMCL"]
+```
 
 ## 9. Exception pattern lookup
 
@@ -246,7 +280,17 @@ Redaction: user names, install paths and instance uuid removed
 
 Three extra rules. First, change one variable at a time, otherwise you cannot tell which change fixed it. Second, reproduce on a clean setup: empty the mod directory and start again; reaching the main window means the problem is in a mod, failing to reach it means the problem is the Agent or HMCL. Third, send the complete log file, not just the last few dozen lines.
 
-> 📷 Suggested image: the three report attachments: complete log, crash report, error page. (image pending)
+```mermaid
+flowchart TD
+    R["report material"] --> A1["Agent version and HMCL version"]
+    R --> A2["complete logs/latest.log"]
+    R --> A3["flfhmcl-crash-*.txt from crash-report"]
+    R --> A4["error page screenshot and reproduction steps"]
+    A1 --> S["fill in the template from section 12"]
+    A2 --> S
+    A3 --> S
+    A4 --> S
+```
 
 ## 13. Ten-row troubleshooting table
 

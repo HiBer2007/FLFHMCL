@@ -11,9 +11,17 @@ FLFHMCL is the loader that gives HMCL (Hello Minecraft! Launcher) a Fabric runti
 
 ![HMCL main window after FLFHMCL takes over](../../../public/en/flfhmcl/hmcl-main.png)
 
-> Screenshot: HMCL in a blank example instance with only FLF API core and UI API installed; no other mods. The "FLFHMCL已修改" suffix in the title bar marks the FLFHMCL runtime.
+> Screenshot: HMCL in a blank example instance with only FLF API core and UI API installed; no other mods. Because the Title component is not installed, the title bar keeps HMCL's native styling.
 
-> 📷 Suggested image: a vertical flow from JVM startup to the FLFHMCL Agent intercepting HMCL's main class, then Fabric Loader, then the HMCL main window, marking premain, KnotClient, and HMCLGameProvider. (image pending)
+```mermaid
+flowchart TD
+    A["JVM start: java -javaagent:FLFHMCL-2.1.8.jar"] --> B["FLFAgent.premain()<br/>registers libraries/, starts Early Display"]
+    B --> C["ClassFileTransformer intercepts<br/>org.jackhuang.hmcl.Main"]
+    C --> D["KnotClient.main()<br/>control handed to Fabric Loader"]
+    D --> E["HMCLGameProvider<br/>declares HMCL as a Fabric game"]
+    E --> F["HMCL runs under KnotClassLoader<br/>mods scanned, Mixin applied"]
+    F --> G["HMCL main window appears"]
+```
 
 ## 1. The problem FLFHMCL solves
 
@@ -70,13 +78,26 @@ mclhr decides where dependencies come from and how the launch command is assembl
 
 Before the HMCL main window appears, a small dark window titled `FLFHMCL` opens. It is not a crash or a hang. It shows a main progress bar, phase sub-bars, and a scrolling message line. It closes when HMCL's main window is ready.
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as FLFHMCL Agent
+    participant E as Early Loader window
+    participant H as HMCL main window
+
+    A->>E: open it before HMCL starts loading
+    E->>E: phase 1 — prepare JavaFX, Fabric Loader and the mods directory
+    E->>E: phase 2 — initialize mods, then freeze the registry
+    E->>E: phase 3 — build the HMCL main window
+    E->>H: hand the screen over once the main window shows
+    E->>A: close the window and stop reporting progress
+```
+
 ## 8. How to read this guide
 
 - Install and first launch: see [Install FLFHMCL](./install) and [First Launch](./first-launch).
 - Daily use: see [Instances and Mods](./instances-mods).
 - Problems: see [Diagnostics](./diagnostics).
 - Questions: see [FAQ](./faq).
-
-> 📷 Suggested image: the Early Loader window and the HMCL main window at handoff. (image pending)
 
 > FLF API is an independent project. External components such as NSum Bridge and SSO are outside this guide.

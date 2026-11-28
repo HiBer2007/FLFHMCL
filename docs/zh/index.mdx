@@ -5,6 +5,15 @@ description: FLFHMCL 用户、整合包作者与开发者文档入口。
 
 # FLFHMCL 中文文档
 
+```mermaid
+flowchart LR
+    U["用户"] --> P["整合包作者"]
+    P --> D["开发者"]
+    U --> A["安装 / 启动 / 诊断"]
+    P --> B["版本锁定 / 打包 / 测试"]
+    D --> C["Agent / GameProvider / Early Display"]
+```
+
 - [用户指南](/zh/users/flfhmcl)
 - [整合包作者指南](/zh/pack-authors/flfhmcl)
 - [开发者文档](/zh/developers/flfhmcl)

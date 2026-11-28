@@ -59,7 +59,18 @@ On the first launch the instance list may be empty. There are two ways forward: 
 
 Instances are isolated from each other, so installing mods or changing settings in a test instance never affects the others. The list can hold many instances at once; give them recognizable names such as "Vanilla" and "Mod testing" so you do not confuse them later. You do not have to hunt for files to change game versions — HMCL's download page installs versions directly, after which you return to the instance list and create an instance that points at it; deleting one instance does not affect the others.
 
-> 📷 Suggested image: the main window sidebar and instance list, marking the "New Instance" button and the instance detail entry (image pending)
+```mermaid
+flowchart TD
+    M["HMCL main window"] --> S["left sidebar<br/>instances / downloads / accounts / settings"]
+    M --> D["right side: details of the selected instance<br/>launch button / version / mod management / game settings"]
+    S --> N["open the instance list in the sidebar"]
+    N --> A["create an instance: pick an already installed game version"]
+    N --> B["import an existing modpack"]
+    A --> D
+    B --> D
+    M --> P["settings entry<br/>check first that the Java path points at a usable JDK"]
+    D --> Q["verify the game version, then click launch"]
+```
 
 ## 5. The main window
 

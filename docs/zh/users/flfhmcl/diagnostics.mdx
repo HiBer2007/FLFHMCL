@@ -9,7 +9,17 @@ toc: true
 
 排查 FLFHMCL 问题时，先确定失败发生在哪一层，再收集对应证据。不要一开始就重装全部组件。
 
-> 📷 配图建议：启动阶段分层图：Java → Agent → Fabric → HMCL → 模组 → 主窗口。（待补图）
+```mermaid
+flowchart TD
+    J["Java 启动进程"] --> A["Agent premain 注册库与 JavaFX"]
+    A --> F["Fabric Loader 解析模组"]
+    F --> H["拦截 HMCL 入口并引导"]
+    H --> M["FLF 模组初始化"]
+    M --> W["HMCL 主窗口出现"]
+    A -.->|失败| E1["红色错误页 记录最后一层"]
+    F -.->|依赖不符| E1
+    M -.->|非致命| E2["深黄色警告页 确认后继续"]
+```
 
 ## 一、先看阶段
 
@@ -104,7 +114,15 @@ FLFHMCL 的启动是一条固定顺序的流水线，每一步都有唯一可搜
 [FLF:FLFAgent] Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...
 ```
 
-> 📷 配图建议：`logs/latest.log` 中上述六行按顺序排列的截图，逐行标注阶段名。（待补图）
+```mermaid
+flowchart TD
+    L1["Agent 装载 · premain() invoked, args=null"] --> L2["Early Display · Early Display: SwingEarlyDisplay"]
+    L2 --> L3["库注册 · Registered N jars from libraries/."]
+    L3 --> L4["JavaFX 注册 · Registered N JavaFX jars via mclhr."]
+    L4 --> L5["Agent 收尾 · premain() done. Awaiting class load..."]
+    L5 --> L6["入口拦截 · Intercepted org/jackhuang/hmcl/Main"]
+    L6 --> L7["Fabric 接管 · Loading N mods 与 Loading Done!"]
+```
 
 ## 七、日志文件在哪里、怎么收集
 
@@ -133,7 +151,14 @@ cmd /c "java -javaagent:FLFHMCL-2.1.8.jar -jar HMCL-3.17.2.jar > flf-start.log 2
 
 崩溃报告会导出全部系统属性，其中有用户名、安装路径与实例 uuid；对外发送前把这几项删掉。
 
-> 📷 配图建议：资源管理器中 `logs/latest.log` 与 `crash-report/flfhmcl-crash-*.txt` 的位置截图。（待补图）
+```mermaid
+flowchart LR
+    BTN1["打开日志文件"] --> P1["实例目录 logs/latest.log"]
+    BTN1 --> P2[".hmcl/logs/latest.log"]
+    BTN1 --> P3["当前目录 logs/latest.log"]
+    BTN2["打开崩溃报告"] --> P4["实例目录 crash-report/flfhmcl-crash-yyyyMMdd-HHmmss.txt"]
+    BTN2 --> P5[".hmcl/crash-report"]
+```
 
 ## 八、错误页与警告页：什么时候出现、按钮各管什么
 
@@ -155,7 +180,16 @@ Early Display 只有两种「停下来」的页面，颜色、标题与按钮数
 
 页面语言由 `-Dflf.language=zh|en` 或 `.flfhmcl/config/flfhmcl.json` 里的 `language` 决定，都没设时跟随系统语言。反馈截图时把整张页面带上，标题与副标题足以分类。
 
-> 📷 配图建议：红色错误页与深黄色警告页并排，标出两者按钮数量的差别。（待补图）
+```mermaid
+flowchart TD
+    T["启动阶段发现问题"] --> Q{"能否继续启动"}
+    Q -->|不能| E["红色错误页 模组加载失败"]
+    Q -->|能| W["深黄色警告页 模组加载警告"]
+    E --> EB["四个按钮 打开模组文件夹 打开日志文件 打开崩溃报告 退出 FLFHMCL"]
+    W --> WB["三个按钮 继续进入 HMCL 打开日志文件 退出 FLFHMCL"]
+    E --> EE["诊断页每 60 秒空转 最终退出码 1"]
+    W --> WE["点继续进入 HMCL 后放行"]
+```
 
 ## 九、异常模式速查
 
@@ -246,7 +280,17 @@ JDK: 17.0.13（厂商）
 
 三条附加要求。第一，一次只改一个变量，否则无法判断是哪一步修好的。第二，先做干净复现：清空模组目录再启动，能进主界面说明问题在模组，进不去才是 Agent 或 HMCL 的问题。第三，日志给完整文件，不要只给末尾几十行。
 
-> 📷 配图建议：反馈材料三件套截图：完整日志、崩溃报告、错误页。（待补图）
+```mermaid
+flowchart TD
+    R["反馈材料"] --> A1["Agent 版本与 HMCL 版本"]
+    R --> A2["完整 logs/latest.log"]
+    R --> A3["crash-report 里的 flfhmcl-crash-*.txt"]
+    R --> A4["错误页截图与复现步骤"]
+    A1 --> S["按第十二节模板填写"]
+    A2 --> S
+    A3 --> S
+    A4 --> S
+```
 
 ## 十三、十行排查表
 

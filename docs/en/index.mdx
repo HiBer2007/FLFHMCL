@@ -5,6 +5,15 @@ description: Entry points for users, modpack authors, and developers.
 
 # FLFHMCL Documentation
 
+```mermaid
+flowchart LR
+    U["Users"] --> P["Modpack Authors"]
+    P --> D["Developers"]
+    U --> A["Install / Launch / Diagnose"]
+    P --> B["Version pinning / Packaging / Testing"]
+    D --> C["Agent / GameProvider / Early Display"]
+```
+
 - [User guide](/en/users/flfhmcl)
 - [Modpack authors](/en/pack-authors/flfhmcl)
 - [Developers](/en/developers/flfhmcl)
