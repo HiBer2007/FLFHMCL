@@ -25,7 +25,7 @@ flfApiLaunch     = "1.2.2.17"   # 启动方式（稳定 LaunchContext 接口）
 flfApiDownload   = "1.0.2.17"   # 下载源
 
 # ---- 编译目标：HMCL 启动器 ----
-hmcl             = "3.17.2"
+hmcl             = "3.17.3"
 
 # ---- Fabric / Mixin 运行时 ----
 fabricLoader     = "0.19.3"
@@ -64,6 +64,7 @@ gson            = { module = "com.google.code.gson:gson", version.ref = "gson" }
 guava           = { module = "com.google.guava:guava", version.ref = "guava" }
 sat4j-core      = { module = "org.ow2.sat4j:org.ow2.sat4j.core", version.ref = "sat4j" }
 sat4j-pb        = { module = "org.ow2.sat4j:org.ow2.sat4j.pb", version.ref = "sat4j" }
+
 
 
 

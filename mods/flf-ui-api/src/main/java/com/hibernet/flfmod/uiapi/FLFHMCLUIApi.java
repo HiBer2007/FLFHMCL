@@ -209,7 +209,10 @@ public final class FLFHMCLUIApi {
     }
 
     /// 一个待追加的设置分组。
-    private record Section(String title, Supplier<? extends Node> content) {
+    private record Section(String title, Supplier<? extends Node> content, boolean top) {
+        Section(String title, Supplier<? extends Node> content) {
+            this(title, content, false);
+        }
     }
 
     // ==================== 状态 ====================
@@ -718,6 +721,25 @@ public final class FLFHMCLUIApi {
         registerSettingsSection(area, title, () -> content);
     }
 
+    /// 把设置分组插到目标设置页顶部。适合需要在页面打开时立刻可见、
+    /// 不能依赖用户滚到底部的模块（例如多线程下载）。
+    public void registerSettingsSectionAtTop(SettingsArea area, String title, Node content) {
+        registerSettingsSectionAtTop(area, title, () -> content);
+    }
+
+    public void registerSettingsSectionAtTop(SettingsArea area, String title,
+                                             Supplier<? extends Node> content) {
+        if (area == null || title == null || content == null) {
+            throw new NullPointerException("area / title / content 不能为空");
+        }
+        Section section = new Section(title, content, true);
+        synchronized (this) {
+            settingsSections.computeIfAbsent(area, k -> new ArrayList<>()).add(section);
+        }
+        LOG.debug("[FLF-UIApi] 已登记顶部设置分组: {} / {}", area.displayName(), title);
+        runOnFx(() -> applySectionToLivePages(area, section));
+    }
+
     /// 同上，内容延迟创建（页面每次创建时调用一次，适合有状态的组件）。
     ///
     /// <p>如果目标页面已经存在（比如启动时 HMCL 已经建好了游戏设置页），
@@ -783,9 +805,12 @@ public final class FLFHMCLUIApi {
                 return;
             }
             Node body = content instanceof ComponentList ? content : FLFComponents.card(content);
-            container.getChildren().addAll(
-                    ComponentList.createComponentListTitle(resolveName(section.title())),
-                    body);
+            var titleNode = ComponentList.createComponentListTitle(resolveName(section.title()));
+            if (section.top()) {
+                container.getChildren().addAll(0, List.of(titleNode, body));
+            } else {
+                container.getChildren().addAll(titleNode, body);
+            }
             LOG.info("[FLF-UIApi] 已向 {} 追加设置分组: {}", page.getClass().getSimpleName(), section.title());
         } catch (Throwable t) {
             LOG.error("[FLF-UIApi] 追加设置分组失败: " + section.title(), t);
