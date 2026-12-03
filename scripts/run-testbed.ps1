@@ -46,7 +46,7 @@ New-Item -ItemType Directory -Force $hmclDir, $agentDir, $mclhrDir | Out-Null
 
 function Resolve-HmclJar([string]$channel) {
     if ($channel -eq 'stable') {
-        return 'HMCL-3.17.2.jar'
+        return 'HMCL-3.17.3.jar'
     }
     $tag = gh release list --repo HMCL-dev/HMCL --limit 20 |
         ForEach-Object { ($_ -split "`t")[0] } |
@@ -188,3 +188,4 @@ try {
 } finally {
     Pop-Location
 }
+

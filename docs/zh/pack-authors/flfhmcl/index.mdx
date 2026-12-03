@@ -18,7 +18,7 @@ graph TD
     ROOT["MyPack/：整合包根目录（实例根）"]
     ROOT --> AGENT["FLFHMCL-2.1.9.jar<br/>-javaagent、-cp、fabric.addMods 都指向它"]
     ROOT --> LIBS["libraries/<br/>premain 阶段注册的依赖，必须与 Agent 同级"]
-    ROOT --> HMCLJAR["runtime/hmcl/HMCL-3.17.2.jar<br/>只由 -Dflf.hmcl.jar 指向，不进 -cp"]
+    ROOT --> HMCLJAR["runtime/hmcl/HMCL-3.17.3.jar<br/>只由 -Dflf.hmcl.jar 指向，不进 -cp"]
     ROOT --> HOME[".flfhmcl/<br/>-Dflf.home：FLFHMCL 私有运行时"]
     ROOT --> MC[".minecraft/<br/>-Dflfhmcl.gameDir：Minecraft 实例目录"]
     ROOT --> HMCLCFG[".hmcl/<br/>--gameDir：HMCL 工作目录，Fabric 扫描 mods/"]
@@ -53,7 +53,7 @@ MyPack/                                   ← 整合包根目录（实例根）
 │  ├─ lwjgl-3.3.6.jar 与 lwjgl-glfw / lwjgl-opengl（含 natives-windows）
 │  └─ org.ow2.sat4j.core-2.3.6.jar、org.ow2.sat4j.pb-2.3.6.jar
 ├─ runtime/
-│  └─ hmcl/HMCL-3.17.2.jar                ← HMCL 本体，只由 -Dflf.hmcl.jar 指向，不进 -cp
+│  └─ hmcl/HMCL-3.17.3.jar                ← HMCL 本体，只由 -Dflf.hmcl.jar 指向，不进 -cp
 ├─ .flfhmcl/                              ← flf.home：Agent 与 mclhr 的私有工作区
 │  ├─ libraries/                          ← 共享库仓，扁平命名 group_artifact_version[-classifier].jar
 │  ├─ mods/<uuid>/                        ← 本实例要加载的 FLF 模组
@@ -85,7 +85,7 @@ FLFHMCL 的版本约束是一条链：Agent 版本决定它能接住哪些 HMCL 
 | 组件 | 本文基准 | 由谁约束 | 说明 |
 |---|---|---|---|
 | FLFHMCL Agent | 2.1.9 | 本文基准版本 | `-javaagent` 入口；2.1.6 起默认 Knot 直启 |
-| HMCL | 3.14 – 3.17.2 | 上游发布 | 当前维护目标以 3.17.2 为准 |
+| HMCL | 3.14 – 3.17.3 | 上游发布 | 当前维护目标以 3.17.3 为准 |
 | Fabric Loader | 0.19.3 | 随 Agent 的 `libraries/` 分发 | 整包固定，不随 HMCL 变化 |
 | Sponge Mixin | 0.17.3+mixin.0.8.7 | 同上 | HMCL 没有混淆映射，Mixin 必须 `remap = false` |
 | Java | 17 及以上 | 运行环境 | 实测 21 / 25 可用；8 / 11 直接 `UnsupportedClassVersionError` |
@@ -95,7 +95,7 @@ FLF API 的版本号固定为 `FLFAPI主.FLFAPI次.FLFHMCL大.HMCL次级` 四段
 
 | HMCL | Agent | FLF API 兼容线 | 备注 |
 |---|---|---|---|
-| 3.17.2 | 2.1.x | `2.2.2.17` | 当前维护目标；UI、账号、整合包接口已迁移到 3.17 的断裂 API |
+| 3.17.3 | 2.1.x | `2.2.2.17` | 当前维护目标；UI、账号、整合包接口已迁移到 3.17 的断裂 API |
 | 3.17.0.364 | 2.1.x | `*-*-*.17` | 标题注入通过；按 3.16 编译的 API 模组不兼容 |
 | 3.16.4 | 2.1.x | `1.2.0-hmcl3.16`（旧命名）/ `*-*-*.16` | 长期稳定组合，旧命名仍在用 |
 | 3.15.x | 2.1.x | `1.2.0-hmcl3.15` | 官方支持，API 组件不再回填新功能 |
@@ -123,7 +123,7 @@ setlocal
 rem 整合包根目录：脚本所在目录，结尾自带反斜杠
 set "ROOT=%~dp0"
 set "AGENT=%ROOT%FLFHMCL-2.1.9.jar"
-set "HMCL=%ROOT%runtime\hmcl\HMCL-3.17.2.jar"
+set "HMCL=%ROOT%runtime\hmcl\HMCL-3.17.3.jar"
 
 rem 所有 JVM 选项都必须写在主类之前
 java ^
@@ -132,7 +132,7 @@ java ^
   -Dflf.version=2.1.9 ^
   -Dflf.home="%ROOT%.flfhmcl" ^
   -Dflf.libraries.dir="%ROOT%libraries" ^
-  -Dflf.instance=MyPack-3.17.2 ^
+  -Dflf.instance=MyPack-3.17.3 ^
   -Dflfhmcl.gameDir="%ROOT%.minecraft" ^
   -Dflf.knot.direct=true ^
   -Dflf.hmcl.jar="%HMCL%" ^
@@ -307,7 +307,7 @@ SHA256    9F2C4B1E7A0D3C5B8E6F1A2D4C7B9E0F3A5D8C1B4E7F2A9D6C3B8E5F1A7D0C  D:\My 
 
 ```text
 9f2c4b1e7a0d3c5b8e6f1a2d4c7b9e0f3a5d8c1b4e7f2a9d6c3b8e5f1a7d0c  FLFHMCL-2.1.9.jar
-a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90  HMCL-3.17.2.jar
+a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90  HMCL-3.17.3.jar
 ```
 
 ```powershell
@@ -341,7 +341,7 @@ $expected = (Get-Content .\SHA256SUMS)[0].Split('  ')[0]
 ```text
 [FLF:FLFAgent] premain() invoked, args=null
 [FLF:FLFAgent] Registered N jars from libraries/.
-[FabricLoader/GameProvider] HMCLGameProvider: found HMCL at ...\HMCL-3.17.2.jar
+[FabricLoader/GameProvider] HMCLGameProvider: found HMCL at ...\HMCL-3.17.3.jar
 Loading Done! (0 min, 4 s)
 ```
 

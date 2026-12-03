@@ -33,7 +33,7 @@ You can show/hide the display and keep diagnostics. Hiding it does not skip load
 | Component | Version |
 |---|---|
 | Agent | 2.1.9 |
-| HMCL | 3.17.2 (current) |
+| HMCL | 3.17.3 (current) |
 | FLF API | independent four-part version |
 
 ## 5. Rollback
@@ -42,7 +42,7 @@ Keep old Agent and HMCL jars; roll back as a set, remove duplicate jars, and ver
 
 ```mermaid
 flowchart TD
-    V["version alignment · replace as a set"] --> V1["HMCL 3.17.2"]
+    V["version alignment · replace as a set"] --> V1["HMCL 3.17.3"]
     V --> V2["Agent 2.1.9 with libraries/ from one publish"]
     V --> V3["FLF API 2.2.2.17 core with its submodules"]
     V1 --> R["rollback · restore the whole set, not one jar"]
@@ -154,7 +154,7 @@ flowchart TD
 The four layers have a clear dependency direction: HMCL is the target, the Agent is the bridge, the FLF API core is the abstraction layer, and submodules plus business mods sit on top. Updates therefore go bottom-up, one verifiable step at a time.
 
 1. **Back up**: copy `.hmcl` and `.flfhmcl`, and keep the currently working Agent jar, `libraries/`, and HMCL jar.
-2. **Pin HMCL first**: confirm the target version is supported (current compile target 3.17.2, maintenance line 3.14.x through 3.17.x) and drop the new jar into the runtime directory.
+2. **Pin HMCL first**: confirm the target version is supported (current compile target 3.17.3, maintenance line 3.14.x through 3.17.x) and drop the new jar into the runtime directory.
 3. **Replace the Agent next**: the Agent and `libraries/` must be replaced as a set; replacing only the jar leaves stale libraries, typically surfacing as `NoSuchMethodError` or a missing library directory.
 4. **Then the FLF API core**: the core is the foundation of every submodule, and reversing the order gets blocked by the pre-check.
 5. **Submodules and business mods last**: replace UI API, Launch, Modpack, Account, and Download one at a time, starting up after each.
@@ -170,7 +170,7 @@ FLF API uses a four-part version: `FLFAPI major.minor.FLFHMCL major.HMCL minor`.
 | Component | Current version | Relation to HMCL |
 |---|---|---|
 | FLFHMCL Agent | 2.1.9 | Three-part; compatibility is detected at runtime |
-| HMCL | 3.17.2 | Compile target; 3.14.x through 3.17.x is the maintenance line |
+| HMCL | 3.17.3 | Compile target; 3.14.x through 3.17.x is the maintenance line |
 | FLF API core | 2.2.2.17 | Abstraction-layer foundation every submodule depends on |
 | FLF UI API | 2.4.2.17 | Depends on the core; the pre-check names it when unsatisfied |
 | FLF API Launch | 1.2.2.17 | Launch-method interface |

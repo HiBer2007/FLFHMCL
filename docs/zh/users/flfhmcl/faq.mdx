@@ -49,7 +49,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     R["一次反馈带齐六项"] --> A["Agent 版本与 jar 文件名"]
-    R --> B["HMCL 版本 例如 HMCL-3.17.2.jar"]
+    R --> B["HMCL 版本 例如 HMCL-3.17.3.jar"]
     R --> C["完整 logs/latest.log"]
     R --> D["crash-report 里对应的 flfhmcl-crash-*.txt"]
     R --> E["最近改动与复现步骤"]
@@ -148,7 +148,7 @@ flowchart TD
 一次性给全下面六项，问题基本能在第一轮被定位；缺任何一项，对方都只能猜：
 
 1. FLFHMCL Agent 版本与文件名，说明是哪个发布包；
-2. HMCL 版本与 jar 文件名，例如 `HMCL-3.17.2.jar`；
+2. HMCL 版本与 jar 文件名，例如 `HMCL-3.17.3.jar`；
 3. 运行 HMCL 的 Java 版本与厂商，`java -version` 的输出即可；
 4. 完整日志，至少从第一行到最后一条异常，不要只截中间一段；
 5. 崩溃报告，如果 `crash-report/` 里有对应时间戳的文件；

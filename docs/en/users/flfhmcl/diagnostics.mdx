@@ -96,8 +96,8 @@ Startup is a fixed pipeline, and every stage leaves one searchable log marker. F
 | Early Display | `EarlyLoader.start` | `Early Display: SwingEarlyDisplay` | warning that Early Display failed to start; startup continues |
 | Entry interception | `FLFAgent.Interceptor` | `Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...` | `Bootstrap failed: ...`, followed by the red error page |
 | HMCL location | `HMCLGameProvider.locateGame` | `HMCLGameProvider: found HMCL at ...` and `game located, main class = ...` | `HMCLGameProvider: HMCL not found in classpath!` |
-| Version detection | `HMCLVersionDetector` | the `HMCLGameProvider:` line reporting `flfhmcl.hmclVersion=3.17.2` | the value is `unknown`: the jar is too old and has no `pom.properties` |
-| Mod discovery | Fabric Loader | the built-in mod registration line for `hmcl@3.17.2` and `Loading N mods:` | no `Loading` line: stuck in location or dependency resolution |
+| Version detection | `HMCLVersionDetector` | the `HMCLGameProvider:` line reporting `flfhmcl.hmclVersion=3.17.3` | the value is `unknown`: the jar is too old and has no `pom.properties` |
+| Mod discovery | Fabric Loader | the built-in mod registration line for `hmcl@3.17.3` and `Loading N mods:` | no `Loading` line: stuck in location or dependency resolution |
 | Mod initialization | `runModEntrypoints` | the entrypoint summary line reporting N mods and 0 failures | lines reporting a failed mod init, a skipped duplicate mod id, or a JavaFX wait timeout |
 | Main window | `EarlyLoader.awaitMainWindow` | `Loading Done! (0 min, 4 s)` | no such line after two minutes: the main window never appeared |
 
@@ -142,7 +142,7 @@ Collect in these five steps to avoid a screenshot with the key line outside the 
 2. Export the log from the launcher; if you start from a command line, redirect it to a file so the scrollback does not drop the beginning:
 
 ```powershell
-cmd /c "java -javaagent:FLFHMCL-2.1.9.jar -jar HMCL-3.17.2.jar > flf-start.log 2>&1"
+cmd /c "java -javaagent:FLFHMCL-2.1.9.jar -jar HMCL-3.17.3.jar > flf-start.log 2>&1"
 ```
 
 3. Copy the whole `logs/latest.log` instead of a screenshot. When searching for `Error`, `Exception` or `Caused by`, take the earliest hit, not the last one.
@@ -266,10 +266,10 @@ Sending everything at once is faster than ten rounds of follow-ups. Copy and fil
 
 ```text
 FLFHMCL Agent: 2.1.9
-HMCL: 3.17.2
+HMCL: 3.17.3
 JDK: 17.0.13 (vendor)
 OS: Windows 11 24H2
-Launch command: java -javaagent:...\FLFHMCL-2.1.9.jar -jar ...\HMCL-3.17.2.jar
+Launch command: java -javaagent:...\FLFHMCL-2.1.9.jar -jar ...\HMCL-3.17.3.jar
 Exit code: 1
 Failed stage and last marker: Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...
 Recent changes: Agent upgrade / new mod / JDK switch / path change (only what you actually did)

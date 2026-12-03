@@ -49,7 +49,7 @@ Include the Agent version, HMCL version, complete log, crash report, recent chan
 ```mermaid
 flowchart TD
     R["one complete report"] --> A["Agent version and jar file name"]
-    R --> B["HMCL version such as HMCL-3.17.2.jar"]
+    R --> B["HMCL version such as HMCL-3.17.3.jar"]
     R --> C["complete logs/latest.log"]
     R --> D["the matching flfhmcl-crash-*.txt in crash-report"]
     R --> E["recent changes and reproduction steps"]
@@ -148,7 +148,7 @@ Read the log in a fixed order: first check whether the first line `premain() inv
 Provide all six items at once and most problems are resolved in the first round; leave any out and the other side can only guess:
 
 1. FLFHMCL Agent version and file name, naming the release package;
-2. HMCL version and jar file name, for example `HMCL-3.17.2.jar`;
+2. HMCL version and jar file name, for example `HMCL-3.17.3.jar`;
 3. The Java version and vendor running HMCL; the output of `java -version` is enough;
 4. The complete log, at least from the first line to the last exception, not an excerpt from the middle;
 5. The crash report, if `crash-report/` has a file with the matching timestamp;

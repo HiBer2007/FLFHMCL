@@ -19,7 +19,7 @@ FLFHMCL is installed and run primarily on Windows and requires Windows 10 or Win
 
 ### HMCL version
 
-FLFHMCL 2.1.9 supports HMCL **3.14.x, 3.15.x, 3.16.x, and 3.17.x**; the current maintenance target is 3.17.2. Use an official HMCL release jar rather than a build you modified yourself — when versions do not match, the typical symptom is `@Mixin target ... was not found` in the startup log.
+FLFHMCL 2.1.9 supports HMCL **3.14.x, 3.15.x, 3.16.x, and 3.17.x**; the current maintenance target is 3.17.3. Use an official HMCL release jar rather than a build you modified yourself — when versions do not match, the typical symptom is `@Mixin target ... was not found` in the startup log.
 
 ### Back up first
 
@@ -38,7 +38,7 @@ Both methods install the same Agent; only the party assembling the launch argume
 flowchart TD
     R["Install directory, e.g. D:\HMCL<br/>plain ASCII, no spaces, writable by the current user"] --> J["FLFHMCL-2.1.9.jar<br/>the Agent itself, pointed at by -javaagent"]
     R --> L["libraries/<br/>runtime dependencies of the Agent"]
-    R --> H["HMCL-3.17.2.jar<br/>the launcher being attached to"]
+    R --> H["HMCL-3.17.3.jar<br/>the launcher being attached to"]
     J -.->|"reads dependencies from the same level"| L
     J -.->|"attaches to"| H
 ```
@@ -50,7 +50,7 @@ FLFHMCLauncher is the shell entry point for FLFHMCL: it handles environment prep
 1. Download the Launcher package that matches 2.1.9 from the release page. Keep the versions aligned: mixing Launcher and Agent versions can produce a setup where one side understands the arguments and the other does not.
 2. Extract to a **plain ASCII path without spaces**, for example `D:\Games\FLFHMCL`. Do not use `C:\Program Files`, the desktop, or a path containing non-ASCII characters: the first two tend to hit write-permission problems, and non-ASCII paths fail to resolve in some components.
 3. Double-click `FLFHMCLauncher.exe` in that directory (or the launch script shipped with the package). On first run it asks you to point at an HMCL jar or a game directory; if you do not have HMCL yet, follow the prompts to let it prepare one.
-4. Make sure the HMCL version falls between 3.14 and 3.17. If unsure, pick the latest 3.17 release, such as 3.17.2.
+4. Make sure the HMCL version falls between 3.14 and 3.17. If unsure, pick the latest 3.17 release, such as 3.17.3.
 5. Click launch. The first start verifies dependencies and prepares JavaFX, so it is noticeably slower than later starts — that is normal.
 
 If the Launcher screens differ from the description above, follow the instructions inside the package you downloaded; this page only guarantees the same goal: HMCL starts normally with FLFHMCL attached through `-javaagent`.
@@ -76,7 +76,7 @@ This is for people who already have HMCL and want to control the launch argument
 4. If you prefer the command line, the equivalent is:
 
    ```bat
-   java -javaagent:FLFHMCL-2.1.9.jar -jar HMCL-3.17.2.jar
+   java -javaagent:FLFHMCL-2.1.9.jar -jar HMCL-3.17.3.jar
    ```
 
    Note that `-javaagent` must come **before** `-jar`; in the other order the argument is silently ignored.
@@ -96,7 +96,7 @@ Start once and check the following three things in order. If all three match, th
 [FLF:FLFAgent] premain() invoked
 [FLF:FLFAgent] Registered N jars from libraries/.
 [FLF:FLFAgent] Intercepted org/jackhuang/hmcl/Main — bootstrapping Fabric Loader...
-[FabricLoader/GameProvider] HMCLGameProvider: found HMCL at .../HMCL-3.17.2.jar
+[FabricLoader/GameProvider] HMCLGameProvider: found HMCL at .../HMCL-3.17.3.jar
 [FabricLoader] Loading N mods:
 ```
 
